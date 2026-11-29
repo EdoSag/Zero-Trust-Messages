@@ -227,9 +227,9 @@ object MmsIncoming {
             }
             MmsStore.delete(context, rowId)
             answerNetwork(context, waiting, message, auto)
-            if (!Marks.has(context, Marks.MUTED, waiting.threadId)) {
+            if (!Marks.has(context, Marks.MUTED, saved.threadId)) {
                 MessageNotifications.showReceived(
-                    context, waiting.threadId, saved.from,
+                    context, saved.threadId, saved.from,
                     saved.words.ifBlank {
                         NativeStrings.get(context, "nativePictureMessage", R.string.picture_message)
                     },
@@ -323,7 +323,8 @@ object MmsSaver {
         val from: String,
     )
 
-    class Saved(val from: String, val words: String)
+    /** A fetched message as saved: who wrote it, its words, the conversation it went into. */
+    class Saved(val from: String, val words: String, val threadId: Long)
 
     // How the fetch of a waiting message stands (the `st` column), with
     // the numbers Android's own Messages apps use.
@@ -456,10 +457,12 @@ object MmsSaver {
      * couldn't be written; nothing is left behind then, and the notice
      * that it waits stays.
      *
-     * It goes into the conversation with its sender. A group message does
-     * too, until ZT Messages knows the phone's own number, which is needed
-     * to tell the group's other people from the phone itself; everyone it
-     * was sent to is saved with it, so it can be moved then.
+     * A message to this phone alone goes into the conversation with its
+     * sender. A group message goes into the conversation with all of the
+     * group's people, which takes knowing the phone's own number (see
+     * [OwnNumbers]): without it the phone can't be told from the others,
+     * and the message stays with its sender. Everyone it was sent to is
+     * saved with it either way.
      */
     fun saveReceived(context: Context, message: RetrieveConf, waiting: Waiting, size: Long): Saved? {
         var rowId: Long? = null
@@ -470,10 +473,16 @@ object MmsSaver {
                 for (i in 0 until body.partsNum) body.getPart(i)?.let { parts.add(it) }
             }
             val kinds = parts.map { kind(it) }
+            val from = message.from?.string?.takeIf { it.isNotBlank() && it != OWN_NUMBER }
+                ?: waiting.from
+            val to = (message.to ?: emptyArray()).mapNotNull { it?.string }.filter { it.isNotBlank() }
+            val cc = (message.cc ?: emptyArray()).mapNotNull { it?.string }.filter { it.isNotBlank() }
+            val threadId = groupThread(context, from, to + cc, waiting.subscription)
+                ?: waiting.threadId
             val values = ContentValues()
             values.put(Telephony.Mms.MESSAGE_TYPE, TYPE_RECEIVED)
             values.put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_INBOX)
-            values.put(Telephony.Mms.THREAD_ID, waiting.threadId)
+            values.put(Telephony.Mms.THREAD_ID, threadId)
             // When it reached this phone, so it sits in the conversation
             // where it arrived. When it was sent is kept beside it.
             values.put(Telephony.Mms.DATE, System.currentTimeMillis() / 1000)
@@ -500,18 +509,10 @@ object MmsSaver {
             val id = context.contentResolver.insert(Telephony.Mms.Inbox.CONTENT_URI, values)
                 ?.let { ContentUris.parseId(it) } ?: return null
             rowId = id
-            val from = message.from?.string?.takeIf { it.isNotBlank() && it != OWN_NUMBER }
-                ?: waiting.from
             address(context, id, from, FROM)
             // Everyone it was sent to: in a group, the phone itself and the others.
-            for (one in message.to ?: emptyArray()) {
-                val number = one?.string
-                if (!number.isNullOrBlank()) address(context, id, number, TO)
-            }
-            for (one in message.cc ?: emptyArray()) {
-                val number = one?.string
-                if (!number.isNullOrBlank()) address(context, id, number, CC)
-            }
+            for (number in to) address(context, id, number, TO)
+            for (number in cc) address(context, id, number, CC)
             val words = StringBuilder()
             for (i in parts.indices) {
                 val text = savePart(context, id, parts[i], kinds[i])
@@ -520,7 +521,7 @@ object MmsSaver {
                     words.append(text.trim())
                 }
             }
-            return Saved(from, words.toString())
+            return Saved(from, words.toString(), threadId)
         } catch (_: Exception) {
             // Half a message is worse than the notice that one waits.
             val half = rowId
@@ -537,7 +538,7 @@ object MmsSaver {
     fun saveSending(
         context: Context,
         request: SendReq,
-        to: String,
+        to: List<String>,
         threadId: Long,
         subscription: Int,
         size: Long,
@@ -560,7 +561,10 @@ object MmsSaver {
             raw(request.messageClass)?.let { values.put(Telephony.Mms.MESSAGE_CLASS, it) }
             if (request.expiry > 0) values.put(Telephony.Mms.EXPIRY, request.expiry)
             values.put(Telephony.Mms.MESSAGE_SIZE, size)
-            values.put(Telephony.Mms.TEXT_ONLY, 0)
+            values.put(
+                Telephony.Mms.TEXT_ONLY,
+                if (parts.all { kind(it).let { k -> k == "text/plain" || k == "application/smil" } }) 1 else 0
+            )
             values.put(Telephony.Mms.READ, 1)
             values.put(Telephony.Mms.SEEN, 1)
             if (subscription != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
@@ -570,7 +574,7 @@ object MmsSaver {
                 ?.let { ContentUris.parseId(it) } ?: return null
             rowId = id
             address(context, id, OWN_NUMBER, FROM)
-            address(context, id, to, TO)
+            for (one in to) address(context, id, one, TO)
             for (part in parts) savePart(context, id, part, kind(part))
             return id
         } catch (_: Exception) {
@@ -604,6 +608,38 @@ object MmsSaver {
         )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
     } catch (_: Exception) {
         null
+    }
+
+    /**
+     * The conversation of a group message: the one with its sender and
+     * everyone else it went to, the phone itself left out. Null when it
+     * isn't a group message, or when the phone's own number isn't among
+     * the people it went to (not known, or not as the sender wrote it),
+     * so the group can't be told for sure.
+     */
+    private fun groupThread(
+        context: Context,
+        from: String,
+        sentTo: List<String>,
+        subscription: Int,
+    ): Long? {
+        if (sentTo.size < 2) return null
+        val own = OwnNumbers.keys(context, subscription)
+        if (own.isEmpty()) return null
+        var me = false
+        val people = LinkedHashMap<String, String>()
+        people[PhoneNumbers.lookupKey(from).ifEmpty { from }] = from
+        for (number in sentTo) {
+            if (number == OWN_NUMBER) continue
+            val key = PhoneNumbers.lookupKey(number).ifEmpty { number }
+            if (key in own) {
+                me = true
+            } else if (key !in people) {
+                people[key] = number
+            }
+        }
+        if (!me || people.size < 2) return null
+        return SmsStore.threadIdFor(context, people.values.toList())
     }
 
     private fun kind(part: PduPart): String =

@@ -216,11 +216,21 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
     navigator.popUntil((Route<dynamic> r) => r.isFirst);
     final int? threadId = request.threadId;
     if (threadId == null) return;
+    // The notification names who wrote; a group is more people than that.
+    List<String> people = const <String>[];
+    try {
+      people = await _platform.addressesOf(threadId);
+    } on Object {
+      // Not known: the writer alone.
+    }
+    if (!mounted) return;
     await navigator.push(
       MaterialPageRoute<void>(
         builder: (_) => ThreadPage(
           threadId: threadId,
-          addresses: <String>[if (request.address.isNotEmpty) request.address],
+          addresses: people.isNotEmpty
+              ? people
+              : <String>[if (request.address.isNotEmpty) request.address],
         ),
       ),
     );

@@ -158,8 +158,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your texts, in a private app'), findsOneWidget);
     expect(find.text('Ada Lovelace'), findsNothing);
-    // Told up front what doesn't work yet.
-    expect(find.textContaining("can't write to a group yet"), findsOneWidget);
+    // Told up front what doesn't work here.
+    expect(find.textContaining('RCS'), findsOneWidget);
+    expect(find.textContaining('group'), findsNothing);
 
     // Both buttons are on screen, wide enough to read, one under the other.
     final Rect makeDefault = tester.getRect(

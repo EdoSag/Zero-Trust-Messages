@@ -260,9 +260,8 @@ void main() {
     );
     // Nothing above what was written here.
     expect(find.byKey(const ValueKey<String>('sender--3')), findsNothing);
-    // A group can be read but not written to yet.
-    expect(find.byKey(const ValueKey<String>('message-box')), findsNothing);
-    expect(find.textContaining("can't be sent"), findsOneWidget);
+    // A group can be written to (see group_conversations_test).
+    expect(find.byKey(const ValueKey<String>('message-box')), findsOneWidget);
   });
 
   testWidgets('a failed picture message is not offered to be sent again', (

@@ -172,7 +172,7 @@ abstract class AppL10n {
   /// No description provided for @makeDefaultNote.
   ///
   /// In en, this message translates to:
-  /// **'Good to know: ZT Messages can\'t write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.'**
+  /// **'Good to know: Android\'s chat features (RCS) only work in Google Messages.'**
   String get makeDefaultNote;
 
   /// No description provided for @notificationsOff.
@@ -312,12 +312,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'This sender can\'t get replies.'**
   String get cantReplyToSender;
-
-  /// No description provided for @groupNotYet.
-  ///
-  /// In en, this message translates to:
-  /// **'Group messages can\'t be sent from ZT Messages yet.'**
-  String get groupNotYet;
 
   /// No description provided for @noTextsHere.
   ///
@@ -696,6 +690,102 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Not sent'**
   String get notSent;
+
+  /// No description provided for @peopleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String peopleCount(int count);
+
+  /// No description provided for @groupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People in this conversation'**
+  String get groupPeople;
+
+  /// No description provided for @groupNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To write to a group, make ZT Messages your default Messages app.'**
+  String get groupNeedsDefault;
+
+  /// No description provided for @groupNeedsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages doesn\'t know your number, so answers may show up outside this group. Add it in Settings.'**
+  String get groupNeedsNumber;
+
+  /// No description provided for @continueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueLabel;
+
+  /// No description provided for @removePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removePerson;
+
+  /// No description provided for @addToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to a group message'**
+  String get addToGroup;
+
+  /// No description provided for @addMorePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add more people, then tap Continue.'**
+  String get addMorePeople;
+
+  /// No description provided for @yourNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Your number'**
+  String get yourNumber;
+
+  /// No description provided for @yourNumberOnSim.
+  ///
+  /// In en, this message translates to:
+  /// **'Your number on {sim}'**
+  String yourNumberOnSim(String sim);
+
+  /// No description provided for @yourNumberMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The SIM doesn\'t say its number. Tap to type it, so group messages land in the right conversation. It stays on this phone.'**
+  String get yourNumberMissing;
+
+  /// No description provided for @yourNumberFromSim.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}, read from the SIM. It stays on this phone and tells you apart from the others in a group message.'**
+  String yourNumberFromSim(String number);
+
+  /// No description provided for @yourNumberTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}, typed by you. It stays on this phone and tells you apart from the others in a group message. Tap to change.'**
+  String yourNumberTyped(String number);
+
+  /// No description provided for @yourNumberWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'A group message lists everyone it went to, you included. Your number lets ZT Messages tell you apart from the others. It stays on this phone.'**
+  String get yourNumberWhy;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @notAPhoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a phone number.'**
+  String get notAPhoneNumber;
 
   /// No description provided for @nativeMessagesChannel.
   ///

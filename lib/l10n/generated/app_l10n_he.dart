@@ -47,7 +47,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'כדאי לדעת: ZT Messages עדיין לא יכולה לכתוב לקבוצה, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
+      'כדאי לדעת: תכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -136,10 +136,6 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get cantReplyToSender => 'אי אפשר להשיב לשולח הזה.';
-
-  @override
-  String get groupNotYet =>
-      'עדיין אי אפשר לשלוח הודעות קבוצתיות מ-ZT Messages.';
 
   @override
   String get noTextsHere => 'אין עדיין הודעות בשיחה הזו.';
@@ -352,6 +348,72 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get notSent => 'לא נשלחה';
+
+  @override
+  String peopleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count אנשים',
+      one: 'אדם אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupPeople => 'האנשים בשיחה הזו';
+
+  @override
+  String get groupNeedsDefault =>
+      'כדי לכתוב לקבוצה צריך להגדיר את ZT Messages כאפליקציית ההודעות המוגדרת.';
+
+  @override
+  String get groupNeedsNumber =>
+      'ZT Messages לא יודעת מה המספר שלך, ולכן תשובות עלולות להופיע מחוץ לקבוצה הזו. אפשר להוסיף אותו בהגדרות.';
+
+  @override
+  String get continueLabel => 'המשך';
+
+  @override
+  String get removePerson => 'הסרה';
+
+  @override
+  String get addToGroup => 'הוספה להודעה קבוצתית';
+
+  @override
+  String get addMorePeople => 'אפשר להוסיף עוד אנשים, ואז להקיש על המשך.';
+
+  @override
+  String get yourNumber => 'המספר שלך';
+
+  @override
+  String yourNumberOnSim(String sim) {
+    return 'המספר שלך ב-$sim';
+  }
+
+  @override
+  String get yourNumberMissing =>
+      'ה-SIM לא אומר מה המספר שלו. אפשר להקיש ולהקליד אותו, כדי שהודעות קבוצתיות יגיעו לשיחה הנכונה. הוא נשאר בטלפון הזה.';
+
+  @override
+  String yourNumberFromSim(String number) {
+    return '$number, נקרא מה-SIM. הוא נשאר בטלפון הזה ומבדיל בינך לבין האחרים בהודעה קבוצתית.';
+  }
+
+  @override
+  String yourNumberTyped(String number) {
+    return '$number, כפי שהקלדת. הוא נשאר בטלפון הזה ומבדיל בינך לבין האחרים בהודעה קבוצתית. אפשר להקיש כדי לשנות.';
+  }
+
+  @override
+  String get yourNumberWhy =>
+      'הודעה קבוצתית מפרטת את כל מי שהיא נשלחה אליו, כולל אותך. המספר שלך מאפשר ל-ZT Messages להבדיל בינך לבין האחרים. הוא נשאר בטלפון הזה.';
+
+  @override
+  String get save => 'שמירה';
+
+  @override
+  String get notAPhoneNumber => 'זה לא נראה כמו מספר טלפון.';
 
   @override
   String get nativeMessagesChannel => 'הודעות';

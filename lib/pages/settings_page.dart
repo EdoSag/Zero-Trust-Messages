@@ -7,6 +7,129 @@ import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/phone_numbers.dart';
+
+/// Asks for the phone's own number on a SIM that doesn't say it.
+Future<void> _typeNumber(
+  BuildContext context,
+  WidgetRef ref,
+  OwnNumber n,
+) async {
+  final String? typed = await showDialog<String>(
+    context: context,
+    builder: (_) => _OwnNumberDialog(number: n.number),
+  );
+  if (typed == null) return;
+  final String number = typed.trim();
+  // Emptied: forgotten. Anything else has to be a number.
+  if (number.isNotEmpty && !PhoneNumbers.looksDialable(number)) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(context.l10n.notAPhoneNumber)));
+    return;
+  }
+  await ref.read(smsPlatformProvider).setOwnNumber(n.sim, number);
+  ref.invalidate(ownNumbersProvider);
+}
+
+class _OwnNumberDialog extends StatefulWidget {
+  const _OwnNumberDialog({required this.number});
+
+  /// The number typed before, or ''.
+  final String number;
+
+  @override
+  State<_OwnNumberDialog> createState() => _OwnNumberDialogState();
+}
+
+class _OwnNumberDialogState extends State<_OwnNumberDialog> {
+  late final TextEditingController _field = TextEditingController(
+    text: widget.number,
+  );
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.l10n.yourNumber),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(context.l10n.yourNumberWhy),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey<String>('own-number-field'),
+            controller: _field,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: context.l10n.yourNumber),
+            onSubmitted: (String v) => Navigator.of(context).pop(v),
+          ),
+        ],
+      ),
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.l10n.cancel),
+      ),
+      TextButton(
+        key: const ValueKey<String>('own-number-save'),
+        onPressed: () => Navigator.of(context).pop(_field.text),
+        child: Text(context.l10n.save),
+      ),
+    ],
+  );
+}
+
+/// "Your number" in settings: one row per SIM. The number is read from
+/// the SIM; for a SIM that doesn't say it, the user can type it.
+class OwnNumberTiles extends ConsumerWidget {
+  const OwnNumberTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<OwnNumber> own =
+        ref.watch(ownNumbersProvider).value ?? const <OwnNumber>[];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final OwnNumber n in own)
+          ListTile(
+            key: ValueKey<String>('own-number-${n.sim}'),
+            leading: const Icon(Icons.sim_card_outlined),
+            title: Text(
+              own.length > 1
+                  ? context.l10n.yourNumberOnSim(
+                      n.name.isNotEmpty
+                          ? n.name
+                          : context.l10n.simNumber(n.slot),
+                    )
+                  : context.l10n.yourNumber,
+            ),
+            subtitle: Text(
+              !n.known
+                  ? context.l10n.yourNumberMissing
+                  : n.fromSim
+                  ? context.l10n.yourNumberFromSim(ltr(n.number))
+                  : context.l10n.yourNumberTyped(ltr(n.number)),
+            ),
+            isThreeLine: true,
+            // What the SIM says isn't the user's to change here.
+            onTap: n.fromSim ? null : () => _typeNumber(context, ref, n),
+          ),
+      ],
+    );
+  }
+}
 
 /// The shared Zero-Trust settings screen, with Messages' own rows.
 class MessagesSettingsPage extends ConsumerWidget {
@@ -65,6 +188,7 @@ class MessagesSettingsPage extends ConsumerWidget {
           onChanged: (bool on) =>
               ref.read(deliveryReportsProvider.notifier).set(on),
         ),
+        const OwnNumberTiles(),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),

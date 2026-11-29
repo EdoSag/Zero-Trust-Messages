@@ -331,14 +331,73 @@ object SmsStore {
      * The SIM the newest text of a conversation used, or -1. A reply goes
      * out from the SIM the conversation is on.
      */
-    fun lastSimOf(context: Context, threadId: Long): Int = try {
+    fun lastSimOf(context: Context, threadId: Long): Int {
+        // Texts and picture messages live in two lists: the newer of the
+        // two newest decides. A picture message's time is in seconds.
+        val text = newestSim(
+            context, Telephony.Sms.CONTENT_URI, Telephony.Sms.SUBSCRIPTION_ID,
+            Telephony.Sms.DATE, Telephony.Sms.THREAD_ID, Telephony.Sms._ID, threadId, 1
+        )
+        val picture = newestSim(
+            context, Telephony.Mms.CONTENT_URI, Telephony.Mms.SUBSCRIPTION_ID,
+            Telephony.Mms.DATE, Telephony.Mms.THREAD_ID, Telephony.Mms._ID, threadId, 1000
+        )
+        return when {
+            text == null -> picture?.first ?: -1
+            picture == null -> text.first
+            picture.second > text.second -> picture.first
+            else -> text.first
+        }
+    }
+
+    /**
+     * The SIM and the time (in milliseconds) of the newest message in one
+     * of Android's two lists that says which SIM it used. Null when the
+     * conversation has none there.
+     */
+    private fun newestSim(
+        context: Context,
+        list: Uri,
+        simColumn: String,
+        dateColumn: String,
+        threadColumn: String,
+        idColumn: String,
+        threadId: Long,
+        toMillis: Long,
+    ): Pair<Int, Long>? = try {
         context.contentResolver.query(
-            Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID),
-            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()),
-            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT 1"
-        )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
+            list, arrayOf(simColumn, dateColumn),
+            "$threadColumn = ? AND $simColumn >= 0", arrayOf(threadId.toString()),
+            "$dateColumn DESC, $idColumn DESC LIMIT 1"
+        )?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) Pair(c.getInt(0), c.getLong(1) * toMillis) else null
+        }
     } catch (_: Exception) {
-        -1
+        null
+    }
+
+    /** A received message not read yet, as a notification shows it. */
+    class Unread(
+        val text: String,
+        val time: Long,
+        /** Who wrote it; "" for a text, which comes from the conversation's one person. */
+        val from: String,
+        val mms: Boolean,
+    )
+
+    /**
+     * The newest [limit] unread messages received in a conversation,
+     * texts and picture messages together, oldest first. A picture
+     * message without words shows as [pictureLabel].
+     */
+    fun unreadOf(context: Context, threadId: Long, limit: Int, pictureLabel: String): List<Unread> {
+        val all = ArrayList<Unread>()
+        for ((text, time) in unreadIn(context, threadId, limit)) {
+            all.add(Unread(text, time, "", false))
+        }
+        all.addAll(MmsStore.unreadIn(context, threadId, limit, pictureLabel))
+        all.sortBy { it.time }
+        return all.takeLast(limit)
     }
 
     /** Unread texts received in a conversation, oldest first: (body, time). */
@@ -364,6 +423,32 @@ object SmsStore {
         Telephony.Threads.getOrCreateThreadId(context, address)
     } catch (_: Exception) {
         null
+    }
+
+    /** The conversation with all of these people together: one person, or a group. */
+    fun threadIdFor(context: Context, addresses: List<String>): Long? {
+        val people = addresses.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (people.isEmpty()) return null
+        if (people.size == 1) return threadIdFor(context, people.first())
+        return try {
+            Telephony.Threads.getOrCreateThreadId(context, people)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Who a conversation is with: one number or sender name, several for a group. */
+    fun addressesOf(context: Context, threadId: Long): List<String> = try {
+        val ids = context.contentResolver.query(
+            THREADS, arrayOf(Telephony.Threads.RECIPIENT_IDS),
+            "${Telephony.Threads._ID} = ?", arrayOf(threadId.toString()), null
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: ""
+        val addresses = canonicalAddresses(context)
+        ids.split(' ').mapNotNull { it.toLongOrNull() }
+            .mapNotNull { addresses[it] }
+            .filter { it.isNotBlank() }
+    } catch (_: Exception) {
+        emptyList()
     }
 
     fun threadIdOf(context: Context, message: Uri): Long? = try {

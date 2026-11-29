@@ -103,6 +103,43 @@ enum Delivery {
       : failed;
 }
 
+/// The phone's own number on one SIM.
+@immutable
+class OwnNumber {
+  const OwnNumber({
+    required this.sim,
+    this.slot = 1,
+    this.name = '',
+    this.number = '',
+    this.fromSim = false,
+  });
+
+  factory OwnNumber.fromMap(Map<Object?, Object?> m) => OwnNumber(
+    sim: (m['sim'] as num).toInt(),
+    slot: (m['slot'] as num?)?.toInt() ?? 1,
+    name: ((m['name'] as String?) ?? '').trim(),
+    number: ((m['number'] as String?) ?? '').trim(),
+    fromSim: m['fromSim'] == true,
+  );
+
+  /// Android's id for the SIM ([Sim.id]).
+  final int sim;
+
+  /// 1 for the first SIM, 2 for the second.
+  final int slot;
+
+  /// The name the user gave the SIM in Android's settings.
+  final String name;
+
+  /// '' when the SIM doesn't say it and the user hasn't typed it.
+  final String number;
+
+  /// The SIM says it itself; otherwise the user typed it.
+  final bool fromSim;
+
+  bool get known => number.isNotEmpty;
+}
+
 /// A SIM in the phone (a card or an eSIM) that can send texts.
 @immutable
 class Sim {
@@ -407,11 +444,43 @@ class SmsPlatform {
     ];
   }
 
-  /// The conversation with [address], made when there isn't one yet.
-  Future<int?> threadIdFor(String address) async => (await _call<num>(
+  /// The conversation with [addresses] (one person, or a group together),
+  /// made when there isn't one yet.
+  Future<int?> threadIdFor(List<String> addresses) async => (await _call<num>(
     'threadIdFor',
-    <String, Object?>{'address': address},
+    <String, Object?>{'addresses': addresses},
   ))?.toInt();
+
+  /// Who the conversation [threadId] is with: one number or sender name,
+  /// several for a group. Empty when Android doesn't know it.
+  Future<List<String>> addressesOf(int threadId) async {
+    final List<Object?>? rows = await _call<List<Object?>>(
+      'addressesOf',
+      <String, Object?>{'threadId': threadId},
+    );
+    return <String>[
+      for (final Object? r in rows ?? const <Object?>[])
+        if (r is String && r.isNotEmpty) r,
+    ];
+  }
+
+  /// The phone's own number for each SIM, read from the SIM or typed by
+  /// the user. Kept on the phone only; it tells the phone from the others
+  /// in a group message.
+  Future<List<OwnNumber>> ownNumbers() async {
+    final List<Object?>? rows = await _call<List<Object?>>('ownNumbers');
+    return <OwnNumber>[
+      for (final Object? r in rows ?? const <Object?>[])
+        OwnNumber.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// Keeps the number the user typed for the SIM [sim], which doesn't say
+  /// its own. '' forgets it.
+  Future<void> setOwnNumber(int sim, String number) => _call<void>(
+    'setOwnNumber',
+    <String, Object?>{'sim': sim, 'number': number},
+  );
 
   /// False when the text couldn't be handed to the phone at all. [sim]
   /// is the SIM to send from ([Sim.id]); without it, the one Android uses
@@ -458,11 +527,23 @@ class SmsPlatform {
     String body,
     PickedPicture picture, {
     int? sim,
+  }) => sendToGroup(<String>[address], body, picture: picture, sim: sim);
+
+  /// Sends one message to everyone in [addresses] (a group message, MMS):
+  /// they all see each other, and their answers go to everyone. With
+  /// [picture], it carries the picture too. False when it couldn't be
+  /// handed to the phone. Only works while ZT Messages is the default
+  /// Messages app.
+  Future<bool> sendToGroup(
+    List<String> addresses,
+    String body, {
+    PickedPicture? picture,
+    int? sim,
   }) async =>
-      await _call<bool>('sendPicture', <String, Object?>{
-        'address': address,
+      await _call<bool>('sendPictureMessage', <String, Object?>{
+        'addresses': addresses,
         'body': body,
-        'token': picture.token,
+        'token': picture?.token,
         'sim': sim ?? -1,
       }) ??
       false;
@@ -746,6 +827,15 @@ final textSearchProvider = FutureProvider.autoDispose
       }
       return platform.search(query.trim());
     });
+
+/// The phone's own numbers, one per SIM.
+final ownNumbersProvider = FutureProvider<List<OwnNumber>>((ref) async {
+  try {
+    return await ref.watch(smsPlatformProvider).ownNumbers();
+  } on Object {
+    return const <OwnNumber>[];
+  }
+});
 
 /// The SIMs in the phone. More than one means the user chooses which one
 /// a text goes out from.

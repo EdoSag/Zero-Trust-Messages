@@ -47,7 +47,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'Good to know: ZT Messages can\'t write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.';
+      'Good to know: Android\'s chat features (RCS) only work in Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -138,10 +138,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get cantReplyToSender => 'This sender can\'t get replies.';
-
-  @override
-  String get groupNotYet =>
-      'Group messages can\'t be sent from ZT Messages yet.';
 
   @override
   String get noTextsHere => 'No texts in this conversation yet.';
@@ -357,6 +353,72 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get notSent => 'Not sent';
+
+  @override
+  String peopleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupPeople => 'People in this conversation';
+
+  @override
+  String get groupNeedsDefault =>
+      'To write to a group, make ZT Messages your default Messages app.';
+
+  @override
+  String get groupNeedsNumber =>
+      'ZT Messages doesn\'t know your number, so answers may show up outside this group. Add it in Settings.';
+
+  @override
+  String get continueLabel => 'Continue';
+
+  @override
+  String get removePerson => 'Remove';
+
+  @override
+  String get addToGroup => 'Add to a group message';
+
+  @override
+  String get addMorePeople => 'Add more people, then tap Continue.';
+
+  @override
+  String get yourNumber => 'Your number';
+
+  @override
+  String yourNumberOnSim(String sim) {
+    return 'Your number on $sim';
+  }
+
+  @override
+  String get yourNumberMissing =>
+      'The SIM doesn\'t say its number. Tap to type it, so group messages land in the right conversation. It stays on this phone.';
+
+  @override
+  String yourNumberFromSim(String number) {
+    return '$number, read from the SIM. It stays on this phone and tells you apart from the others in a group message.';
+  }
+
+  @override
+  String yourNumberTyped(String number) {
+    return '$number, typed by you. It stays on this phone and tells you apart from the others in a group message. Tap to change.';
+  }
+
+  @override
+  String get yourNumberWhy =>
+      'A group message lists everyone it went to, you included. Your number lets ZT Messages tell you apart from the others. It stays on this phone.';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get notAPhoneNumber => 'That doesn\'t look like a phone number.';
 
   @override
   String get nativeMessagesChannel => 'Messages';

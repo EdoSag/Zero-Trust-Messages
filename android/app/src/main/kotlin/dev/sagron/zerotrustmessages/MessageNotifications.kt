@@ -59,8 +59,10 @@ object MessageNotifications {
     private fun idFor(threadId: Long): Int = 100000 + (threadId % 1000000).toInt()
 
     /**
-     * [extra] is for a message [SmsStore.unreadIn] doesn't list (a picture
-     * message): [body] is then added after the unread texts.
+     * Shows every unread message of the conversation, texts and picture
+     * messages, each under who wrote it. [extra] is for a picture message
+     * that just came in: should the store not list it, [body] is added
+     * after the others.
      */
     fun showReceived(
         context: Context,
@@ -81,9 +83,24 @@ object MessageNotifications {
         val style = NotificationCompat.MessagingStyle(me)
         // Every unread text of the conversation, so a second one doesn't
         // replace the first.
-        val unread = if (threadId != null) SmsStore.unreadIn(context, threadId, 8) else emptyList()
-        for ((text, time) in unread) style.addMessage(text, time, sender)
-        if (unread.isEmpty() || extra) {
+        val unread = if (threadId != null) {
+            SmsStore.unreadOf(
+                context, threadId, 8,
+                NativeStrings.get(context, "nativePictureMessage", R.string.picture_message)
+            )
+        } else {
+            emptyList()
+        }
+        for (one in unread) {
+            // In a group, each message under its own writer.
+            val by = if (one.from.isBlank() || one.from == address) {
+                sender
+            } else {
+                Person.Builder().setName(Names.nameFor(context, one.from) ?: one.from).build()
+            }
+            style.addMessage(one.text, one.time, by)
+        }
+        if (unread.isEmpty() || (extra && unread.none { it.mms })) {
             style.addMessage(body, System.currentTimeMillis(), sender)
         }
         val id = if (threadId != null) idFor(threadId) else address.hashCode()
@@ -265,7 +282,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 if (!reply.isNullOrEmpty() && address.isNotBlank()) {
                     // From the SIM the conversation is on.
-                    SmsSender.send(app, address, reply, SmsStore.lastSimOf(app, threadId))
+                    val sim = SmsStore.lastSimOf(app, threadId)
+                    val people = SmsStore.addressesOf(app, threadId)
+                    if (people.size > 1) {
+                        // In a group the answer goes to everyone, not to its writer alone.
+                        MmsOutgoing.send(app, people, reply, null, sim)
+                    } else {
+                        SmsSender.send(app, address, reply, sim)
+                    }
                 }
                 SmsStore.markThreadRead(app, threadId)
                 MessageNotifications.cancel(app, threadId)

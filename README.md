@@ -39,8 +39,7 @@ Texting (SMS), nothing else yet.
 - **Two SIMs.** On a phone with more than one SIM, a small button beside
   the box picks the SIM a text goes out from. A reply goes out from the
   SIM the conversation is on (also from the notification), and each text
-  says which SIM it used. Only which SIMs are in the phone is read, not
-  the phone number.
+  says which SIM it used.
 - **Delivery reports** (Settings, off by default). The network confirms
   that a text reached the other phone, and "Delivered" shows under it.
 - **Pin, archive, mute.** Press and hold a conversation (or use its
@@ -69,8 +68,7 @@ Texting (SMS), nothing else yet.
   A message that couldn't be fetched (no mobile data, a network error)
   stays in the conversation as waiting, with a Download button. Abroad
   (roaming), nothing is fetched until the user taps Download, since it
-  can cost money. A group message goes into the conversation with its
-  sender for now. (`MmsIncoming.kt`; the format code under
+  can cost money. (`MmsIncoming.kt`; the format code under
   `android/app/src/main/java/…/mms` comes from the Android Open Source
   Project, Apache-2.0, see the README there.)
 - **Sending a picture.** The picture button beside the message box
@@ -80,6 +78,22 @@ Texting (SMS), nothing else yet.
   out with or without words as a picture message; it is saved in
   Android's message store as on its way, then sent or not sent.
   (`MmsOutgoing.kt`.) Only while ZT Messages is the default app.
+- **Group conversations.** What is written in a group goes to everyone
+  in it as one group message (MMS), with or without a picture; they all
+  see each other, and their answers come back to the group. A new
+  message can go to several people: the add button beside a person
+  starts a group, and Continue opens the conversation with all of them.
+  The title of a group opens the list of its people. A reply from a
+  group's notification goes to the whole group too.
+- **The phone's own number.** A group message lists everyone it went
+  to, the phone itself among them. To tell the phone from the others,
+  and so put the message in the group's conversation, ZT Messages reads
+  the phone's number from the SIM (`READ_PHONE_NUMBERS`,
+  `OwnNumbers.kt`). Many SIMs don't hold it; then Settings has a "Your
+  number" row to type it. Either way the number stays on the phone: it
+  is not uploaded, synced or shown to anyone. Without it, a group
+  message stays in the conversation with its sender, and a group says
+  so above the message box.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification. A picture message from one is not
   fetched.
@@ -87,10 +101,10 @@ Texting (SMS), nothing else yet.
 
 ## Not yet
 
-- **Group conversations.** A group can be read but not written to, and a
-  new group message goes into the conversation with its sender. Next
-  step. A picture message that wasn't sent can't be sent again with a
-  tap yet; videos and other files can't be sent.
+- A picture or group message that wasn't sent can't be sent again with
+  a tap yet; videos and other files can't be sent. A group can't be
+  renamed, and people can't be added to one that exists (a group message
+  has no such thing: a different set of people is a different group).
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
 - Scheduled texts, and encrypted backup of texts to the account (off by
@@ -167,8 +181,10 @@ the first upload (the same playbook as ZT Phone):
    names are read from the account end-to-end encrypted, and from the
    phone's contacts on the device only.
 5. `READ_PHONE_STATE` is used only to list the SIMs so a text can go out
-   from the chosen one. `READ_CONTACTS` is used only to show a sender's
-   name on the device.
+   from the chosen one. `READ_PHONE_NUMBERS` is used only to tell the
+   phone from the other people in a group message; the number stays on
+   the device. `READ_CONTACTS` is used only to show a sender's name on
+   the device.
 
 ## License
 
