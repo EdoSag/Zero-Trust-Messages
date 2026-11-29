@@ -261,6 +261,29 @@ void main() {
       expect(server.queue, hasLength(1));
     });
 
+    test('a message that came while nobody listened is fetched when '
+        'listening connects again', () async {
+      final ChatInbox box = inbox();
+      await box.start();
+      await pumpEventQueue();
+      // The connection drops; meanwhile Bob writes, and his bell rings
+      // for nobody.
+      final List<void Function()> listening = <void Function()>[
+        ...server.listeners[_alice]!,
+      ];
+      server.listeners[_alice]!.clear();
+      await bobWrites('while away');
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+
+      server.listeners[_alice]!.addAll(listening);
+      alice.reconnect();
+      await pumpEventQueue();
+      expect(opened, <String>['while away']);
+      expect(server.queue, isEmpty);
+      await box.stop();
+    });
+
     test('a message that arrives during a fetch is not left behind', () async {
       final Completer<void> slow = Completer<void>();
       final ChatInbox box = inbox(

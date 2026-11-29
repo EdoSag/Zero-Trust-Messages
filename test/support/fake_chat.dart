@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
@@ -464,8 +466,22 @@ class FakeChatRelay implements ChatRelay {
       () => <void Function()>[],
     );
     mine.add(onBell);
+    // Connected: the real relay rings once when listening starts.
+    scheduleMicrotask(() {
+      if (mine.contains(onBell)) onBell();
+    });
     return () async {
       mine.remove(onBell);
     };
+  }
+
+  /// The connection dropped and came back: like the real relay, the
+  /// listeners are rung once.
+  void reconnect() {
+    for (final void Function() ring in <void Function()>[
+      ...?server.listeners[userId],
+    ]) {
+      ring();
+    }
   }
 }

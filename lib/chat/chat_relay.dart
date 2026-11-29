@@ -182,8 +182,9 @@ abstract class ChatRelay {
   Future<void> taken(List<int> ids);
 
   /// Calls [onBell] whenever something new waits for this account, for
-  /// as long as the app is open and connected. Returns what stops it.
-  /// A bell can be missed (no connection): ask [waiting] as well.
+  /// as long as the app is open and connected, and each time listening
+  /// (re)connects, since a bell may have rung while it wasn't. Returns
+  /// what stops it.
   Future<void> Function() listen(void Function() onBell);
 }
 
@@ -304,7 +305,11 @@ class SupabaseChatRelay implements ChatRelay {
           // Only that it rang matters; what waits is asked for afterwards.
           callback: (PostgresChangePayload _) => onBell(),
         )
-        .subscribe();
+        .subscribe((RealtimeSubscribeStatus status, Object? _) {
+          // Connected, the first time or again after a drop: a bell may
+          // have rung while nobody was listening, so look now.
+          if (status == RealtimeSubscribeStatus.subscribed) onBell();
+        });
     return () async {
       await _client.removeChannel(channel);
     };

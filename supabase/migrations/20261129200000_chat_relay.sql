@@ -163,12 +163,16 @@ begin
 
   -- The recipient's phones, as zt_chat_fetch_keys() hands them out: the
   -- ones seen in the last 45 days. Writing to oneself reaches one's own
-  -- other phones.
-  with wanted as (
+  -- other phones. Their rows stay locked until this request is saved: a
+  -- phone set up again meanwhile (taken off the list and listed anew
+  -- under the same number) waits, so a message sealed for its old keys
+  -- can't be accepted for the new ones. A check-in doesn't wait.
+  with wanted as materialized (
     select d.device_id, d.registration_id
       from public.zt_chat_devices d
      where d.user_id = p_to and d.seen_at > v_now - interval '45 days'
        and not (p_to = v_me and d.device_id = p_from_device)
+       for key share
   ), given as (
     select * from unnest(v_ids, v_regs) g (device_id, registration_id)
   )
