@@ -20,7 +20,8 @@ Texting (SMS), nothing else yet.
   texts only; sending, deleting and marking as read need the role.
 - **Your texts stay where they are.** Android's own message store is the
   source of truth. Nothing is copied, so switching to ZT Messages (or
-  back) loses nothing, and no text is uploaded anywhere.
+  back) loses nothing. No text is uploaded anywhere, unless the encrypted
+  backup below is turned on.
 - **Conversations and threads.** Search by name, number or text; unread
   counts; send, try again when a text didn't go out, copy, delete.
 - **Notifications that work while the app is locked.** They are built on
@@ -113,6 +114,38 @@ Texting (SMS), nothing else yet.
   notification, to send or delete. Deleting a conversation deletes the
   messages waiting to go out in it. Texts and group messages can be sent
   later; a picture can't yet.
+- **Encrypted backup (off by default).** "Backup" in Settings keeps this
+  phone's texts in the Zero-Trust account, and brings them back on
+  another phone. Texts are sealed on the phone with the account's key
+  before they are sent, like every other Zero-Trust item, so the server
+  only ever holds rows it can't read; item ids are random, so no number
+  shows in them either. While it is off, which it is until the switch is
+  turned on, no text leaves the phone. The choice is kept per phone and
+  per account: signing in as someone else on the same phone doesn't send
+  them the texts.
+  - Android's message store stays the one place texts live; the backup
+    is a copy that follows it. New texts go in, and texts and
+    conversations deleted on the phone leave the backup too.
+  - It runs while the app is open and unlocked (the account's key is
+    only there then): when the app is unlocked, a few seconds after
+    texts change, and from "Back up now".
+  - Texts are kept in small items (`lib/backup/text_backup.dart`): one
+    per conversation with its newest texts, and one for every 200 older
+    texts. A run compares a short mark per conversation, read without
+    reading a single word, and only reads and writes the items a change
+    falls in. So a text that arrives in a conversation of ten thousand
+    costs one small upload, and a first backup of years of texts goes up
+    bit by bit, stays out of the way of the screen, and goes on where it
+    stopped if the app is closed.
+  - Every phone has its own backup, listed with the phone's name. Any of
+    them can be brought back to this phone (texts already here aren't
+    added twice; this needs the default Messages app role, because only
+    that app may write texts) or deleted from the account.
+  - It says when it is behind: no connection, the account's storage is
+    full, or the backup was deleted from another device (it then turns
+    itself off here).
+  - Text messages only for now: picture and group messages, drafts and
+    messages waiting to be sent are not backed up.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification. A picture message from one is not
   fetched.
@@ -126,8 +159,8 @@ Texting (SMS), nothing else yet.
   has no such thing: a different set of people is a different group).
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
-- Encrypted backup of texts to the account (off by default when it
-  comes).
+- Picture and group messages aren't in the encrypted backup yet, and
+  the backup doesn't run while the app is locked or closed.
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 
@@ -187,8 +220,10 @@ the first upload (the same playbook as ZT Phone):
    > ROLE_SMS). As the default app it receives and saves incoming texts,
    > shows them as conversations, sends texts and shows notifications with
    > reply. Text messages stay in Android's own message store on the
-   > device. They are never uploaded to a server and are not shared with
-   > anyone.
+   > device and are not shared with anyone. Only if the user turns on the
+   > optional backup, texts are encrypted on the device with a key only
+   > the user holds and stored in the user's own account, to restore
+   > them on a new phone; we can't read them.
 
 2. **Demo video** for the review: open the app, tap "Set as default",
    accept Android's dialog, show the conversation list, open a
@@ -196,7 +231,9 @@ the first upload (the same playbook as ZT Phone):
 3. **The app must work as the default app from the first launch.** It
    does: the welcome screen asks for the role before anything else, and a
    banner asks again while it isn't the default app.
-4. **Data safety**: messages and contacts are not collected. Account data
+4. **Data safety**: messages and contacts are not collected (the optional
+   backup is end-to-end encrypted, which Play doesn't count as
+   collected; say so in the form if it asks about backups). Account data
    (email, encrypted items) is as in the other Zero-Trust apps. Contact
    names are read from the account end-to-end encrypted, and from the
    phone's contacts on the device only.

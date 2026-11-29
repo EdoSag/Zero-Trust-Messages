@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/app/messages_config.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
@@ -479,6 +480,142 @@ class FakeSmsPlatform extends SmsPlatform {
     ].take(limit).toList();
   }
 
+  /// The backup choice kept on the phone.
+  String backupChoice = '';
+
+  /// What the phone calls itself.
+  String phone = 'Test Phone';
+
+  /// Every read of texts for the backup: (conversation, first id, last id).
+  final List<(int, int, int)> backupReads = <(int, int, int)>[];
+
+  /// Every batch of texts put back: (people, how many were handed over).
+  final List<(List<String>, int)> restores = <(List<String>, int)>[];
+
+  static int _android(SmsBox box) => switch (box) {
+    SmsBox.received => 1,
+    SmsBox.sent => 2,
+    SmsBox.draft => 3,
+    SmsBox.sending => 4,
+    SmsBox.failed => 5,
+  };
+
+  /// A conversation's texts the backup keeps, oldest first.
+  List<SmsMessage> _kept(int threadId) => <SmsMessage>[
+    for (final SmsMessage m in texts[threadId] ?? <SmsMessage>[])
+      if (!m.mms &&
+          (m.box == SmsBox.received ||
+              m.box == SmsBox.sent ||
+              m.box == SmsBox.failed))
+        m,
+  ]..sort((SmsMessage a, SmsMessage b) => a.id.compareTo(b.id));
+
+  @override
+  Future<List<BackupThread>> backupThreads() async => <BackupThread>[
+    for (final int threadId in texts.keys)
+      if (_kept(threadId) case final List<SmsMessage> kept when kept.isNotEmpty)
+        BackupThread(
+          threadId: threadId,
+          count: kept.length,
+          mark: <Object>[
+            kept.length,
+            kept.last.id,
+            kept.fold<int>(
+              0,
+              (int mix, SmsMessage m) =>
+                  (mix * 31 + m.id * 7 + _android(m.box)) & 0x7fffffff,
+            ),
+          ].join('.'),
+        ),
+  ];
+
+  @override
+  Future<({List<int> ids, List<int> types})> backupIds(int threadId) async {
+    final List<SmsMessage> kept = _kept(threadId);
+    return (
+      ids: <int>[for (final SmsMessage m in kept) m.id],
+      types: <int>[for (final SmsMessage m in kept) _android(m.box)],
+    );
+  }
+
+  @override
+  Future<List<BackupText>> backupTexts(
+    int threadId,
+    int first,
+    int last,
+  ) async {
+    backupReads.add((threadId, first, last));
+    return <BackupText>[
+      for (final SmsMessage m in _kept(threadId))
+        if (m.id >= first && m.id <= last)
+          BackupText(
+            id: m.id,
+            address: m.address,
+            body: m.body,
+            date: m.date.millisecondsSinceEpoch,
+            type: _android(m.box),
+          ),
+    ].take(SmsPlatform.maxBackupTexts).toList();
+  }
+
+  @override
+  Future<int> restoreTexts(
+    List<String> addresses,
+    List<BackupText> restored,
+  ) async {
+    if (!isDefault) return -1;
+    restores.add((List<String>.of(addresses), restored.length));
+    int threadId = (await threadIdFor(addresses))!;
+    if (!texts.containsKey(threadId) &&
+        !threads.any((Conversation c) => c.threadId == threadId)) {
+      // A conversation the phone doesn't have yet.
+      threadId = 2000 + threads.length + texts.length;
+      threads = <Conversation>[
+        ...threads,
+        Conversation(
+          threadId: threadId,
+          addresses: List<String>.of(addresses),
+          snippet: '',
+          date: DateTime(2026, 11, 29),
+        ),
+      ];
+    }
+    final List<SmsMessage> there = <SmsMessage>[...?texts[threadId]];
+    int added = 0;
+    for (final BackupText t in restored) {
+      final DateTime date = DateTime.fromMillisecondsSinceEpoch(t.date);
+      final SmsBox box = SmsBox.fromAndroid(t.type);
+      if (there.any(
+        (SmsMessage m) => m.date == date && m.box == box && m.body == t.body,
+      )) {
+        continue;
+      }
+      there.add(
+        SmsMessage(
+          id: _nextId++,
+          threadId: threadId,
+          address: t.address,
+          body: t.body,
+          date: date,
+          box: box,
+        ),
+      );
+      added++;
+    }
+    there.sort((SmsMessage a, SmsMessage b) => b.date.compareTo(a.date));
+    texts[threadId] = there;
+    return added;
+  }
+
+  @override
+  Future<String> phoneName() async => phone;
+
+  @override
+  Future<String> backupSetting() async => backupChoice;
+
+  @override
+  Future<void> setBackupSetting(String value) async => backupChoice = value;
+
   @override
   Future<bool> deliveryReports() async => reports;
 
@@ -654,8 +791,10 @@ Widget inApp(
   required FakeSmsPlatform platform,
   List<Contact> contacts = const <Contact>[],
   Locale locale = const Locale('en'),
+  List<Override> overrides = const <Override>[],
 }) => ProviderScope(
   overrides: [
+    ...overrides,
     smsPlatformProvider.overrideWithValue(platform),
     contactsProvider.overrideWith(
       (ref) => Stream<List<Contact>>.value(contacts),

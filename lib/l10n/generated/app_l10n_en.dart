@@ -542,4 +542,151 @@ class AppL10nEn extends AppL10n {
   @override
   String get nativeScheduledMissedTo =>
       'To %s. The phone was off at its time. Tap to send it now or delete it.';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupRowOff => 'Off. Your texts are only on this phone';
+
+  @override
+  String get backupRowOn =>
+      'On. Your texts are kept in your account, encrypted';
+
+  @override
+  String get backupSwitch => 'Back up texts to my account';
+
+  @override
+  String get backupSwitchBody =>
+      'Your texts are encrypted on this phone with your account\'s key before they are sent, so nobody else can read them, not even us. Picture and group messages aren\'t backed up yet.';
+
+  @override
+  String get backupWhileOpen =>
+      'The backup runs while ZT Messages is open and unlocked.';
+
+  @override
+  String get backupNow => 'Back up now';
+
+  @override
+  String get backupRunning => 'Backing up…';
+
+  @override
+  String backupRunningCount(int done, int total) {
+    return 'Backing up… $done of $total conversations';
+  }
+
+  @override
+  String get backupUpToDate => 'Up to date';
+
+  @override
+  String backupHolds(int texts, int conversations) {
+    String _temp0 = intl.Intl.pluralLogic(
+      texts,
+      locale: localeName,
+      other: '$texts texts',
+      one: '1 text',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      conversations,
+      locale: localeName,
+      other: '$conversations conversations',
+      one: '1 conversation',
+    );
+    return '$_temp0 in $_temp1';
+  }
+
+  @override
+  String get backupNotYet => 'Nothing backed up yet.';
+
+  @override
+  String backupLast(String when) {
+    return 'Last backed up $when';
+  }
+
+  @override
+  String get backupOffline =>
+      'Couldn\'t reach your account. The backup goes on when it can.';
+
+  @override
+  String get backupStorageFull =>
+      'Your account\'s storage is full. New texts aren\'t backed up until there is room.';
+
+  @override
+  String get backupFailed =>
+      'The backup couldn\'t finish. It tries again when your texts change or the app opens.';
+
+  @override
+  String get backupCantRead =>
+      'ZT Messages isn\'t allowed to read texts on this phone yet.';
+
+  @override
+  String get backupDeletedElsewhere =>
+      'This phone\'s backup was deleted from another device, so the backup was turned off here.';
+
+  @override
+  String get backupsInAccount => 'Backups in your account';
+
+  @override
+  String get noBackups => 'No backups in your account yet.';
+
+  @override
+  String get thisPhone => 'This phone';
+
+  @override
+  String get backupUnnamed => 'A phone';
+
+  @override
+  String get restoreBackup => 'Bring these texts back to this phone';
+
+  @override
+  String get restoreBackupBody =>
+      'Texts that are already here aren\'t added twice.';
+
+  @override
+  String get deleteBackup => 'Delete this backup';
+
+  @override
+  String get deleteBackupQuestion => 'Delete this backup?';
+
+  @override
+  String get deleteBackupBody =>
+      'It is removed from your account. The texts on your phones stay where they are.';
+
+  @override
+  String get deleteOwnBackupBody =>
+      'It is removed from your account, and the backup is turned off on this phone. The texts on this phone stay where they are.';
+
+  @override
+  String get restoring => 'Bringing texts back…';
+
+  @override
+  String restoringCount(int done, int total) {
+    return 'Bringing texts back… $done of $total conversations';
+  }
+
+  @override
+  String restored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count texts brought back.',
+      one: '1 text brought back.',
+      zero: 'Every text in this backup is already on this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreNeedsDefault =>
+      'Only the default Messages app can add texts. Set ZT Messages as default first.';
+
+  @override
+  String get restoreFailed => 'The texts couldn\'t be brought back.';
+
+  @override
+  String get backupDeleted => 'Backup deleted.';
+
+  @override
+  String get backupDeletedLater =>
+      'Deleted on this phone. It leaves your account when this page is opened with a connection.';
 }

@@ -83,6 +83,64 @@ enum SmsBox {
   };
 }
 
+/// A conversation as the backup sees it: how many texts, and a mark that
+/// changes whenever they do.
+class BackupThread {
+  const BackupThread({
+    required this.threadId,
+    required this.count,
+    required this.mark,
+  });
+
+  final int threadId;
+  final int count;
+  final String mark;
+}
+
+/// One text as the backup keeps it: what is needed to put it back, and
+/// nothing that only means something on the phone it came from (its SIM,
+/// whether it was read).
+class BackupText {
+  const BackupText({
+    required this.address,
+    required this.body,
+    required this.date,
+    required this.type,
+    this.id = 0,
+    this.dateSent = 0,
+  });
+
+  factory BackupText.fromMap(Map<Object?, Object?> m) => BackupText(
+    id: (m['id'] as num?)?.toInt() ?? 0,
+    address: (m['address'] as String?) ?? '',
+    body: (m['body'] as String?) ?? '',
+    date: (m['date'] as num?)?.toInt() ?? 0,
+    dateSent: (m['dateSent'] as num?)?.toInt() ?? 0,
+    type: (m['type'] as num?)?.toInt() ?? 1,
+  );
+
+  /// Android's id on the phone it was read from; 0 for a text out of a
+  /// backup.
+  final int id;
+  final String address;
+  final String body;
+
+  /// Milliseconds since 1970.
+  final int date;
+  final int dateSent;
+
+  /// Android's kind: 1 came in, 2 went out, 5 didn't go out.
+  final int type;
+
+  Map<String, Object?> toMap() => <String, Object?>{
+    'address': address,
+    'body': body,
+    'date': date,
+    'dateSent': dateSent,
+    'type': type,
+  };
+}
+
 /// What the network said about a sent text, when a delivery report was
 /// asked for.
 enum Delivery {
@@ -696,6 +754,80 @@ class SmsPlatform {
 
   Future<void> setDeliveryReports(bool on) =>
       _call<void>('setDeliveryReports', <String, Object?>{'on': on});
+
+  /// Every conversation that has texts, each with a mark that changes
+  /// when a text is added to it, removed from it or changes its kind. For
+  /// the backup: no words are read.
+  Future<List<BackupThread>> backupThreads() async {
+    final List<Object?>? rows = await _call<List<Object?>>('backupThreads');
+    return <BackupThread>[
+      for (final Object? r in rows ?? const <Object?>[])
+        if (r is Map<Object?, Object?>)
+          BackupThread(
+            threadId: (r['threadId'] as num).toInt(),
+            count: (r['count'] as num?)?.toInt() ?? 0,
+            mark: (r['mark'] as String?) ?? '',
+          ),
+    ];
+  }
+
+  /// The ids and Android kinds of a conversation's texts, oldest first.
+  Future<({List<int> ids, List<int> types})> backupIds(int threadId) async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'backupIds',
+      <String, Object?>{'threadId': threadId},
+    );
+    return (
+      ids: <int>[...?(m?['ids'] as List<Object?>?)?.cast<int>()],
+      types: <int>[...?(m?['types'] as List<Object?>?)?.cast<int>()],
+    );
+  }
+
+  /// The most texts one [backupTexts] or [restoreTexts] call takes.
+  static const int maxBackupTexts = 500;
+
+  /// A conversation's texts with ids from [first] to [last], oldest
+  /// first.
+  Future<List<BackupText>> backupTexts(
+    int threadId,
+    int first,
+    int last,
+  ) async {
+    final List<Object?>? rows = await _call<List<Object?>>(
+      'backupTexts',
+      <String, Object?>{'threadId': threadId, 'first': first, 'last': last},
+    );
+    return <BackupText>[
+      for (final Object? r in rows ?? const <Object?>[])
+        if (r is Map<Object?, Object?>) BackupText.fromMap(r),
+    ];
+  }
+
+  /// Puts texts back into the conversation with [addresses], leaving out
+  /// the ones already there. Returns how many were added, or -1 when ZT
+  /// Messages isn't the default Messages app or Android refuses.
+  Future<int> restoreTexts(
+    List<String> addresses,
+    List<BackupText> texts,
+  ) async =>
+      (await _call<num>('restoreTexts', <String, Object?>{
+        'addresses': addresses,
+        'texts': <Map<String, Object?>>[
+          for (final BackupText t in texts) t.toMap(),
+        ],
+      }))?.toInt() ??
+      -1;
+
+  /// This phone's name for the list of backups.
+  Future<String> phoneName() async => await _call<String>('phoneName') ?? '';
+
+  /// The backup choice made on this phone: '' while off (see
+  /// `BackupSetting`).
+  Future<String> backupSetting() async =>
+      await _call<String>('backupSetting') ?? '';
+
+  Future<void> setBackupSetting(String value) =>
+      _call<void>('setBackupSetting', <String, Object?>{'value': value});
 
   /// Sends a text that didn't go out once more.
   Future<bool> resend(int messageId) async =>

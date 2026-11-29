@@ -537,4 +537,148 @@ class AppL10nHe extends AppL10n {
   @override
   String get nativeScheduledMissedTo =>
       'אל %s. הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח אותה עכשיו או למחוק אותה.';
+
+  @override
+  String get backup => 'גיבוי';
+
+  @override
+  String get backupRowOff => 'כבוי. ההודעות שלך נמצאות רק בטלפון הזה';
+
+  @override
+  String get backupRowOn => 'פועל. ההודעות שלך שמורות בחשבון שלך, מוצפנות';
+
+  @override
+  String get backupSwitch => 'גיבוי הודעות לחשבון שלי';
+
+  @override
+  String get backupSwitchBody =>
+      'ההודעות מוצפנות בטלפון הזה עם המפתח של החשבון שלך לפני שהן נשלחות, כך שאף אחד אחר לא יכול לקרוא אותן, גם לא אנחנו. הודעות תמונה והודעות קבוצתיות עדיין לא מגובות.';
+
+  @override
+  String get backupWhileOpen => 'הגיבוי פועל כש-ZT Messages פתוחה ולא נעולה.';
+
+  @override
+  String get backupNow => 'גיבוי עכשיו';
+
+  @override
+  String get backupRunning => 'מגבה…';
+
+  @override
+  String backupRunningCount(int done, int total) {
+    return 'מגבה… $done מתוך $total שיחות';
+  }
+
+  @override
+  String get backupUpToDate => 'מעודכן';
+
+  @override
+  String backupHolds(int texts, int conversations) {
+    String _temp0 = intl.Intl.pluralLogic(
+      texts,
+      locale: localeName,
+      other: '$texts הודעות',
+      one: 'הודעה אחת',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      conversations,
+      locale: localeName,
+      other: '$conversations שיחות',
+      one: 'שיחה אחת',
+    );
+    return '$_temp0 ב-$_temp1';
+  }
+
+  @override
+  String get backupNotYet => 'עדיין לא גובה דבר.';
+
+  @override
+  String backupLast(String when) {
+    return 'גובה לאחרונה $when';
+  }
+
+  @override
+  String get backupOffline =>
+      'לא ניתן להגיע לחשבון שלך. הגיבוי ימשיך כשיהיה אפשר.';
+
+  @override
+  String get backupStorageFull =>
+      'האחסון בחשבון שלך מלא. הודעות חדשות לא יגובו עד שיתפנה מקום.';
+
+  @override
+  String get backupFailed =>
+      'הגיבוי לא הושלם. הוא ינסה שוב כשההודעות ישתנו או כשהאפליקציה תיפתח.';
+
+  @override
+  String get backupCantRead =>
+      'ל-ZT Messages עדיין אין הרשאה לקרוא הודעות בטלפון הזה.';
+
+  @override
+  String get backupDeletedElsewhere =>
+      'הגיבוי של הטלפון הזה נמחק ממכשיר אחר, ולכן הגיבוי כובה כאן.';
+
+  @override
+  String get backupsInAccount => 'גיבויים בחשבון שלך';
+
+  @override
+  String get noBackups => 'אין עדיין גיבויים בחשבון שלך.';
+
+  @override
+  String get thisPhone => 'הטלפון הזה';
+
+  @override
+  String get backupUnnamed => 'טלפון';
+
+  @override
+  String get restoreBackup => 'החזרת ההודעות האלה לטלפון הזה';
+
+  @override
+  String get restoreBackupBody => 'הודעות שכבר נמצאות כאן לא יתווספו פעמיים.';
+
+  @override
+  String get deleteBackup => 'מחיקת הגיבוי הזה';
+
+  @override
+  String get deleteBackupQuestion => 'למחוק את הגיבוי הזה?';
+
+  @override
+  String get deleteBackupBody =>
+      'הוא יוסר מהחשבון שלך. ההודעות בטלפונים שלך נשארות במקומן.';
+
+  @override
+  String get deleteOwnBackupBody =>
+      'הוא יוסר מהחשבון שלך, והגיבוי יכובה בטלפון הזה. ההודעות בטלפון הזה נשארות במקומן.';
+
+  @override
+  String get restoring => 'מחזיר הודעות…';
+
+  @override
+  String restoringCount(int done, int total) {
+    return 'מחזיר הודעות… $done מתוך $total שיחות';
+  }
+
+  @override
+  String restored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count הודעות הוחזרו.',
+      one: 'הודעה אחת הוחזרה.',
+      zero: 'כל ההודעות בגיבוי הזה כבר נמצאות בטלפון הזה.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreNeedsDefault =>
+      'רק אפליקציית ההודעות שמוגדרת כברירת מחדל יכולה להוסיף הודעות. צריך קודם להגדיר את ZT Messages כברירת מחדל.';
+
+  @override
+  String get restoreFailed => 'לא ניתן היה להחזיר את ההודעות.';
+
+  @override
+  String get backupDeleted => 'הגיבוי נמחק.';
+
+  @override
+  String get backupDeletedLater =>
+      'נמחק בטלפון הזה. הוא יוסר מהחשבון כשהדף הזה ייפתח עם חיבור.';
 }

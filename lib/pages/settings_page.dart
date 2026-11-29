@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
+import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zerotrust_messages/pages/backup_page.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
@@ -176,6 +178,27 @@ class _ExactSchedulingTileState extends ConsumerState<ExactSchedulingTile> {
   }
 }
 
+/// "Backup" in settings: whether this phone's texts are kept in the
+/// account, and the way to the page that turns it on.
+class BackupTile extends ConsumerWidget {
+  const BackupTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    key: const ValueKey<String>('backup-row'),
+    leading: const Icon(Icons.backup_outlined),
+    title: Text(context.l10n.backup),
+    subtitle: Text(
+      ref.watch(backupProvider.select((BackupState s) => s.on))
+          ? context.l10n.backupRowOn
+          : context.l10n.backupRowOff,
+    ),
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const BackupPage())),
+  );
+}
+
 /// The shared Zero-Trust settings screen, with Messages' own rows.
 class MessagesSettingsPage extends ConsumerWidget {
   const MessagesSettingsPage({super.key});
@@ -235,6 +258,7 @@ class MessagesSettingsPage extends ConsumerWidget {
         ),
         const OwnNumberTiles(),
         const ExactSchedulingTile(),
+        const BackupTile(),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),
