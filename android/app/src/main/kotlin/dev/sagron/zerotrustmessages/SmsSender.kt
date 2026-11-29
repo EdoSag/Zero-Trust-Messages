@@ -115,6 +115,44 @@ object SmsSender {
     }
 }
 
+/** Turns the number in a network's delivery report into Android's saved status. */
+object DeliveryStatus {
+    /**
+     * [raw] is what Android reads from the report. The two kinds of mobile
+     * network write it differently:
+     *
+     * GSM (and LTE, 5G): below 32 the text arrived, below 64 the network
+     * is still trying, anything above is a failure.
+     *
+     * CDMA ([cdma]): the upper half of the number holds an error class
+     * (0 none, 2 temporary, 3 permanent) and a code. Without an error,
+     * code 2 means delivered, 0 and 1 mean the network took the text and
+     * is passing it on, and 3 means it was cancelled.
+     */
+    fun fromReport(raw: Int, cdma: Boolean): Int {
+        if (!cdma) {
+            return when {
+                raw < Telephony.Sms.STATUS_PENDING -> Telephony.Sms.STATUS_COMPLETE
+                raw < Telephony.Sms.STATUS_FAILED -> Telephony.Sms.STATUS_PENDING
+                else -> Telephony.Sms.STATUS_FAILED
+            }
+        }
+        val value = raw ushr 16
+        val errorClass = (value shr 8) and 0xFF
+        val code = value and 0xFF
+        return when (errorClass) {
+            0 -> when (code) {
+                2 -> Telephony.Sms.STATUS_COMPLETE
+                0, 1 -> Telephony.Sms.STATUS_PENDING
+                else -> Telephony.Sms.STATUS_FAILED
+            }
+            // The network says it will try again.
+            2 -> Telephony.Sms.STATUS_PENDING
+            else -> Telephony.Sms.STATUS_FAILED
+        }
+    }
+}
+
 /**
  * The phone's answer to each part of a text ZT Messages sent: it went out,
  * or it didn't. The text's row in Android's message store is the intent's
@@ -155,14 +193,9 @@ class SmsStatusReceiver : BroadcastReceiver() {
         val format = intent.getStringExtra("format")
         val status = try {
             val report = android.telephony.SmsMessage.createFromPdu(pdu, format) ?: return
-            var raw = report.status
-            // CDMA reports carry the status in the upper half of the number.
-            if (format == android.telephony.SmsMessage.FORMAT_3GPP2) raw = raw shr 16
-            when {
-                raw < Telephony.Sms.STATUS_PENDING -> Telephony.Sms.STATUS_COMPLETE
-                raw < Telephony.Sms.STATUS_FAILED -> Telephony.Sms.STATUS_PENDING
-                else -> Telephony.Sms.STATUS_FAILED
-            }
+            DeliveryStatus.fromReport(
+                report.status, format == android.telephony.SmsMessage.FORMAT_3GPP2
+            )
         } catch (_: Exception) {
             return
         }
