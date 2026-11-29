@@ -510,24 +510,30 @@ class FakeSmsPlatform extends SmsPlatform {
         m,
   ]..sort((SmsMessage a, SmsMessage b) => a.id.compareTo(b.id));
 
+  /// Android's message store doesn't answer.
+  bool storeBroken = false;
+
   @override
-  Future<List<BackupThread>> backupThreads() async => <BackupThread>[
-    for (final int threadId in texts.keys)
-      if (_kept(threadId) case final List<SmsMessage> kept when kept.isNotEmpty)
-        BackupThread(
-          threadId: threadId,
-          count: kept.length,
-          mark: <Object>[
-            kept.length,
-            kept.last.id,
-            kept.fold<int>(
-              0,
-              (int mix, SmsMessage m) =>
-                  (mix * 31 + m.id * 7 + _android(m.box)) & 0x7fffffff,
-            ),
-          ].join('.'),
-        ),
-  ];
+  Future<List<BackupThread>> backupThreads() async => storeBroken
+      ? throw StateError("The message store didn't answer")
+      : <BackupThread>[
+          for (final int threadId in texts.keys)
+            if (_kept(threadId) case final List<SmsMessage> kept
+                when kept.isNotEmpty)
+              BackupThread(
+                threadId: threadId,
+                count: kept.length,
+                mark: <Object>[
+                  kept.length,
+                  kept.last.id,
+                  kept.fold<int>(
+                    0,
+                    (int mix, SmsMessage m) =>
+                        (mix * 31 + m.id * 7 + _android(m.box)) & 0x7fffffff,
+                  ),
+                ].join('.'),
+              ),
+        ];
 
   @override
   Future<({List<int> ids, List<int> types})> backupIds(int threadId) async {

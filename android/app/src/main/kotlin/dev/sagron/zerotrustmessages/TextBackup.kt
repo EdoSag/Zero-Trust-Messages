@@ -2,6 +2,7 @@ package dev.sagron.zerotrustmessages
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.os.Build
 import android.provider.Telephony
 
@@ -38,7 +39,7 @@ object TextBackup {
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms._ID, Telephony.Sms.TYPE),
             KEPT, null, "${Telephony.Sms._ID} ASC"
-        )?.use { c ->
+        ).orFail().use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(1)
                 val s = seen.getOrPut(c.getLong(0)) { Seen() }
@@ -56,6 +57,15 @@ object TextBackup {
         }
     }
 
+    /**
+     * Android can answer a question to its message store with nothing at
+     * all, when the store is busy or broken. That is not "no texts": the
+     * backup would take every conversation for deleted and delete its
+     * copy. So no answer is an error, and the run stops there.
+     */
+    private fun Cursor?.orFail(): Cursor =
+        this ?: throw IllegalStateException("The message store didn't answer")
+
     private fun mixed(mix: Long, id: Long, type: Int): Long =
         (mix * 31 + id * 7 + type) and 0x7fffffffL
 
@@ -68,7 +78,7 @@ object TextBackup {
             arrayOf(Telephony.Sms._ID, Telephony.Sms.TYPE),
             "${Telephony.Sms.THREAD_ID} = ? AND $KEPT", arrayOf(threadId.toString()),
             "${Telephony.Sms._ID} ASC"
-        )?.use { c ->
+        ).orFail().use { c ->
             while (c.moveToNext()) {
                 ids.add(c.getLong(0))
                 types.add(c.getInt(1))
@@ -90,7 +100,7 @@ object TextBackup {
                 "${Telephony.Sms._ID} <= ? AND $KEPT",
             arrayOf(threadId.toString(), first.toString(), last.toString()),
             "${Telephony.Sms._ID} ASC LIMIT $MAX_TEXTS"
-        )?.use { c ->
+        ).orFail().use { c ->
             while (c.moveToNext()) {
                 out.add(
                     mapOf(
@@ -111,14 +121,14 @@ object TextBackup {
      * Puts [texts] back into the conversation with [addresses], leaving
      * out every text that is already there (same moment, same kind, same
      * words), so restoring twice changes nothing. Returns how many were
-     * added, or -1 when ZT Messages isn't the default Messages app (only
-     * that app may write) or Android refuses.
+     * added, [NOT_DEFAULT] when ZT Messages isn't the default Messages
+     * app (only that app may write), or [STORE_FAILED].
      */
     fun restore(context: Context, addresses: List<String>, texts: List<Map<*, *>>): Int {
-        if (!Roles.isDefaultSmsApp(context)) return -1
+        if (!Roles.isDefaultSmsApp(context)) return NOT_DEFAULT
         if (texts.isEmpty()) return 0
         val people = addresses.map { it.trim() }.filter { it.isNotEmpty() }
-        val threadId = SmsStore.threadIdFor(context, people) ?: return -1
+        val threadId = SmsStore.threadIdFor(context, people) ?: return STORE_FAILED
 
         class Text(val address: String, val body: String, val date: Long, val sent: Long, val type: Int) {
             val key get() = "$date|$type|${body.length}|${body.hashCode()}"
@@ -157,7 +167,7 @@ object TextBackup {
                     wanted.maxOf { it.date }.toString(),
                 ),
                 null
-            )?.use { c ->
+            ).orFail().use { c ->
                 while (c.moveToNext()) {
                     val body = c.getString(2) ?: ""
                     there.add("${c.getLong(0)}|${c.getInt(1)}|${body.length}|${body.hashCode()}")
@@ -179,9 +189,15 @@ object TextBackup {
             if (rows.isEmpty()) 0
             else context.contentResolver.bulkInsert(Telephony.Sms.CONTENT_URI, rows.toTypedArray())
         } catch (_: Exception) {
-            -1
+            STORE_FAILED
         }
     }
+
+    /** [restore]: ZT Messages isn't the default Messages app. */
+    const val NOT_DEFAULT = -1
+
+    /** [restore]: Android's message store didn't answer or refused. */
+    const val STORE_FAILED = -2
 
     /** This phone's name for the list of backups, such as "Google Pixel 10 Pro". */
     fun phoneName(): String {

@@ -325,9 +325,10 @@ class BackupController extends Notifier<BackupState> {
         final String kept = setId;
         state = state.copyWith(setId: () => kept);
       }
+      final String name = await _platform.phoneName();
       final BackupOutcome outcome = await backup.run(
         setId: setId,
-        name: await _platform.phoneName(),
+        name: name,
         saved: () async {
           if (!await _sync(backup)) throw const _Stopped();
         },
@@ -350,7 +351,15 @@ class BackupController extends Notifier<BackupState> {
         );
         return;
       }
-      if (outcome.changed && !await _sync(backup)) return;
+      if (outcome.changed) {
+        // Sent, then looked at once more: another phone that finished in
+        // the same moment may have written the list of backups without
+        // this phone's line (see TextBackup.ensureListed).
+        for (int round = 0; round < 3; round++) {
+          if (!await _sync(backup)) return;
+          if (!await backup.ensureListed(outcome, name) && round > 0) break;
+        }
+      }
       state = state.copyWith(
         upToDate: outcome.finished,
         sets: await backup.sets(),

@@ -804,8 +804,9 @@ class SmsPlatform {
   }
 
   /// Puts texts back into the conversation with [addresses], leaving out
-  /// the ones already there. Returns how many were added, or -1 when ZT
-  /// Messages isn't the default Messages app or Android refuses.
+  /// the ones already there. Returns how many were added, -1 when ZT
+  /// Messages isn't the default Messages app, or -2 when Android's
+  /// message store didn't answer.
   Future<int> restoreTexts(
     List<String> addresses,
     List<BackupText> texts,
@@ -816,7 +817,7 @@ class SmsPlatform {
           for (final BackupText t in texts) t.toMap(),
         ],
       }))?.toInt() ??
-      -1;
+      -2;
 
   /// This phone's name for the list of backups.
   Future<String> phoneName() async => await _call<String>('phoneName') ?? '';

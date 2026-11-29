@@ -311,6 +311,10 @@ class TextBackup {
     }
 
     if (finished) {
+      // The list is one item every phone writes to. What the other
+      // phones wrote is fetched just before this one adds its line, so
+      // theirs aren't written over (see [ensureListed] for the rest).
+      if (changed && saved != null) await saved();
       BackupSet? listed;
       for (final BackupSet s in await sets()) {
         if (s.id == id) listed = s;
@@ -342,6 +346,37 @@ class TextBackup {
       changed: changed,
       finished: finished,
     );
+  }
+
+  /// Puts this phone's backup back in the list when it isn't there, and
+  /// says whether it had to.
+  ///
+  /// Every phone's backup is listed in one item, and the newest write of
+  /// an item wins. Two phones that finish a run in the same moment each
+  /// write the list with their own line, and one of the two lines is
+  /// lost: that backup would be in the account, whole, but out of sight.
+  /// Called after sending, with what the other phones wrote fetched, this
+  /// finds the line gone and writes it again beside theirs.
+  Future<bool> ensureListed(BackupOutcome outcome, String name) async {
+    if (outcome.gone || !outcome.finished) return false;
+    for (final BackupSet s in await sets()) {
+      if (s.id == outcome.setId) return false;
+    }
+    // Deleted from another device meanwhile: it stays gone.
+    if (await _json(outcome.setId) == null) return false;
+    final DateTime now = _clock();
+    await _listSet(
+      BackupSet(
+        id: outcome.setId,
+        deviceId: deviceId,
+        name: name,
+        texts: outcome.texts,
+        conversations: outcome.conversations,
+        created: now,
+        updated: now,
+      ),
+    );
+    return true;
   }
 
   /// Items saved between two sends to the account, so a first backup of
@@ -594,7 +629,8 @@ class TextBackup {
           people,
           texts.sublist(at, min(at + chunkTexts, texts.length)),
         );
-        if (n < 0) throw const RestoreRefused();
+        if (n == -1) throw const RestoreRefused();
+        if (n < 0) throw StateError("Android's message store refused");
         added += n;
       }
     }

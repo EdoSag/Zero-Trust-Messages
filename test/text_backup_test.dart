@@ -519,6 +519,86 @@ void main() {
     expect((await a.backup.sets()).length, 2);
   });
 
+  test('two phones that finish in the same moment are both listed', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final _Phone a = await _Phone.make(
+      server,
+      'phone-a',
+      platform: _phoneWithTexts(),
+    );
+    final _Phone b = await _Phone.make(
+      server,
+      'phone-b',
+      seed: 2,
+      platform: FakeSmsPlatform(
+        conversations: <Conversation>[_conversation(7, _bob)],
+        messages: <int, List<SmsMessage>>{
+          7: <SmsMessage>[text(1, 'Hi', threadId: 7, address: _bob)],
+        },
+      )..phone = 'Other Phone',
+    );
+
+    // Each runs without having seen the other, then both send.
+    a.setId = await a.backup.start();
+    b.setId = await b.backup.start();
+    final BackupOutcome ranA = await a.backup.run(
+      setId: a.setId!,
+      name: 'Test Phone',
+    );
+    final BackupOutcome ranB = await b.backup.run(
+      setId: b.setId!,
+      name: 'Other Phone',
+    );
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+
+    // The list is one item, and the newer write won: one line is gone.
+    expect((await a.backup.sets()).length, 1);
+
+    // Each phone looks once more after sending, as the app does.
+    final bool aBack = await a.backup.ensureListed(ranA, 'Test Phone');
+    final bool bBack = await b.backup.ensureListed(ranB, 'Other Phone');
+    expect(aBack != bBack, isTrue);
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+
+    for (final _Phone phone in <_Phone>[a, b]) {
+      expect(
+        <String>{for (final BackupSet s in await phone.backup.sets()) s.name},
+        <String>{'Test Phone', 'Other Phone'},
+      );
+      // Nothing more to put back.
+      expect(await phone.backup.ensureListed(ranA, 'Test Phone'), isFalse);
+    }
+    expect((await a.backup.own())!.texts, 12);
+    expect((await b.backup.own())!.texts, 1);
+  });
+
+  test("a store that doesn't answer never empties the backup", () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final FakeSmsPlatform platform = _phoneWithTexts();
+    final _Phone phone = await _Phone.make(
+      server,
+      'phone-a',
+      platform: platform,
+    );
+    await phone.backUp();
+    final int live = server.rows.values
+        .where((RemoteItem r) => !r.deleted)
+        .length;
+
+    platform.storeBroken = true;
+    await expectLater(phone.backUp(), throwsA(isA<StateError>()));
+    await phone.engine.sync();
+
+    expect(server.rows.values.where((RemoteItem r) => !r.deleted).length, live);
+    platform.storeBroken = false;
+    expect((await phone.backUp()).changed, isFalse);
+    expect((await phone.backup.sets()).single.texts, 12);
+  });
+
   test('deleting a backup removes all of it; its phone notices', () async {
     final FakeSyncBackend server = FakeSyncBackend();
     final _Phone a = await _Phone.make(
