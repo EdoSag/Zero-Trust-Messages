@@ -237,7 +237,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
         Thread {
             try {
                 if (!reply.isNullOrEmpty() && address.isNotBlank()) {
-                    SmsSender.send(app, address, reply)
+                    // From the SIM the conversation is on.
+                    SmsSender.send(app, address, reply, SmsStore.lastSimOf(app, threadId))
                 }
                 SmsStore.markThreadRead(app, threadId)
                 MessageNotifications.cancel(app, threadId)

@@ -6,6 +6,8 @@ WHAT IT DOES
 • Search every conversation by name, number or text.
 • Notifications with Reply and Mark as read, even while the app is locked.
 • A text that didn't go out is marked, and one tap sends it again.
+• Two SIMs: pick the SIM a text goes out from, and see which SIM each text used.
+• Optional delivery reports.
 • Your texts stay in Android's own store: nothing is copied or uploaded.
 
 NOT YET

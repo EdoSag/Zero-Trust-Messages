@@ -218,6 +218,32 @@ class AppL10nEn extends AppL10n {
       'Sound, lock screen and more, in Android\'s settings';
 
   @override
+  String simNumber(int slot) {
+    return 'SIM $slot';
+  }
+
+  @override
+  String sendFrom(String sim) {
+    return 'Send from $sim';
+  }
+
+  @override
+  String get sendFromTitle => 'Send from';
+
+  @override
+  String get delivered => 'Delivered';
+
+  @override
+  String get notDelivered => 'Not delivered';
+
+  @override
+  String get deliveryReports => 'Delivery reports';
+
+  @override
+  String get deliveryReportsBody =>
+      'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.';
+
+  @override
   String get nativeMessagesChannel => 'Messages';
 
   @override

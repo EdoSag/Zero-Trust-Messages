@@ -1,7 +1,7 @@
 name: zerotrust_messages
 description: "Zero-Trust Messages: private texting for Android, with names from your encrypted ZT Contacts."
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.9.0

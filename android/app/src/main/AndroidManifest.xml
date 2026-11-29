@@ -16,6 +16,9 @@
          contacts, which hold ZT Contacts' opt-in copies. -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Which SIMs are in the phone, to choose the one a text goes out
+         from. The phone number itself is not read. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
 
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
 

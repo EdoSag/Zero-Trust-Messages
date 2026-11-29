@@ -56,6 +56,16 @@ class MessagesSettingsPage extends ConsumerWidget {
           },
         ),
         SwitchListTile(
+          key: const ValueKey<String>('delivery-reports'),
+          secondary: const Icon(Icons.done_all),
+          title: Text(context.l10n.deliveryReports),
+          subtitle: Text(context.l10n.deliveryReportsBody),
+          isThreeLine: true,
+          value: ref.watch(deliveryReportsProvider),
+          onChanged: (bool on) =>
+              ref.read(deliveryReportsProvider.notifier).set(on),
+        ),
+        SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),
           title: Text(context.l10n.namesWhileLocked),

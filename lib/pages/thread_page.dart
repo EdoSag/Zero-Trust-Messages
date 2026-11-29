@@ -56,6 +56,11 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   bool _again = false;
   bool _sending = false;
 
+  /// The SIM picked for this conversation, on a phone with more than one
+  /// ([Sim.id]). Null until the user picks: the conversation's own SIM
+  /// is used.
+  int? _pickedSim;
+
   /// Whether the app is on screen. A text that arrives while it isn't
   /// hasn't been seen, so it stays unread and keeps its notification.
   bool _onScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
@@ -82,6 +87,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       onResume: () {
         _onScreen = true;
         _platform.setVisibleThread(_threadId).ignore();
+        // A SIM may have been put in, taken out or switched off meanwhile.
+        ref.invalidate(simsProvider);
         // Texts that arrived meanwhile are seen now.
         _load();
       },
@@ -194,12 +201,38 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     }
   }
 
+  /// The SIM the next text goes out from, on a phone with more than one:
+  /// the one picked here, else the one this conversation's newest text
+  /// used, else the one Android uses for texts. Null with a single SIM,
+  /// where there is nothing to choose.
+  Sim? _simToUse(List<Sim> sims) {
+    if (sims.length < 2) return null;
+    Sim? byId(int? id) {
+      for (final Sim s in sims) {
+        if (s.id == id) return s;
+      }
+      return null;
+    }
+
+    final Sim? picked = byId(_pickedSim);
+    if (picked != null) return picked;
+    for (final SmsMessage m in _messages ?? const <SmsMessage>[]) {
+      final Sim? used = byId(m.simId);
+      if (used != null) return used;
+    }
+    for (final Sim s in sims) {
+      if (s.isDefault) return s;
+    }
+    return sims.first;
+  }
+
   Future<void> _send() async {
     final String body = _text.text.trim();
     if (body.isEmpty || _sending || !_canSend) return;
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
     setState(() => _sending = true);
     _text.clear();
-    final bool ok = await _platform.send(_address, body);
+    final bool ok = await _platform.send(_address, body, sim: sim?.id);
     if (!mounted) return;
     setState(() => _sending = false);
     if (!ok) {
@@ -301,6 +334,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final bool named = _address.isNotEmpty && names.nameOf(_address) != null;
     final List<SmsMessage>? messages = _messages;
     final ThemeData theme = Theme.of(context);
+    final List<Sim> sims = ref.watch(simsProvider).value ?? const <Sim>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -353,10 +387,17 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                         ? context.l10n.mmsNotShown
                         : context.l10n.noTextsHere,
                   )
-                : _list(messages),
+                : _list(messages, sims),
           ),
           if (_canSend)
-            _Composer(controller: _text, sending: _sending, onSend: _send)
+            _Composer(
+              controller: _text,
+              sending: _sending,
+              onSend: _send,
+              sims: sims,
+              sim: _simToUse(sims),
+              onPickSim: (Sim s) => setState(() => _pickedSim = s.id),
+            )
           else
             _Footer(
               text: widget.addresses.length > 1
@@ -368,8 +409,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     );
   }
 
-  Widget _list(List<SmsMessage> messages) {
+  Widget _list(List<SmsMessage> messages, List<Sim> sims) {
     final DateTime now = DateTime.now();
+    // With one SIM, saying which SIM a text used tells nothing.
+    final Map<int, Sim> simById = <int, Sim>{
+      if (sims.length > 1)
+        for (final Sim s in sims) s.id: s,
+    };
     return ListView.builder(
       controller: _scroll,
       // Newest at the bottom, where the box to write is.
@@ -399,6 +445,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               ),
             MessageBubble(
               message: m,
+              sim: simById[m.simId],
               onLongPress: () => _messageActions(m),
               onRetry: m.box == SmsBox.failed
                   ? () async {
@@ -423,11 +470,15 @@ class MessageBubble extends StatelessWidget {
   const MessageBubble({
     super.key,
     required this.message,
+    this.sim,
     this.onLongPress,
     this.onRetry,
   });
 
   final SmsMessage message;
+
+  /// The SIM the text used, shown on a phone with more than one.
+  final Sim? sim;
   final VoidCallback? onLongPress;
 
   /// Set for a text that didn't go out: tapping it sends it again.
@@ -449,11 +500,20 @@ class MessageBubble extends StatelessWidget {
         : mine
         ? scheme.onPrimaryContainer
         : scheme.onSurface;
-    final String status = switch (message.box) {
-      SmsBox.sending => context.l10n.sending,
-      SmsBox.failed => context.l10n.notSentTapToRetry,
-      _ => timeLabel(context, message.date),
-    };
+    final AppL10n l = context.l10n;
+    final bool notDelivered =
+        message.box == SmsBox.sent && message.delivery == Delivery.failed;
+    final String status = <String>[
+      switch (message.box) {
+        SmsBox.sending => l.sending,
+        SmsBox.failed => l.notSentTapToRetry,
+        _ => timeLabel(context, message.date),
+      },
+      if (sim != null) l.simNumber(sim!.slot),
+      if (message.box == SmsBox.sent && message.delivery == Delivery.delivered)
+        l.delivered,
+      if (notDelivered) l.notDelivered,
+    ].join(' · ');
     const Radius round = Radius.circular(18);
     const Radius tail = Radius.circular(4);
     return Align(
@@ -504,7 +564,9 @@ class MessageBubble extends StatelessWidget {
                 child: Text(
                   status,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: failed ? scheme.error : scheme.onSurfaceVariant,
+                    color: failed || notDelivered
+                        ? scheme.error
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -522,11 +584,20 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.sending,
     required this.onSend,
+    this.sims = const <Sim>[],
+    this.sim,
+    this.onPickSim,
   });
 
   final TextEditingController controller;
   final bool sending;
   final VoidCallback onSend;
+
+  /// The phone's SIMs, and the one the next text goes out from. The
+  /// picker shows only when there is more than one.
+  final List<Sim> sims;
+  final Sim? sim;
+  final ValueChanged<Sim>? onPickSim;
 
   @override
   Widget build(BuildContext context) {
@@ -537,6 +608,10 @@ class _Composer extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
+            if (sims.length > 1 && sim != null) ...<Widget>[
+              _SimPicker(sims: sims, sim: sim!, onPick: onPickSim),
+              const SizedBox(width: 4),
+            ],
             Expanded(
               child: TextField(
                 key: const ValueKey<String>('message-box'),
@@ -568,6 +643,71 @@ class _Composer extends StatelessWidget {
                     onPressed: v.text.trim().isEmpty || sending ? null : onSend,
                     icon: const Icon(Icons.send),
                   ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Which SIM the next text goes out from: a small button with the SIM's
+/// number, opening the list of SIMs.
+class _SimPicker extends StatelessWidget {
+  const _SimPicker({required this.sims, required this.sim, this.onPick});
+
+  final List<Sim> sims;
+  final Sim sim;
+  final ValueChanged<Sim>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppL10n l = context.l10n;
+    return PopupMenuButton<Sim>(
+      key: const ValueKey<String>('sim-picker'),
+      tooltip: l.sendFrom(l.simNumber(sim.slot)),
+      onSelected: onPick,
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<Sim>>[
+        PopupMenuItem<Sim>(
+          enabled: false,
+          height: 32,
+          child: Text(l.sendFromTitle, style: theme.textTheme.labelMedium),
+        ),
+        for (final Sim s in sims)
+          CheckedPopupMenuItem<Sim>(
+            key: ValueKey<String>('sim-${s.slot}'),
+            value: s,
+            checked: s.id == sim.id,
+            child: Text(
+              <String>[
+                l.simNumber(s.slot),
+                if (s.name.isNotEmpty) s.name else s.carrier,
+              ].where((String t) => t.isNotEmpty).join(' · '),
+            ),
+          ),
+      ],
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.sim_card_outlined,
+              size: 18,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 2),
+            Text(
+              '${sim.slot}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
             ),
           ],
         ),

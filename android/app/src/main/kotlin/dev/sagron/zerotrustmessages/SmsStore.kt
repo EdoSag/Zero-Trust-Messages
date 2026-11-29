@@ -137,6 +137,7 @@ object SmsStore {
     private val MESSAGE_COLUMNS = arrayOf(
         Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS,
         Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ,
+        Telephony.Sms.SUBSCRIPTION_ID, Telephony.Sms.STATUS,
     )
 
     /** The most texts one [messages] call hands over. Longer conversations are read in parts. */
@@ -176,6 +177,10 @@ object SmsStore {
                         "date" to c.getLong(4),
                         "type" to c.getInt(5),
                         "read" to (c.getInt(6) != 0),
+                        // The SIM it came in on or went out from; -1 when unknown.
+                        "sim" to (if (c.isNull(7)) -1 else c.getInt(7)),
+                        // Delivery report: -1 none asked, 0 delivered, 32 waiting, 64 failed.
+                        "status" to (if (c.isNull(8)) -1 else c.getInt(8)),
                     )
                 )
             }
@@ -183,14 +188,33 @@ object SmsStore {
         return out
     }
 
-    /** One text's address and body, or null when it's gone. */
-    fun message(context: Context, id: Long): Pair<String, String>? =
+    /** One text's address, body and SIM (-1 when unknown), or null when it's gone. */
+    fun message(context: Context, id: Long): Triple<String, String, Int>? =
         context.contentResolver.query(
             ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id),
-            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY), null, null, null
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.SUBSCRIPTION_ID),
+            null, null, null
         )?.use { c ->
-            if (c.moveToFirst()) Pair(c.getString(0) ?: "", c.getString(1) ?: "") else null
+            if (c.moveToFirst()) {
+                Triple(c.getString(0) ?: "", c.getString(1) ?: "", if (c.isNull(2)) -1 else c.getInt(2))
+            } else {
+                null
+            }
         }
+
+    /**
+     * The SIM the newest text of a conversation used, or -1. A reply goes
+     * out from the SIM the conversation is on.
+     */
+    fun lastSimOf(context: Context, threadId: Long): Int = try {
+        context.contentResolver.query(
+            Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID),
+            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()),
+            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT 1"
+        )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
+    } catch (_: Exception) {
+        -1
+    }
 
     /** Unread texts received in a conversation, oldest first: (body, time). */
     fun unreadIn(context: Context, threadId: Long, limit: Int): List<Pair<String, Long>> {
@@ -250,8 +274,17 @@ object SmsStore {
         }
     }
 
-    /** Saves a text that is about to be sent, as "sending". */
-    fun insertSending(context: Context, address: String, body: String, subscription: Int): Uri? {
+    /**
+     * Saves a text that is about to be sent, as "sending". With
+     * [report], it also waits for a delivery report.
+     */
+    fun insertSending(
+        context: Context,
+        address: String,
+        body: String,
+        subscription: Int,
+        report: Boolean,
+    ): Uri? {
         val values = ContentValues().apply {
             put(Telephony.Sms.ADDRESS, address)
             put(Telephony.Sms.BODY, body)
@@ -259,6 +292,7 @@ object SmsStore {
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.SEEN, 1)
             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
+            if (report) put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_PENDING)
             if (subscription >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subscription)
         }
         return try {
@@ -278,6 +312,16 @@ object SmsStore {
 
     fun markFailed(context: Context, message: Uri) {
         setType(context, message, Telephony.Sms.MESSAGE_TYPE_FAILED, null)
+    }
+
+    /** The network's delivery report for a sent text: one of Telephony.Sms.STATUS_*. */
+    fun setDeliveryStatus(context: Context, message: Uri, status: Int) {
+        try {
+            context.contentResolver.update(
+                message, ContentValues().apply { put(Telephony.Sms.STATUS, status) }, null, null
+            )
+        } catch (_: Exception) {
+        }
     }
 
     private fun setType(context: Context, message: Uri, type: Int, where: String?) {
