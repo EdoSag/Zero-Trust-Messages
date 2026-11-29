@@ -8,6 +8,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -96,6 +98,12 @@ object MmsIncoming {
     /** Fetches under way: Android's id of the waiting message, and when it began. */
     private val underWay = HashMap<Long, Long>()
 
+    /** Ends a fetch Android never answered, so the Download button comes back. */
+    private val clock by lazy { Handler(Looper.getMainLooper()) }
+
+    /** One answer is saved at a time, so a message can't be saved twice. */
+    private val saving = Any()
+
     fun isDownloading(rowId: Long): Boolean {
         val began = synchronized(underWay) { underWay[rowId] }
         return began != null && System.currentTimeMillis() - began < GIVE_UP_MS
@@ -112,8 +120,10 @@ object MmsIncoming {
         if (pdu !is NotificationInd) return
         val location = pdu.contentLocation?.let { String(it, Charsets.ISO_8859_1) }?.trim()
         if (location.isNullOrEmpty()) return
-        // The network repeats a notice until it is answered.
-        if (MmsSaver.hasWaiting(context, location)) return
+        // The network repeats a notice until it is answered, and the
+        // answer can get lost: a message that waits, or one already
+        // fetched, isn't taken a second time.
+        if (MmsSaver.known(context, location)) return
         val from = pdu.from?.string?.takeIf { it.isNotBlank() } ?: NO_SENDER
         // A blocked number: the notice is kept, marked read, and stays
         // quiet. Nothing is fetched until the user asks.
@@ -152,6 +162,8 @@ object MmsIncoming {
             }
         }
         if (already) return true
+        val app = context.applicationContext
+        clock.postDelayed({ gaveUp(app, rowId, now) }, GIVE_UP_MS)
         val file = MmsFiles.fresh(context, "in")
         return try {
             file.createNewFile()
@@ -177,8 +189,30 @@ object MmsIncoming {
         }
     }
 
+    /**
+     * Android never answered the fetch that began at [began]. The message
+     * goes back to "couldn't be downloaded", and saving that tells the
+     * open conversation to draw itself again, with the Download button.
+     */
+    private fun gaveUp(context: Context, rowId: Long, began: Long) {
+        val stale = synchronized(underWay) {
+            if (underWay[rowId] == began) {
+                underWay.remove(rowId)
+                true
+            } else {
+                false
+            }
+        }
+        if (!stale) return
+        Thread { MmsSaver.setState(context, rowId, MmsSaver.STATE_FAILED) }.start()
+    }
+
     /** Android's answer to [download]: the message is in the file, or it couldn't be fetched. */
     fun downloaded(context: Context, rowId: Long, fileName: String, ok: Boolean, auto: Boolean) {
+        synchronized(saving) { save(context, rowId, fileName, ok, auto) }
+    }
+
+    private fun save(context: Context, rowId: Long, fileName: String, ok: Boolean, auto: Boolean) {
         val file = MmsFiles.named(context, fileName)
         try {
             synchronized(underWay) { underWay.remove(rowId) }
@@ -327,11 +361,15 @@ object MmsSaver {
         }
     }
 
-    fun hasWaiting(context: Context, location: String): Boolean = try {
+    /**
+     * Whether the message at this address of the network is on the phone
+     * already: as a notice that it waits, or fetched (a fetched message
+     * keeps the address it came from, as Android's own Messages app does).
+     */
+    fun known(context: Context, location: String): Boolean = try {
         context.contentResolver.query(
             Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms._ID),
-            "${Telephony.Mms.MESSAGE_TYPE} = $TYPE_WAITING" +
-                " AND ${Telephony.Mms.CONTENT_LOCATION} = ?",
+            "${Telephony.Mms.CONTENT_LOCATION} = ?",
             arrayOf(location), null
         )?.use { it.moveToFirst() } ?: false
     } catch (_: Exception) {
@@ -445,6 +483,9 @@ object MmsSaver {
             raw(message.transactionId)?.let { values.put(Telephony.Mms.TRANSACTION_ID, it) }
             raw(message.contentType)?.let { values.put(Telephony.Mms.CONTENT_TYPE, it) }
             raw(message.messageClass)?.let { values.put(Telephony.Mms.MESSAGE_CLASS, it) }
+            // Where it was fetched from: how a repeated notice of the
+            // same message is told from a new one.
+            values.put(Telephony.Mms.CONTENT_LOCATION, waiting.location)
             values.put(Telephony.Mms.MESSAGE_SIZE, size)
             subject(values, message.subject)
             values.put(
