@@ -12,6 +12,10 @@ import android.net.Uri
 import android.provider.Telephony
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 
 /**
  * Reads picture and group messages (MMS) from Android's message store.
@@ -151,14 +155,54 @@ object MmsStore {
         return out
     }
 
-    /** A subject is stored as bytes in a string when it has a character set. */
+    /**
+     * Android keeps a subject as its bytes, one per character, with the
+     * number of its character set beside it. Another app may have written
+     * real text instead; that is given back as it is.
+     */
     private fun subject(raw: String?, charset: Int): String {
         if (raw.isNullOrEmpty()) return ""
-        if (charset == 0) return raw
+        if (raw.any { it.code > 0xFF }) return raw
+        val bytes = raw.toByteArray(Charsets.ISO_8859_1)
+        val named = charsetOf(charset)
+        if (named != null) return String(bytes, named)
+        // No character set, or one this phone doesn't know: UTF-8 when the
+        // bytes are UTF-8, else as stored.
         return try {
-            String(raw.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
-        } catch (_: Exception) {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (_: CharacterCodingException) {
             raw
+        }
+    }
+
+    /** The character set of an IANA "MIBenum" number, as MMS writes them. */
+    private fun charsetOf(mib: Int): Charset? {
+        val name = when (mib) {
+            3 -> "US-ASCII"
+            in 4..12 -> "ISO-8859-${mib - 3}"
+            17 -> "Shift_JIS"
+            18 -> "EUC-JP"
+            38 -> "EUC-KR"
+            39 -> "ISO-2022-JP"
+            106 -> "UTF-8"
+            113 -> "GBK"
+            1000, 1015 -> "UTF-16"
+            1013 -> "UTF-16BE"
+            1014 -> "UTF-16LE"
+            2025 -> "GB2312"
+            2026 -> "Big5"
+            2084 -> "KOI8-R"
+            in 2250..2258 -> "windows-${mib - 1000}"
+            else -> return null
+        }
+        return try {
+            Charset.forName(name)
+        } catch (_: Exception) {
+            null
         }
     }
 
