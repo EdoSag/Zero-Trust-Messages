@@ -21,7 +21,19 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-        
+        // Signal's library is built with it turned on.
+        isCoreLibraryDesugaringEnabled = true
+    }
+
+    packaging {
+        // libsignal-client also carries its Windows, macOS and Linux
+        // builds (hundreds of MB) and a testing build; a phone needs none.
+        resources {
+            excludes += setOf("libsignal_jni*.dylib", "signal_jni*.dll", "libsignal_jni*.so")
+        }
+        jniLibs {
+            excludes += setOf("**/libsignal_jni_testing.so")
+        }
     }
 
     kotlinOptions {
@@ -57,6 +69,12 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // On top of Flutter's own rules: Signal's library is called by
+            // name from its native half (proguard-rules.pro).
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
@@ -65,6 +83,16 @@ flutter {
     source = "../.."
 }
 
+// Private chat: the Signal protocol by Signal's own library (AGPL-3.0, as
+// this app). Signal publishes it for its own apps and says its API may
+// change without notice, so the version is exact, and a newer one is taken
+// on purpose: the tests in src/test run the chat keys through it.
+val libsignalVersion = "0.108.7"
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("org.signal:libsignal-android:$libsignalVersion")
+    implementation("org.signal:libsignal-client:$libsignalVersion")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    testImplementation("junit:junit:4.13.2")
 }

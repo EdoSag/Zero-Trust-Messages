@@ -235,6 +235,38 @@ Texting (SMS), nothing else yet.
   newest text decides, by its words: a one-time code, an offer, or a
   payment or a delivery. Decided on the phone, with what the list holds
   anyway; a conversation that fits no kind shows under All.
+- **Private chat, first step: this phone's keys (off by default).**
+  Private chat will carry messages between Zero-Trust users end to end
+  encrypted, over the internet instead of as texts, with the Signal
+  protocol by Signal's own library (`libsignal`). It is built in steps;
+  this one gets the keys ready, and nothing is sent or read yet.
+  "Private chat" in Settings turns it on for the phone:
+  - The phone makes its own chat keys (`android/…/chat/ChatKeys.kt`): an
+    identity key, a signed key and a post-quantum key that first messages
+    are built on (replaced every week), and 50 one-time keys of each
+    kind (topped up when fewer than 20 are left). The private halves
+    stay on the phone, in a small database sealed with a key that never
+    leaves the Android Keystore (`SqliteChatKeyBox.kt`), and left out of
+    Android's own backup. They are not in
+    the account's vault: a message must be readable when it arrives,
+    also while the app is locked, the way texts are.
+  - The account's Ed25519 key, the same one on every device and only
+    there while the vault is unlocked, signs the phone's identity key
+    (`lib/chat/chat_keys_controller.dart`). So what two people will
+    compare is the account, not the phone: a new or reset phone doesn't
+    change it, and a phone the account didn't sign is refused
+    (`ChatPeerKeys.checked`).
+  - The public halves go to a list on the server
+    (`supabase/migrations/`): the account's public identity, each phone's
+    keys, and its one-time keys, each handed out once and deleted.
+    Everyone reads and writes only their own rows; someone else's keys
+    come out of two functions, limited per caller so that nobody can use
+    up another account's one-time keys. The server also sees which
+    account asked for whose keys, kept for one day for that limit, and
+    when a phone last checked in. It can't read a message.
+  - Turning it off takes the phone off the list and deletes its keys.
+    Signing out keeps them for the same account; another account on the
+    phone starts without.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -255,8 +287,13 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat between ZT Messages users**, end-to-end encrypted, is the
-  second track of the plan.
+- **Private chat** can't send or read a message yet: only its keys are
+  there (above). Next come the relay that passes sealed messages on, the
+  conversations themselves, comparing keys with a person, and finding
+  each other.
+- The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
+  Signal's library inside the built app haven't run on a phone yet. The
+  keys themselves are tested with the real library on the build machine.
 
 ## How it is built
 
@@ -276,6 +313,20 @@ Texting (SMS), nothing else yet.
 - `lib/app/app_gate.dart`: sign-in, unlock and the recovery key screens
   from Zero-Trust-Core, then the conversation list.
 - `lib/contacts/`: the read-only copy of ZT Contacts.
+- Private chat is a module of its own, so it can move into
+  Zero-Trust-Core when a second app needs it: `lib/chat/` (the keys'
+  controller, the list on the server, the settings page),
+  `android/…/chat/` (Signal's library, behind the `zt_messages/chat`
+  channel) and `supabase/` (its tables and their tests). The tables are
+  not in the core yet, so the shared release checks don't build them;
+  `tool/chat_database_check.dart` does, on top of the pinned core's
+  database.
+- `libsignal` comes from Signal's own Maven repository
+  (`android/build.gradle.kts`), at an exact version
+  (`android/app/build.gradle.kts`): Signal publishes it for its own apps
+  and may change it without notice. A newer version is taken on purpose;
+  `android/app/src/test` runs the keys, and a first message built on
+  them, through it.
 
 ## Building
 
@@ -289,6 +340,15 @@ flutter analyze
 flutter test test/
 flutter build apk --release
 ```
+
+The chat database and the chat keys have their own checks, which the
+workflow runs too: `dart run tool/chat_database_check.dart` (needs a
+throwaway Postgres in the `PG*` variables) and, with Java 21,
+`cd android && ./gradlew :app:testReleaseUnitTest`.
+
+The chat tables are added to the shared database by running
+`supabase/migrations/*.sql` in order in the Supabase SQL editor. Until
+then the app says private chat isn't open for accounts yet.
 
 `.github/workflows/android-apk.yml` runs the same on every pull request,
 and on a push to `main` publishes the signed APK as a GitHub release. It

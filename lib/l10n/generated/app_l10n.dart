@@ -1692,6 +1692,108 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.'**
   String get deleteCodesBody;
+
+  /// No description provided for @privateChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat'**
+  String get privateChat;
+
+  /// No description provided for @privateChatOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On for this phone'**
+  String get privateChatOn;
+
+  /// No description provided for @privateChatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get privateChatOff;
+
+  /// No description provided for @privateChatIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat will carry messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps. This version gets this phone\'s keys ready; sending and reading messages comes next.'**
+  String get privateChatIntro;
+
+  /// No description provided for @privateChatSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat on this phone'**
+  String get privateChatSwitch;
+
+  /// No description provided for @privateChatSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes this phone\'s chat keys and lists their public halves under your account, so people can start a private conversation with you. The private halves never leave this phone.'**
+  String get privateChatSwitchBody;
+
+  /// No description provided for @chatKeysListed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This phone\'s keys are listed. 1 one-time key is waiting to be used.} other{This phone\'s keys are listed. {count} one-time keys are waiting to be used.}}'**
+  String chatKeysListed(int count);
+
+  /// No description provided for @chatKeysNotListed.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys are on this phone but not listed under your account yet.'**
+  String get chatKeysNotListed;
+
+  /// No description provided for @chatTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get chatTryAgain;
+
+  /// No description provided for @chatProblemOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. Check the connection and try again.'**
+  String get chatProblemOffline;
+
+  /// No description provided for @chatProblemNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat isn\'t open for accounts yet. Try again after the next update.'**
+  String get chatProblemNotSetUp;
+
+  /// No description provided for @chatProblemTooManyDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is on five phones of this account already. Turn it off on one of them first.'**
+  String get chatProblemTooManyDevices;
+
+  /// No description provided for @chatProblemPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat couldn\'t start on this phone.'**
+  String get chatProblemPhone;
+
+  /// No description provided for @chatTurnOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn private chat off?'**
+  String get chatTurnOffTitle;
+
+  /// No description provided for @chatTurnOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s chat keys are deleted and taken off your account\'s list. Nobody can start a private conversation with this phone until you turn it on again, and it gets new keys then.'**
+  String get chatTurnOffBody;
+
+  /// No description provided for @chatTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get chatTurnOff;
+
+  /// No description provided for @chatWhatServerKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can\'t read a message with them.'**
+  String get chatWhatServerKeeps;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

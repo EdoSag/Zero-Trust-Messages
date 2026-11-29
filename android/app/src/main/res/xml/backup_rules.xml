@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: what its own backup leaves out. This phone's chat
+     keys are sealed with a key that never leaves the phone, so a copy of
+     them is of no use anywhere else, and they don't belong in a backup. -->
+<full-backup-content>
+    <exclude domain="database" path="zt_chat_keys.db"/>
+    <exclude domain="database" path="zt_chat_keys.db-journal"/>
+    <exclude domain="database" path="zt_chat_keys.db-wal"/>
+    <exclude domain="database" path="zt_chat_keys.db-shm"/>
+</full-backup-content>

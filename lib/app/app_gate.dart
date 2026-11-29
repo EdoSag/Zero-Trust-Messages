@@ -5,6 +5,7 @@ import 'package:zerotrust_messages/app/auth_providers.dart';
 import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
+import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
@@ -49,6 +50,7 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
       if (mounted && ref.read(vaultControllerProvider) is VaultUnlocked) {
         ref.read(backupProvider.notifier).unlocked().ignore();
         ref.read(privateProvider.notifier).unlocked().ignore();
+        ref.read(chatKeysProvider.notifier).unlocked().ignore();
       }
     });
   }
@@ -118,6 +120,8 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
         // The private texts the phone held back meanwhile move into the
         // account's items.
         ref.read(privateProvider.notifier).unlocked().ignore();
+        // Private chat, when it is on: this phone's keys check in.
+        ref.read(chatKeysProvider.notifier).unlocked().ignore();
       }
     });
     ref.listen(currentUserProvider, (_, user) {
