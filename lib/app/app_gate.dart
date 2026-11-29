@@ -4,6 +4,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/app/auth_providers.dart';
 import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
+import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
@@ -40,6 +41,13 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _platform.listen();
+    // Already unlocked when this screen starts (it is told about every
+    // later unlock in build): the backup catches up now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(vaultControllerProvider) is VaultUnlocked) {
+        ref.read(backupProvider.notifier).unlocked().ignore();
+      }
+    });
   }
 
   @override
@@ -90,13 +98,18 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(vaultControllerProvider, (_, VaultState next) {
+    ref.listen(vaultControllerProvider, (VaultState? before, VaultState next) {
       if (next is VaultLocked) {
         // Don't leave a conversation open over a locked vault, and drop
         // the names held in memory for notifications.
         Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
         _platform.setVisibleThread(null).ignore();
         _platform.lockNames().ignore();
+        ref.read(backupProvider.notifier).locked();
+      } else if (next is VaultUnlocked && before is! VaultUnlocked) {
+        // The backup, when it is on, catches up with the texts that came
+        // in while the app was closed.
+        ref.read(backupProvider.notifier).unlocked().ignore();
       }
     });
     ref.listen(currentUserProvider, (_, user) {

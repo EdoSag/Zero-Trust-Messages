@@ -45,6 +45,7 @@ object Sims {
 object LocalSettings {
     private const val FILE = "zt_messages_settings"
     private const val DELIVERY_REPORTS = "deliveryReports"
+    private const val BACKUP = "backup"
 
     /** Ask the network to confirm that each text reached the other phone. Off by default. */
     fun deliveryReports(context: Context): Boolean =
@@ -53,5 +54,18 @@ object LocalSettings {
     fun setDeliveryReports(context: Context, on: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(DELIVERY_REPORTS, on).apply()
+    }
+
+    /**
+     * The account this phone backs its texts up to, with the backup's own
+     * id once it has one; empty while the backup is off (the default).
+     * Kept per phone: turning the backup on is a choice made on each one.
+     */
+    fun backup(context: Context): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(BACKUP, "") ?: ""
+
+    fun setBackup(context: Context, value: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(BACKUP, value).apply()
     }
 }

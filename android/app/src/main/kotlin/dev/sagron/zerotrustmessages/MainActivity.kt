@@ -329,6 +329,28 @@ class MainActivity : FlutterFragmentActivity() {
                         val id = call.argument<String>("id") ?: ""
                         offMain(result) { ScheduledMessages.sendNow(applicationContext, id) }
                     }
+                    "backupThreads" -> offMain(result) { TextBackup.threads(applicationContext) }
+                    "backupIds" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: -1).toLong()
+                        offMain(result) { TextBackup.ids(applicationContext, threadId) }
+                    }
+                    "backupTexts" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: -1).toLong()
+                        val first = (call.argument<Number>("first") ?: 0).toLong()
+                        val last = (call.argument<Number>("last") ?: 0).toLong()
+                        offMain(result) { TextBackup.texts(applicationContext, threadId, first, last) }
+                    }
+                    "restoreTexts" -> {
+                        val addresses = call.argument<List<String>>("addresses") ?: emptyList()
+                        val texts = call.argument<List<Map<*, *>>>("texts") ?: emptyList()
+                        offMain(result) { TextBackup.restore(applicationContext, addresses, texts) }
+                    }
+                    "phoneName" -> result.success(TextBackup.phoneName())
+                    "backupSetting" -> result.success(LocalSettings.backup(this))
+                    "setBackupSetting" -> {
+                        LocalSettings.setBackup(this, call.argument<String>("value") ?: "")
+                        result.success(null)
+                    }
                     "canScheduleExactly" -> result.success(ScheduledMessages.canBeExact(this))
                     "openExactAlarmSettings" ->
                         result.success(ScheduledMessages.openExactSettings(this))

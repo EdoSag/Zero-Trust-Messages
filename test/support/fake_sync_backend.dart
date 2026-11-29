@@ -7,8 +7,19 @@ class FakeSyncBackend implements SyncBackend {
   final List<void Function(RemoteItem)> _listeners = [];
   int _tick = 0;
 
+  /// The server can't be reached.
+  bool offline = false;
+
+  /// The account's storage is full: nothing new is taken, deletes are.
+  bool full = false;
+
   @override
-  Future<List<RemoteItem>> pull(String app, {DateTime? since}) async =>
+  Future<List<RemoteItem>> pull(String app, {DateTime? since}) async {
+    if (offline) throw StateError('offline');
+    return _pull(app, since);
+  }
+
+  List<RemoteItem> _pull(String app, DateTime? since) =>
       rows.entries
           .where((e) => e.key.startsWith('$app/'))
           .map((e) => e.value)
@@ -23,6 +34,10 @@ class FakeSyncBackend implements SyncBackend {
 
   @override
   Future<Set<String>> pushAll(String app, List<RemoteItem> items) async {
+    if (offline) throw StateError('offline');
+    if (full && items.any((RemoteItem i) => !i.deleted)) {
+      throw const StorageLimitExceeded();
+    }
     final accepted = <String>{};
     for (final item in items) {
       final existing = rows['$app/${item.itemId}'];

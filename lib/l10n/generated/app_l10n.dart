@@ -996,6 +996,216 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'To %s. The phone was off at its time. Tap to send it now or delete it.'**
   String get nativeScheduledMissedTo;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backupRowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Your texts are only on this phone'**
+  String get backupRowOff;
+
+  /// No description provided for @backupRowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Your texts are kept in your account, encrypted'**
+  String get backupRowOn;
+
+  /// No description provided for @backupSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up texts to my account'**
+  String get backupSwitch;
+
+  /// No description provided for @backupSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your texts are encrypted on this phone with your account\'s key before they are sent, so nobody else can read them, not even us. Picture and group messages aren\'t backed up yet.'**
+  String get backupSwitchBody;
+
+  /// No description provided for @backupWhileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup runs while ZT Messages is open and unlocked.'**
+  String get backupWhileOpen;
+
+  /// No description provided for @backupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backupNow;
+
+  /// No description provided for @backupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up…'**
+  String get backupRunning;
+
+  /// No description provided for @backupRunningCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up… {done} of {total} conversations'**
+  String backupRunningCount(int done, int total);
+
+  /// No description provided for @backupUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get backupUpToDate;
+
+  /// No description provided for @backupHolds.
+  ///
+  /// In en, this message translates to:
+  /// **'{texts, plural, =1{1 text} other{{texts} texts}} in {conversations, plural, =1{1 conversation} other{{conversations} conversations}}'**
+  String backupHolds(int texts, int conversations);
+
+  /// No description provided for @backupNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing backed up yet.'**
+  String get backupNotYet;
+
+  /// No description provided for @backupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backed up {when}'**
+  String backupLast(String when);
+
+  /// No description provided for @backupOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. The backup goes on when it can.'**
+  String get backupOffline;
+
+  /// No description provided for @backupStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. New texts aren\'t backed up until there is room.'**
+  String get backupStorageFull;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup couldn\'t finish. It tries again when your texts change or the app opens.'**
+  String get backupFailed;
+
+  /// No description provided for @backupCantRead.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages isn\'t allowed to read texts on this phone yet.'**
+  String get backupCantRead;
+
+  /// No description provided for @backupDeletedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s backup was deleted from another device, so the backup was turned off here.'**
+  String get backupDeletedElsewhere;
+
+  /// No description provided for @backupsInAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups in your account'**
+  String get backupsInAccount;
+
+  /// No description provided for @noBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups in your account yet.'**
+  String get noBackups;
+
+  /// No description provided for @thisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get thisPhone;
+
+  /// No description provided for @backupUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'A phone'**
+  String get backupUnnamed;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring these texts back to this phone'**
+  String get restoreBackup;
+
+  /// No description provided for @restoreBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts that are already here aren\'t added twice.'**
+  String get restoreBackupBody;
+
+  /// No description provided for @deleteBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this backup'**
+  String get deleteBackup;
+
+  /// No description provided for @deleteBackupQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this backup?'**
+  String get deleteBackupQuestion;
+
+  /// No description provided for @deleteBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from your account. The texts on your phones stay where they are.'**
+  String get deleteBackupBody;
+
+  /// No description provided for @deleteOwnBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from your account, and the backup is turned off on this phone. The texts on this phone stay where they are.'**
+  String get deleteOwnBackupBody;
+
+  /// No description provided for @restoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Bringing texts back…'**
+  String get restoring;
+
+  /// No description provided for @restoringCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Bringing texts back… {done} of {total} conversations'**
+  String restoringCount(int done, int total);
+
+  /// No description provided for @restored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Every text in this backup is already on this phone.} =1{1 text brought back.} other{{count} texts brought back.}}'**
+  String restored(int count);
+
+  /// No description provided for @restoreNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can add texts. Set ZT Messages as default first.'**
+  String get restoreNeedsDefault;
+
+  /// No description provided for @restoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The texts couldn\'t be brought back.'**
+  String get restoreFailed;
+
+  /// No description provided for @backupDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup deleted.'**
+  String get backupDeleted;
+
+  /// No description provided for @backupDeletedLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on this phone. It leaves your account when this page is opened with a connection.'**
+  String get backupDeletedLater;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
