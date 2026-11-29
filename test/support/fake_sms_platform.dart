@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
@@ -41,6 +43,21 @@ class FakeSmsPlatform extends SmsPlatform {
 
   /// Every read of a conversation's texts: (offset, limit).
   final List<(int, int)> reads = <(int, int)>[];
+
+  /// Whether each read asked who the picture messages are from.
+  final List<bool> groupReads = <bool>[];
+
+  /// Pictures asked for: (file id, longest side).
+  final List<(int, int)> pictureReads = <(int, int)>[];
+
+  /// Files handed to another app to open.
+  final List<MmsAttachment> opened = <MmsAttachment>[];
+
+  /// Whether an app on the phone can open a file.
+  bool canOpenFiles = true;
+
+  /// File ids that can't be read as pictures.
+  Set<int> brokenPictures = <int>{};
   final List<int> markedRead = <int>[];
   final List<int> deletedThreads = <int>[];
   final List<int> deletedMessages = <int>[];
@@ -91,8 +108,10 @@ class FakeSmsPlatform extends SmsPlatform {
     int limit = 100,
     int offset = 0,
     DateTime? before,
+    bool group = false,
   }) async {
     reads.add((offset, limit));
+    groupReads.add(group);
     return (texts[threadId] ?? <SmsMessage>[])
         .where((SmsMessage m) => before == null || m.date.isBefore(before))
         .skip(offset)
@@ -113,6 +132,18 @@ class FakeSmsPlatform extends SmsPlatform {
 
   @override
   Future<List<Sim>> sims() async => simCards;
+
+  @override
+  Future<Uint8List?> mmsPicture(int partId, {int maxSide = 1024}) async {
+    pictureReads.add((partId, maxSide));
+    return brokenPictures.contains(partId) ? null : onePixelPng;
+  }
+
+  @override
+  Future<bool> openAttachment(MmsAttachment file) async {
+    opened.add(file);
+    return canOpenFiles;
+  }
 
   Conversation _marked(
     Conversation c, {
@@ -170,6 +201,10 @@ class FakeSmsPlatform extends SmsPlatform {
                     simId: m.simId,
                     delivery: m.delivery,
                     starred: on,
+                    mms: m.mms,
+                    subject: m.subject,
+                    attachments: m.attachments,
+                    notDownloaded: m.notDownloaded,
                   )
                 : m,
         ],
@@ -248,6 +283,10 @@ class FakeSmsPlatform extends SmsPlatform {
           simId: m.simId,
           delivery: m.delivery,
           starred: m.starred,
+          mms: m.mms,
+          subject: m.subject,
+          attachments: m.attachments,
+          notDownloaded: m.notDownloaded,
         ),
     ];
     return true;
@@ -300,6 +339,40 @@ class FakeSmsPlatform extends SmsPlatform {
   @override
   Future<ThreadRequest?> consumeThread() async => null;
 }
+
+/// The smallest picture there is: one see-through dot, as a PNG file.
+final Uint8List onePixelPng = Uint8List.fromList(const <int>[
+  // dart format off
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0B, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x60, 0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x01, 0x7A, 0x5E, 0xAB, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  // dart format on
+]);
+
+/// A picture or group message. Its id is negative, as Android's side
+/// hands it over.
+SmsMessage pictureMessage(
+  int id, {
+  String body = '',
+  String subject = '',
+  int threadId = 1,
+  String address = '',
+  SmsBox box = SmsBox.received,
+  bool read = true,
+  DateTime? date,
+  List<MmsAttachment> attachments = const <MmsAttachment>[],
+  bool notDownloaded = false,
+}) => SmsMessage(
+  id: -id,
+  threadId: threadId,
+  address: address,
+  body: body,
+  date: date ?? DateTime(2026, 11, 29, 9, id),
+  box: box,
+  read: read,
+  mms: true,
+  subject: subject,
+  attachments: attachments,
+  notDownloaded: notDownloaded,
+);
 
 SmsMessage text(
   int id,

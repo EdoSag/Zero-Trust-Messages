@@ -47,7 +47,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'כדאי לדעת: הודעות תמונה והודעות קבוצתיות (MMS) עדיין לא עובדות ב-ZT Messages, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
+      'כדאי לדעת: ZT Messages עדיין לא יכולה להוריד הודעות תמונה והודעות קבוצתיות (MMS) חדשות, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -140,10 +140,6 @@ class AppL10nHe extends AppL10n {
   @override
   String get groupNotYet =>
       'עדיין אי אפשר לשלוח הודעות קבוצתיות מ-ZT Messages.';
-
-  @override
-  String get mmsNotShown =>
-      'הודעות תמונה והודעות קבוצתיות בשיחה הזו עדיין לא מוצגות.';
 
   @override
   String get noTextsHere => 'אין עדיין הודעות בשיחה הזו.';
@@ -301,6 +297,33 @@ class AppL10nHe extends AppL10n {
   String get latest => 'מעבר לחדשות ביותר';
 
   @override
+  String get picture => 'תמונה';
+
+  @override
+  String get pictureCantShow => 'אי אפשר להציג את התמונה הזו.';
+
+  @override
+  String get video => 'סרטון';
+
+  @override
+  String get sound => 'הקלטה';
+
+  @override
+  String get contactCard => 'כרטיס איש קשר';
+
+  @override
+  String get file => 'קובץ';
+
+  @override
+  String get noAppToOpen => 'אין בטלפון אפליקציה שיכולה לפתוח את הקובץ הזה.';
+
+  @override
+  String get notDownloaded => 'הודעת התמונה או ההודעה הקבוצתית הזו לא הורדה.';
+
+  @override
+  String get notSent => 'לא נשלחה';
+
+  @override
   String get nativeMessagesChannel => 'הודעות';
 
   @override
@@ -322,5 +345,5 @@ class AppL10nHe extends AppL10n {
   String get nativeMmsArrived => 'התקבלה הודעת תמונה או הודעה קבוצתית';
 
   @override
-  String get nativeMmsArrivedBody => 'ZT Messages עדיין לא יכולה להציג אותן.';
+  String get nativeMmsArrivedBody => 'ZT Messages עדיין לא יכולה להוריד אותן.';
 }

@@ -12,7 +12,7 @@ WHAT IT DOES
 • Your texts stay in Android's own store: nothing is copied or uploaded.
 
 NOT YET
-• Picture and group messages (MMS) are not shown yet.
+• New picture and group messages (MMS) are not downloaded yet, and can't be sent. The ones already on your phone are shown.
 • RCS chat features belong to Google Messages only, so they are off while another app is the default.
 
 WHY ZERO-TRUST

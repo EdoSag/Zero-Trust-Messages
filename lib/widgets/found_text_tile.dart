@@ -32,7 +32,15 @@ class FoundTextTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Excerpt cut = Excerpt.around(message.body, query);
+    // A picture message can come without words.
+    final String words = <String>[
+      if (message.subject.isNotEmpty) message.subject,
+      if (message.body.isNotEmpty) message.body,
+    ].join(' ');
+    final Excerpt cut = Excerpt.around(
+      words.isEmpty && message.mms ? context.l10n.pictureOrGroupMessage : words,
+      query,
+    );
     return ListTile(
       leading: ContactAvatar(label: title),
       title: Row(

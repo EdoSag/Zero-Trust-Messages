@@ -47,7 +47,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'Good to know: picture and group messages (MMS) don\'t work in ZT Messages yet, and Android\'s chat features (RCS) only work in Google Messages.';
+      'Good to know: ZT Messages can\'t download new picture and group messages (MMS) yet, and Android\'s chat features (RCS) only work in Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -142,10 +142,6 @@ class AppL10nEn extends AppL10n {
   @override
   String get groupNotYet =>
       'Group messages can\'t be sent from ZT Messages yet.';
-
-  @override
-  String get mmsNotShown =>
-      'Picture and group messages in this conversation aren\'t shown yet.';
 
   @override
   String get noTextsHere => 'No texts in this conversation yet.';
@@ -306,6 +302,34 @@ class AppL10nEn extends AppL10n {
   String get latest => 'Go to newest';
 
   @override
+  String get picture => 'Picture';
+
+  @override
+  String get pictureCantShow => 'This picture can\'t be shown.';
+
+  @override
+  String get video => 'Video';
+
+  @override
+  String get sound => 'Sound';
+
+  @override
+  String get contactCard => 'Contact card';
+
+  @override
+  String get file => 'File';
+
+  @override
+  String get noAppToOpen => 'No app on this phone can open this file.';
+
+  @override
+  String get notDownloaded =>
+      'This picture or group message was never downloaded.';
+
+  @override
+  String get notSent => 'Not sent';
+
+  @override
   String get nativeMessagesChannel => 'Messages';
 
   @override
@@ -327,5 +351,5 @@ class AppL10nEn extends AppL10n {
   String get nativeMmsArrived => 'A picture or group message arrived';
 
   @override
-  String get nativeMmsArrivedBody => 'ZT Messages can\'t show these yet.';
+  String get nativeMmsArrivedBody => 'ZT Messages can\'t download these yet.';
 }

@@ -172,7 +172,7 @@ abstract class AppL10n {
   /// No description provided for @makeDefaultNote.
   ///
   /// In en, this message translates to:
-  /// **'Good to know: picture and group messages (MMS) don\'t work in ZT Messages yet, and Android\'s chat features (RCS) only work in Google Messages.'**
+  /// **'Good to know: ZT Messages can\'t download new picture and group messages (MMS) yet, and Android\'s chat features (RCS) only work in Google Messages.'**
   String get makeDefaultNote;
 
   /// No description provided for @notificationsOff.
@@ -318,12 +318,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Group messages can\'t be sent from ZT Messages yet.'**
   String get groupNotYet;
-
-  /// No description provided for @mmsNotShown.
-  ///
-  /// In en, this message translates to:
-  /// **'Picture and group messages in this conversation aren\'t shown yet.'**
-  String get mmsNotShown;
 
   /// No description provided for @noTextsHere.
   ///
@@ -595,6 +589,60 @@ abstract class AppL10n {
   /// **'Go to newest'**
   String get latest;
 
+  /// No description provided for @picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get picture;
+
+  /// No description provided for @pictureCantShow.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture can\'t be shown.'**
+  String get pictureCantShow;
+
+  /// No description provided for @video.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get video;
+
+  /// No description provided for @sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get sound;
+
+  /// No description provided for @contactCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact card'**
+  String get contactCard;
+
+  /// No description provided for @file.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get file;
+
+  /// No description provided for @noAppToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone can open this file.'**
+  String get noAppToOpen;
+
+  /// No description provided for @notDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture or group message was never downloaded.'**
+  String get notDownloaded;
+
+  /// No description provided for @notSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get notSent;
+
   /// No description provided for @nativeMessagesChannel.
   ///
   /// In en, this message translates to:
@@ -640,7 +688,7 @@ abstract class AppL10n {
   /// No description provided for @nativeMmsArrivedBody.
   ///
   /// In en, this message translates to:
-  /// **'ZT Messages can\'t show these yet.'**
+  /// **'ZT Messages can\'t download these yet.'**
   String get nativeMmsArrivedBody;
 }
 

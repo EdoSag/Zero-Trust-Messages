@@ -126,6 +126,19 @@
             android:name=".NotificationActionReceiver"
             android:exported="false"/>
 
+        <!-- A video, sound or contact card from a picture message is
+             copied to the app's cache and handed to the app that opens
+             it, with read access to that one file only. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files"/>
+        </provider>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
