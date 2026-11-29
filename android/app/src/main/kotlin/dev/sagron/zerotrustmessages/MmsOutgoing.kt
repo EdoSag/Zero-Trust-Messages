@@ -57,22 +57,8 @@ object MmsOutgoing {
     fun prepare(context: Context, picked: Uri, sim: Int): Map<String, Any?>? {
         return try {
             val limit = maxBytes(context, sim) - ROOM_FOR_REST
-            var bitmap = MmsStore.bitmap(context, picked, LONGEST_SIDE) ?: return null
-            var fitted = squeeze(bitmap, limit)
-            while (fitted == null) {
-                // Still too big: a smaller picture.
-                val width = (bitmap.width * 3) / 4
-                val height = (bitmap.height * 3) / 4
-                if (maxOf(width, height) < SMALLEST_SIDE || width < 1 || height < 1) {
-                    bitmap.recycle()
-                    return null
-                }
-                val smaller = Bitmap.createScaledBitmap(bitmap, width, height, true)
-                if (smaller != bitmap) bitmap.recycle()
-                bitmap = smaller
-                fitted = squeeze(bitmap, limit)
-            }
-            val bytes: ByteArray = fitted
+            val whole = MmsStore.bitmap(context, picked, LONGEST_SIDE) ?: return null
+            val (bitmap, bytes) = fit(whole, limit) ?: return null
             val preview = ByteArrayOutputStream()
             val longest = maxOf(bitmap.width, bitmap.height)
             if (longest > PREVIEW_SIDE) {
@@ -97,6 +83,30 @@ object MmsOutgoing {
         } catch (_: OutOfMemoryError) {
             null
         }
+    }
+
+    /**
+     * The picture made small enough to be a JPEG of at most [limit] bytes:
+     * the picture at the size that fits, and the JPEG. Null when it would
+     * have to get too small to be worth sending; [whole] is let go of then.
+     */
+    private fun fit(whole: Bitmap, limit: Int): Pair<Bitmap, ByteArray>? {
+        var bitmap = whole
+        var fitted = squeeze(bitmap, limit)
+        while (fitted == null) {
+            // Still too big: a smaller picture.
+            val width = (bitmap.width * 3) / 4
+            val height = (bitmap.height * 3) / 4
+            if (maxOf(width, height) < SMALLEST_SIDE || width < 1 || height < 1) {
+                bitmap.recycle()
+                return null
+            }
+            val smaller = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            if (smaller != bitmap) bitmap.recycle()
+            bitmap = smaller
+            fitted = squeeze(bitmap, limit)
+        }
+        return Pair(bitmap, fitted)
     }
 
     /** The picture as JPEG of at most [limit] bytes, or null when it doesn't fit at this size. */
@@ -132,8 +142,28 @@ object MmsOutgoing {
         var file: File? = null
         return try {
             val threadId = SmsStore.threadIdFor(context, address.trim()) ?: return false
-            val request = request(number, body.trim(), picture.readBytes())
-            val bytes = PduComposer(context, request).make() ?: return false
+            val words = body.trim()
+            val image = picture.readBytes()
+            var request = request(number, words, image)
+            var bytes = PduComposer(context, request).make() ?: return false
+            // The picture was made to fit the SIM chosen when it was
+            // picked. Another SIM since, or a long text with it, and the
+            // whole message can be more than this network takes: the
+            // picture is fitted again, into the room the rest leaves.
+            val limit = maxBytes(context, subscription)
+            if (bytes.size > limit) {
+                val room = limit - (bytes.size - image.size)
+                val whole = if (room > 0) {
+                    MmsStore.bitmap(context, Uri.fromFile(picture), LONGEST_SIDE)
+                } else {
+                    null
+                }
+                val (bitmap, smaller) = whole?.let { fit(it, room) } ?: return false
+                bitmap.recycle()
+                request = request(number, words, smaller)
+                bytes = PduComposer(context, request).make() ?: return false
+                if (bytes.size > limit) return false
+            }
             val saved = MmsSaver.saveSending(
                 context, request, address.trim(), threadId, subscription, bytes.size.toLong()
             ) ?: return false
