@@ -57,8 +57,24 @@ object SmsSender {
         NO,
     }
 
-    /** [send], also telling whether a text that didn't go out was kept in its conversation. */
-    fun hand(context: Context, address: String, body: String, sim: Int = -1): Handed {
+    /**
+     * [send], also telling whether a text that didn't go out was kept in
+     * its conversation.
+     *
+     * The phone can take a text and still fail to send it a moment later
+     * (no signal, flight mode). As the default Messages app ZT Messages
+     * hears of that through the text it saved. When it isn't, nothing is
+     * saved here, and [unsaved] gives the intent Android answers each
+     * part of the text with (the part's number, and whether it is the
+     * last one), for a caller that has to know.
+     */
+    fun hand(
+        context: Context,
+        address: String,
+        body: String,
+        sim: Int = -1,
+        unsaved: ((Int, Boolean) -> PendingIntent)? = null,
+    ): Handed {
         val to = address.trim()
         if (to.isEmpty() || body.isEmpty()) return Handed.NO
         val subscription =
@@ -110,6 +126,9 @@ object SmsSender {
                         )
                     }
                 }
+            } else if (unsaved != null) {
+                sent = ArrayList(parts.size)
+                for (i in parts.indices) sent.add(unsaved(i, i == parts.size - 1))
             }
             manager.sendMultipartTextMessage(to, null, parts, sent, delivered)
             Handed.YES

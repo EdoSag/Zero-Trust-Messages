@@ -1,5 +1,6 @@
 package dev.sagron.zerotrustmessages
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -25,8 +26,11 @@ import java.util.UUID
  */
 object ScheduledMessages {
     private const val FILE = "zt_messages_scheduled"
+    private const val SENDING_FILE = "zt_messages_scheduled_sending"
     const val ACTION_DUE = "dev.sagron.zerotrustmessages.SCHEDULED_DUE"
+    const val ACTION_ANSWER = "dev.sagron.zerotrustmessages.SCHEDULED_ANSWER"
     const val EXTRA_ID = "id"
+    const val EXTRA_LAST_PART = "lastPart"
 
     /** Waiting for its time. */
     const val WAITING = "waiting"
@@ -215,22 +219,76 @@ object ScheduledMessages {
         // A text the default Messages app couldn't send can already be in
         // its conversation as "not sent", with its own way to try again.
         var kept = false
+        // Whether Android will say here what became of the text (see [answered]).
+        var watched = false
         val ok = try {
             if (entry.addresses.size > 1) {
                 MmsOutgoing.send(context, entry.addresses, entry.body, null, entry.sim)
             } else {
-                val handed = SmsSender.hand(context, entry.addresses.first(), entry.body, entry.sim)
+                // Before it is handed over: the answer can come at once.
+                synchronized(lock) { sending(context).edit().putString(entry.id, LocalSealer.seal(entry.toJson())).commit() }
+                val handed = SmsSender.hand(
+                    context, entry.addresses.first(), entry.body, entry.sim
+                ) { part, last ->
+                    watched = true
+                    answerIntent(context, entry.id, part, last)
+                }
                 kept = handed == SmsSender.Handed.NO_BUT_KEPT
                 handed == SmsSender.Handed.YES
             }
         } catch (_: Exception) {
             false
         }
+        if (!ok || !watched) synchronized(lock) { sending(context).edit().remove(entry.id).apply() }
         if (ok) return true
         if (!kept) synchronized(lock) { write(context, entry.with(state = FAILED)) }
         if (tell) notSent(context, entry, missed = false)
         return false
     }
+
+    /**
+     * Android's answer for a text ZT Messages handed over while it wasn't
+     * the default Messages app. Nothing of it was saved in a conversation
+     * then, so a text that didn't go out after all (no signal, flight
+     * mode) comes back into the list as not sent, with a notification.
+     */
+    fun answered(context: Context, id: String, sent: Boolean, last: Boolean) {
+        val failed = synchronized(lock) {
+            val entry = parse(id, sending(context).getString(id, null))
+            if (!sent || last) sending(context).edit().remove(id).commit()
+            if (sent || entry == null) {
+                null
+            } else {
+                write(context, entry.with(state = FAILED))
+                entry
+            }
+        } ?: return
+        notSent(context, failed, missed = false)
+        onChange?.invoke()
+    }
+
+    /** After a restart no answer is coming any more for texts handed over before it. */
+    fun forgetSending(context: Context) {
+        synchronized(lock) { sending(context).edit().clear().apply() }
+    }
+
+    /** Texts handed to the phone whose answer hasn't come yet, each sealed like the waiting ones. */
+    private fun sending(context: Context) =
+        context.applicationContext.getSharedPreferences(SENDING_FILE, Context.MODE_PRIVATE)
+
+    private fun answerIntent(context: Context, id: String, part: Int, last: Boolean): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, part,
+            Intent(context, ScheduledSendReceiver::class.java)
+                .setAction(ACTION_ANSWER)
+                .setData(
+                    Uri.Builder().scheme("ztmessages").authority("sent")
+                        .appendPath(id).appendPath(part.toString()).build()
+                )
+                .putExtra(EXTRA_ID, id)
+                .putExtra(EXTRA_LAST_PART, last),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     private fun notSent(context: Context, entry: Entry, missed: Boolean) {
         val threadId = try {
@@ -243,8 +301,11 @@ object ScheduledMessages {
 
     /**
      * After a restart Android has forgotten every alarm; after "Alarms &
-     * reminders" is allowed, the waiting ones can be made exact. A
-     * message whose time passed meanwhile is looked at right away.
+     * reminders" is allowed, the waiting ones can be made exact. When
+     * that access is taken away, Android stops the app and drops its
+     * exact alarms without a word, so the alarms are also set again each
+     * time the app opens. A message whose time passed meanwhile is looked
+     * at right away.
      */
     fun rearmAll(context: Context) {
         val waiting = synchronized(lock) {
@@ -313,24 +374,31 @@ object ScheduledMessages {
 }
 
 /**
- * A scheduled message is due, or the phone restarted. Not exported: the
- * "due" alarm comes from ZT Messages only, the rest from Android itself.
+ * A scheduled message is due, Android says what became of one, or the
+ * phone restarted. Not exported: the alarm and the answer come from ZT
+ * Messages' own intents only, the rest from Android itself.
  */
 class ScheduledSendReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         val action = intent.action
         val id = intent.getStringExtra(ScheduledMessages.EXTRA_ID)
+        val sent = resultCode == Activity.RESULT_OK
+        val last = intent.getBooleanExtra(ScheduledMessages.EXTRA_LAST_PART, true)
         val pending = goAsync()
         Thread {
             try {
                 when (action) {
                     ScheduledMessages.ACTION_DUE -> if (id != null) ScheduledMessages.due(app, id)
+                    ScheduledMessages.ACTION_ANSWER ->
+                        if (id != null) ScheduledMessages.answered(app, id, sent, last)
                     // After a restart, an update, or "Alarms & reminders"
                     // being allowed (waiting messages become exact).
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
+                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                        if (action == Intent.ACTION_BOOT_COMPLETED) ScheduledMessages.forgetSending(app)
                         ScheduledMessages.rearmAll(app)
+                    }
                 }
             } finally {
                 pending.finish()

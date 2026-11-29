@@ -66,6 +66,16 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         take(intent)
+        // Android drops the alarms of scheduled messages without a word
+        // when "Alarms & reminders" is taken away from the app.
+        val app = applicationContext
+        Thread {
+            try {
+                ScheduledMessages.rearmAll(app)
+            } catch (_: Exception) {
+                // Tried again the next time the app opens.
+            }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent) {
