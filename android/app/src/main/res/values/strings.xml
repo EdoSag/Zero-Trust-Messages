@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Used until the app has run once; after that ZT Messages saves these
+         in the language picked in its settings (NativeStrings.kt). -->
+    <string name="messages_channel">Messages</string>
+    <string name="not_sent_channel">Messages not sent</string>
+    <string name="new_message">New message</string>
+    <string name="new_messages">%d new messages</string>
+    <string name="reply">Reply</string>
+    <string name="mark_as_read">Mark as read</string>
+    <string name="you">You</string>
+    <string name="not_sent">Message not sent</string>
+    <string name="not_sent_to">To %s. Tap to try again.</string>
+    <string name="mms_arrived">A picture or group message arrived</string>
+    <string name="mms_arrived_body">ZT Messages can\'t show these yet.</string>
+    <string name="unknown_sender">Unknown sender</string>
+</resources>

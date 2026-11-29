@@ -1,0 +1,109 @@
+{
+  "@@locale": "en",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "copy": "Copy",
+  "settings": "Settings",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "allow": "Allow",
+  "setAsDefault": "Set as default",
+  "clearSearch": "Clear search",
+  "searchMessages": "Search messages",
+  "newMessage": "New message",
+  "makeDefault": "Make ZT Messages your Messages app to get and send texts here.",
+  "makeDefaultNote": "Good to know: picture and group messages (MMS) don't work in ZT Messages yet, and Android's chat features (RCS) only work in Google Messages.",
+  "notificationsOff": "Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.",
+  "showMyMessagesOnly": "Only show my messages",
+  "welcomeTitle": "Your texts, in a private app",
+  "welcomeBody": "ZT Messages shows the texts already on this phone and, as your Messages app, gets and sends new ones. Texts stay in Android's own message store, so nothing is lost if you switch back.",
+  "noMessagesYet": "No messages yet.\nTexts you send and get show up here.",
+  "noMessagesMatch": "No messages match \"{query}\"",
+  "@noMessagesMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "couldntReadMessages": "Couldn't read the messages on this phone.",
+  "unreadCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markAsRead": "Mark as read",
+  "deleteConversation": "Delete conversation",
+  "deleteConversationQuestion": "Delete the conversation with {name}?",
+  "@deleteConversationQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteConversationBody": "Its texts are removed from this phone, for every app. This can't be undone.",
+  "needDefaultToChange": "Only the default Messages app can change or delete texts. Set ZT Messages as default first.",
+  "unknownSender": "Unknown sender",
+  "pictureOrGroupMessage": "Picture or group message",
+  "you": "You",
+  "youPrefix": "You: {text}",
+  "@youPrefix": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "textMessage": "Text message",
+  "send": "Send",
+  "sending": "Sending…",
+  "notSentTapToRetry": "Not sent. Tap to try again.",
+  "couldntSend": "Couldn't send. Check that the phone has a SIM and signal.",
+  "cantReplyToSender": "This sender can't get replies.",
+  "groupNotYet": "Group messages can't be sent from ZT Messages yet.",
+  "mmsNotShown": "Picture and group messages in this conversation aren't shown yet.",
+  "noTextsHere": "No texts in this conversation yet.",
+  "call": "Call",
+  "copied": "Copied",
+  "deleteMessageQuestion": "Delete this message?",
+  "deleteMessageBody": "It is removed from this phone, for every app.",
+  "nameOrNumber": "Name or number",
+  "sendTo": "Send to {number}",
+  "@sendTo": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noContactsMatchTypeNumber": "No contacts match. Type a number to send to.",
+  "typeNameOrNumber": "Type a name from ZT Contacts, or a number.",
+  "defaultMessagesApp": "Default Messages app",
+  "defaultMessagesAppOn": "ZT Messages gets and sends your texts",
+  "defaultMessagesAppOff": "Another app handles texts. Tap to switch to ZT Messages",
+  "namesFromContacts": "Names from ZT Contacts",
+  "namesFromContactsBody": "{count, plural, =1{1 contact, encrypted on this phone. Edit them in ZT Contacts} other{{count} contacts, encrypted on this phone. Edit them in ZT Contacts}}",
+  "@namesFromContactsBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "namesWhileLocked": "Names on notifications while locked",
+  "namesWhileLockedBody": "Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it's from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone's own contacts.",
+  "notifications": "Notifications",
+  "notificationsBody": "Sound, lock screen and more, in Android's settings",
+  "nativeMessagesChannel": "Messages",
+  "nativeNotSentChannel": "Messages not sent",
+  "nativeNewMessage": "New message",
+  "nativeReply": "Reply",
+  "nativeNotSent": "Message not sent",
+  "nativeNotSentTo": "To %s. Tap to try again.",
+  "nativeMmsArrived": "A picture or group message arrived",
+  "nativeMmsArrivedBody": "ZT Messages can't show these yet."
+}

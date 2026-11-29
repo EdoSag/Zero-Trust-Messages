@@ -1,0 +1,109 @@
+package dev.sagron.zerotrustmessages
+
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.IBinder
+import android.provider.BlockedNumberContract
+import android.provider.Telephony
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
+
+/**
+ * A text arrived. Android hands it to the default Messages app only, which
+ * must save it and tell the user. All of it happens here, in Android code,
+ * so it works while ZT Messages is locked or closed: no account, no vault
+ * and no network are involved.
+ */
+class SmsReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
+        val parts = try {
+            Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        } catch (_: Exception) {
+            null
+        }
+        if (parts == null || parts.isEmpty()) return
+        val address = parts[0].displayOriginatingAddress ?: ""
+        // A long text arrives in parts.
+        val body = parts.joinToString("") { it.displayMessageBody ?: "" }
+        val sentAt = parts[0].timestampMillis
+        val subscription = intent.getIntExtra(
+            SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+            intent.getIntExtra("subscription", -1)
+        )
+        val pending = goAsync()
+        val app = context.applicationContext
+        Thread {
+            try {
+                // A number blocked on this phone (in ZT Phone or Android's
+                // settings): the text is kept, marked read, and stays quiet.
+                val blocked = isBlocked(app, address)
+                val saved = SmsStore.insertReceived(app, address, body, sentAt, subscription, read = blocked)
+                if (!blocked) {
+                    val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
+                        ?: SmsStore.threadIdFor(app, address)
+                    MessageNotifications.showReceived(app, threadId, address, body)
+                }
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+
+    private fun isBlocked(context: Context, address: String): Boolean = try {
+        address.isNotBlank() &&
+            BlockedNumberContract.canCurrentUserBlockNumbers(context) &&
+            BlockedNumberContract.isBlocked(context, address)
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/**
+ * A picture or group message (MMS) arrived. ZT Messages can't download
+ * and show these yet, so it says one arrived instead of dropping it in
+ * silence. The receiver itself is required for the default Messages app
+ * role.
+ */
+class MmsReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
+        MessageNotifications.showMmsArrived(context.applicationContext)
+    }
+}
+
+/**
+ * "Reply with a message" when declining a call: the Phone app asks the
+ * default Messages app to send the text, without opening it. Required for
+ * the default Messages app role.
+ */
+class HeadlessSmsSendService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == TelephonyManager.ACTION_RESPOND_VIA_MESSAGE) {
+            val to = intent.data?.let { recipient(it) } ?: ""
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""
+            val app = applicationContext
+            Thread {
+                try {
+                    if (to.isNotEmpty() && text.isNotEmpty()) SmsSender.send(app, to, text)
+                } finally {
+                    stopSelf(startId)
+                }
+            }.start()
+        } else {
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    companion object {
+        /** The number in an sms:, smsto:, mms: or mmsto: link. */
+        fun recipient(uri: Uri): String =
+            Uri.decode((uri.encodedSchemeSpecificPart ?: "").substringBefore('?')).trim()
+    }
+}

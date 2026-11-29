@@ -1,0 +1,516 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_l10n_en.dart';
+import 'app_l10n_he.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppL10n
+/// returned by `AppL10n.of(context)`.
+///
+/// Applications need to include `AppL10n.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_l10n.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppL10n.localizationsDelegates,
+///   supportedLocales: AppL10n.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppL10n.supportedLocales
+/// property.
+abstract class AppL10n {
+  AppL10n(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppL10n of(BuildContext context) {
+    return Localizations.of<AppL10n>(context, AppL10n)!;
+  }
+
+  static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('he'),
+  ];
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @allow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get allow;
+
+  /// No description provided for @setAsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get setAsDefault;
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearch;
+
+  /// No description provided for @searchMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get searchMessages;
+
+  /// No description provided for @newMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get newMessage;
+
+  /// No description provided for @makeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Make ZT Messages your Messages app to get and send texts here.'**
+  String get makeDefault;
+
+  /// No description provided for @makeDefaultNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Good to know: picture and group messages (MMS) don\'t work in ZT Messages yet, and Android\'s chat features (RCS) only work in Google Messages.'**
+  String get makeDefaultNote;
+
+  /// No description provided for @notificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.'**
+  String get notificationsOff;
+
+  /// No description provided for @showMyMessagesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only show my messages'**
+  String get showMyMessagesOnly;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your texts, in a private app'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages shows the texts already on this phone and, as your Messages app, gets and sends new ones. Texts stay in Android\'s own message store, so nothing is lost if you switch back.'**
+  String get welcomeBody;
+
+  /// No description provided for @noMessagesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet.\nTexts you send and get show up here.'**
+  String get noMessagesYet;
+
+  /// No description provided for @noMessagesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages match \"{query}\"'**
+  String noMessagesMatch(String query);
+
+  /// No description provided for @couldntReadMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the messages on this phone.'**
+  String get couldntReadMessages;
+
+  /// No description provided for @unreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unread message} other{{count} unread messages}}'**
+  String unreadCount(int count);
+
+  /// No description provided for @markAsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get markAsRead;
+
+  /// No description provided for @deleteConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete conversation'**
+  String get deleteConversation;
+
+  /// No description provided for @deleteConversationQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the conversation with {name}?'**
+  String deleteConversationQuestion(String name);
+
+  /// No description provided for @deleteConversationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts are removed from this phone, for every app. This can\'t be undone.'**
+  String get deleteConversationBody;
+
+  /// No description provided for @needDefaultToChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can change or delete texts. Set ZT Messages as default first.'**
+  String get needDefaultToChange;
+
+  /// No description provided for @unknownSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown sender'**
+  String get unknownSender;
+
+  /// No description provided for @pictureOrGroupMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture or group message'**
+  String get pictureOrGroupMessage;
+
+  /// No description provided for @you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get you;
+
+  /// No description provided for @youPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {text}'**
+  String youPrefix(String text);
+
+  /// No description provided for @textMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Text message'**
+  String get textMessage;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @sending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get sending;
+
+  /// No description provided for @notSentTapToRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. Tap to try again.'**
+  String get notSentTapToRetry;
+
+  /// No description provided for @couldntSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send. Check that the phone has a SIM and signal.'**
+  String get couldntSend;
+
+  /// No description provided for @cantReplyToSender.
+  ///
+  /// In en, this message translates to:
+  /// **'This sender can\'t get replies.'**
+  String get cantReplyToSender;
+
+  /// No description provided for @groupNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Group messages can\'t be sent from ZT Messages yet.'**
+  String get groupNotYet;
+
+  /// No description provided for @mmsNotShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture and group messages in this conversation aren\'t shown yet.'**
+  String get mmsNotShown;
+
+  /// No description provided for @noTextsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No texts in this conversation yet.'**
+  String get noTextsHere;
+
+  /// No description provided for @call.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get call;
+
+  /// No description provided for @copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copied;
+
+  /// No description provided for @deleteMessageQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this message?'**
+  String get deleteMessageQuestion;
+
+  /// No description provided for @deleteMessageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from this phone, for every app.'**
+  String get deleteMessageBody;
+
+  /// No description provided for @nameOrNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or number'**
+  String get nameOrNumber;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to {number}'**
+  String sendTo(String number);
+
+  /// No description provided for @noContactsMatchTypeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts match. Type a number to send to.'**
+  String get noContactsMatchTypeNumber;
+
+  /// No description provided for @typeNameOrNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name from ZT Contacts, or a number.'**
+  String get typeNameOrNumber;
+
+  /// No description provided for @defaultMessagesApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Messages app'**
+  String get defaultMessagesApp;
+
+  /// No description provided for @defaultMessagesAppOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages gets and sends your texts'**
+  String get defaultMessagesAppOn;
+
+  /// No description provided for @defaultMessagesAppOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Another app handles texts. Tap to switch to ZT Messages'**
+  String get defaultMessagesAppOff;
+
+  /// No description provided for @namesFromContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Names from ZT Contacts'**
+  String get namesFromContacts;
+
+  /// No description provided for @namesFromContactsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 contact, encrypted on this phone. Edit them in ZT Contacts} other{{count} contacts, encrypted on this phone. Edit them in ZT Contacts}}'**
+  String namesFromContactsBody(int count);
+
+  /// No description provided for @namesWhileLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Names on notifications while locked'**
+  String get namesWhileLocked;
+
+  /// No description provided for @namesWhileLockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it\'s from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone\'s own contacts.'**
+  String get namesWhileLockedBody;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound, lock screen and more, in Android\'s settings'**
+  String get notificationsBody;
+
+  /// No description provided for @nativeMessagesChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get nativeMessagesChannel;
+
+  /// No description provided for @nativeNotSentChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages not sent'**
+  String get nativeNotSentChannel;
+
+  /// No description provided for @nativeNewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get nativeNewMessage;
+
+  /// No description provided for @nativeReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get nativeReply;
+
+  /// No description provided for @nativeNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Message not sent'**
+  String get nativeNotSent;
+
+  /// No description provided for @nativeNotSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To %s. Tap to try again.'**
+  String get nativeNotSentTo;
+
+  /// No description provided for @nativeMmsArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture or group message arrived'**
+  String get nativeMmsArrived;
+
+  /// No description provided for @nativeMmsArrivedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages can\'t show these yet.'**
+  String get nativeMmsArrivedBody;
+}
+
+class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
+  const _AppL10nDelegate();
+
+  @override
+  Future<AppL10n> load(Locale locale) {
+    return SynchronousFuture<AppL10n>(lookupAppL10n(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'he'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppL10nDelegate old) => false;
+}
+
+AppL10n lookupAppL10n(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppL10nEn();
+    case 'he':
+      return AppL10nHe();
+  }
+
+  throw FlutterError(
+    'AppL10n.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

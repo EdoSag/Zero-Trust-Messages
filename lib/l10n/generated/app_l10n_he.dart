@@ -1,0 +1,238 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_l10n.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Hebrew (`he`).
+class AppL10nHe extends AppL10n {
+  AppL10nHe([String locale = 'he']) : super(locale);
+
+  @override
+  String get cancel => 'ביטול';
+
+  @override
+  String get delete => 'מחיקה';
+
+  @override
+  String get copy => 'העתקה';
+
+  @override
+  String get settings => 'הגדרות';
+
+  @override
+  String get today => 'היום';
+
+  @override
+  String get yesterday => 'אתמול';
+
+  @override
+  String get allow => 'אישור';
+
+  @override
+  String get setAsDefault => 'הגדרה כברירת מחדל';
+
+  @override
+  String get clearSearch => 'ניקוי החיפוש';
+
+  @override
+  String get searchMessages => 'חיפוש בהודעות';
+
+  @override
+  String get newMessage => 'הודעה חדשה';
+
+  @override
+  String get makeDefault =>
+      'אפשר להגדיר את ZT Messages כאפליקציית ההודעות כדי לקבל ולשלוח הודעות כאן.';
+
+  @override
+  String get makeDefaultNote =>
+      'כדאי לדעת: הודעות תמונה והודעות קבוצתיות (MMS) עדיין לא עובדות ב-ZT Messages, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
+
+  @override
+  String get notificationsOff =>
+      'ההתראות של ZT Messages כבויות, ולכן הודעות חדשות מגיעות בלי צליל ובלי התראה.';
+
+  @override
+  String get showMyMessagesOnly => 'רק להציג את ההודעות שלי';
+
+  @override
+  String get welcomeTitle => 'ההודעות שלך, באפליקציה פרטית';
+
+  @override
+  String get welcomeBody =>
+      'ZT Messages מציגה את ההודעות שכבר נמצאות בטלפון, וכאפליקציית ההודעות שלך היא מקבלת ושולחת הודעות חדשות. ההודעות נשארות במאגר ההודעות של אנדרואיד, כך ששום דבר לא הולך לאיבוד אם חוזרים לאפליקציה הקודמת.';
+
+  @override
+  String get noMessagesYet =>
+      'אין עדיין הודעות.\nהודעות שנשלחות ומתקבלות יופיעו כאן.';
+
+  @override
+  String noMessagesMatch(String query) {
+    return 'אין הודעות שמתאימות ל-\"$query\"';
+  }
+
+  @override
+  String get couldntReadMessages => 'לא ניתן לקרוא את ההודעות בטלפון הזה.';
+
+  @override
+  String unreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count הודעות שלא נקראו',
+      one: 'הודעה אחת שלא נקראה',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get markAsRead => 'סימון כנקראה';
+
+  @override
+  String get deleteConversation => 'מחיקת השיחה';
+
+  @override
+  String deleteConversationQuestion(String name) {
+    return 'למחוק את השיחה עם $name?';
+  }
+
+  @override
+  String get deleteConversationBody =>
+      'ההודעות שבה יימחקו מהטלפון הזה, בכל האפליקציות. אי אפשר לבטל את הפעולה.';
+
+  @override
+  String get needDefaultToChange =>
+      'רק אפליקציית ההודעות שמוגדרת כברירת מחדל יכולה לשנות או למחוק הודעות. צריך קודם להגדיר את ZT Messages כברירת מחדל.';
+
+  @override
+  String get unknownSender => 'שולח לא ידוע';
+
+  @override
+  String get pictureOrGroupMessage => 'הודעת תמונה או הודעה קבוצתית';
+
+  @override
+  String get you => 'אני';
+
+  @override
+  String youPrefix(String text) {
+    return 'אני: $text';
+  }
+
+  @override
+  String get textMessage => 'הודעת טקסט';
+
+  @override
+  String get send => 'שליחה';
+
+  @override
+  String get sending => 'נשלחת…';
+
+  @override
+  String get notSentTapToRetry => 'לא נשלחה. אפשר להקיש כדי לנסות שוב.';
+
+  @override
+  String get couldntSend => 'השליחה נכשלה. כדאי לבדוק שיש בטלפון SIM וקליטה.';
+
+  @override
+  String get cantReplyToSender => 'אי אפשר להשיב לשולח הזה.';
+
+  @override
+  String get groupNotYet =>
+      'עדיין אי אפשר לשלוח הודעות קבוצתיות מ-ZT Messages.';
+
+  @override
+  String get mmsNotShown =>
+      'הודעות תמונה והודעות קבוצתיות בשיחה הזו עדיין לא מוצגות.';
+
+  @override
+  String get noTextsHere => 'אין עדיין הודעות בשיחה הזו.';
+
+  @override
+  String get call => 'חיוג';
+
+  @override
+  String get copied => 'הועתק';
+
+  @override
+  String get deleteMessageQuestion => 'למחוק את ההודעה?';
+
+  @override
+  String get deleteMessageBody => 'היא תימחק מהטלפון הזה, בכל האפליקציות.';
+
+  @override
+  String get nameOrNumber => 'שם או מספר';
+
+  @override
+  String sendTo(String number) {
+    return 'שליחה אל $number';
+  }
+
+  @override
+  String get noContactsMatchTypeNumber =>
+      'אין אנשי קשר מתאימים. אפשר להקליד מספר.';
+
+  @override
+  String get typeNameOrNumber => 'אפשר להקליד שם מ-ZT Contacts או מספר.';
+
+  @override
+  String get defaultMessagesApp => 'אפליקציית ההודעות';
+
+  @override
+  String get defaultMessagesAppOn => 'ZT Messages מקבלת ושולחת את ההודעות שלך';
+
+  @override
+  String get defaultMessagesAppOff =>
+      'אפליקציה אחרת מטפלת בהודעות. אפשר להקיש כדי לעבור ל-ZT Messages';
+
+  @override
+  String get namesFromContacts => 'שמות מ-ZT Contacts';
+
+  @override
+  String namesFromContactsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count אנשי קשר, מוצפנים בטלפון הזה. עורכים ב-ZT Contacts',
+      one: 'איש קשר אחד, מוצפן בטלפון הזה. עורכים ב-ZT Contacts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get namesWhileLocked => 'שמות בהתראות כשהאפליקציה נעולה';
+
+  @override
+  String get namesWhileLockedBody =>
+      'שומר את השמות מ-ZT Contacts בטלפון הזה, מוצפנים, כך שהודעה חדשה מציגה ממי היא עוד לפני פתיחת הנעילה. כשזה כבוי, ZT Messages נעולה מציגה את המספר, או את השם מאנשי הקשר של הטלפון.';
+
+  @override
+  String get notifications => 'התראות';
+
+  @override
+  String get notificationsBody => 'צליל, מסך נעילה ועוד, בהגדרות של אנדרואיד';
+
+  @override
+  String get nativeMessagesChannel => 'הודעות';
+
+  @override
+  String get nativeNotSentChannel => 'הודעות שלא נשלחו';
+
+  @override
+  String get nativeNewMessage => 'הודעה חדשה';
+
+  @override
+  String get nativeReply => 'תשובה';
+
+  @override
+  String get nativeNotSent => 'ההודעה לא נשלחה';
+
+  @override
+  String get nativeNotSentTo => 'אל %s. אפשר להקיש כדי לנסות שוב.';
+
+  @override
+  String get nativeMmsArrived => 'התקבלה הודעת תמונה או הודעה קבוצתית';
+
+  @override
+  String get nativeMmsArrivedBody => 'ZT Messages עדיין לא יכולה להציג אותן.';
+}
