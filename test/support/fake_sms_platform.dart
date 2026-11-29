@@ -33,6 +33,22 @@ class FakeSmsPlatform extends SmsPlatform {
 
   /// The SIMs in the phone.
   List<Sim> simCards;
+
+  /// The phone's own number on each SIM. One SIM that says its number,
+  /// unless a test sets it.
+  List<OwnNumber> own = const <OwnNumber>[
+    OwnNumber(sim: 1, number: '+15550100', fromSim: true),
+  ];
+
+  /// Numbers the user typed for a SIM: (SIM, number).
+  final List<(int, String)> typedNumbers = <(int, String)>[];
+
+  /// Messages sent to a group: (people, words, picture).
+  final List<(List<String>, String, String?)> sentToGroups =
+      <(List<String>, String, String?)>[];
+
+  /// Every conversation looked up by its people.
+  final List<List<String>> threadLookups = <List<String>>[];
   bool reports = false;
 
   /// The SIM each sent text was asked to go out from.
@@ -120,7 +136,18 @@ class FakeSmsPlatform extends SmsPlatform {
   }
 
   @override
-  Future<int?> threadIdFor(String address) async {
+  Future<int?> threadIdFor(List<String> addresses) async {
+    threadLookups.add(List<String>.of(addresses));
+    if (addresses.length > 1) {
+      for (final Conversation c in threads) {
+        if (c.addresses.length == addresses.length &&
+            c.addresses.toSet().containsAll(addresses)) {
+          return c.threadId;
+        }
+      }
+      return 901;
+    }
+    final String address = addresses.isEmpty ? '' : addresses.first;
     for (final Conversation c in threads) {
       if (c.address == address) return c.threadId;
     }
@@ -128,6 +155,59 @@ class FakeSmsPlatform extends SmsPlatform {
       if (e.value.any((SmsMessage m) => m.address == address)) return e.key;
     }
     return 900;
+  }
+
+  @override
+  Future<List<String>> addressesOf(int threadId) async {
+    for (final Conversation c in threads) {
+      if (c.threadId == threadId) return c.addresses;
+    }
+    return const <String>[];
+  }
+
+  @override
+  Future<List<OwnNumber>> ownNumbers() async => own;
+
+  @override
+  Future<void> setOwnNumber(int sim, String number) async {
+    typedNumbers.add((sim, number));
+    own = <OwnNumber>[
+      for (final OwnNumber n in own)
+        if (n.sim == sim)
+          OwnNumber(sim: n.sim, slot: n.slot, name: n.name, number: number)
+        else
+          n,
+    ];
+  }
+
+  @override
+  Future<bool> sendToGroup(
+    List<String> addresses,
+    String body, {
+    PickedPicture? picture,
+    int? sim,
+  }) async {
+    if (addresses.length == 1 && picture != null) {
+      return sendPicture(addresses.first, body, picture, sim: sim);
+    }
+    sentToGroups.add((List<String>.of(addresses), body, picture?.token));
+    sentFrom.add(sim);
+    if (!sendWorks) return false;
+    final int threadId = (await threadIdFor(addresses))!;
+    texts[threadId] = <SmsMessage>[
+      SmsMessage(
+        id: -(_nextId++),
+        threadId: threadId,
+        address: '',
+        body: body,
+        date: DateTime(2026, 11, 29, 12, 32),
+        box: SmsBox.sending,
+        simId: sim,
+        mms: true,
+      ),
+      ...?texts[threadId],
+    ];
+    return true;
   }
 
   @override
@@ -176,7 +256,7 @@ class FakeSmsPlatform extends SmsPlatform {
     sentPictures.add((address, body, picture.token));
     sentFrom.add(sim);
     if (!sendWorks) return false;
-    final int threadId = (await threadIdFor(address))!;
+    final int threadId = (await threadIdFor(<String>[address]))!;
     texts[threadId] = <SmsMessage>[
       SmsMessage(
         id: -(_nextId++),
@@ -318,7 +398,7 @@ class FakeSmsPlatform extends SmsPlatform {
     sent.add((address, body));
     sentFrom.add(sim);
     if (!sendWorks) return false;
-    final int threadId = (await threadIdFor(address))!;
+    final int threadId = (await threadIdFor(<String>[address]))!;
     texts[threadId] = <SmsMessage>[
       SmsMessage(
         id: _nextId++,

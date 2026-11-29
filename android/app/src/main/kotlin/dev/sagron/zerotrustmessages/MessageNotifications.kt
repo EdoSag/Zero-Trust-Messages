@@ -265,7 +265,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 if (!reply.isNullOrEmpty() && address.isNotBlank()) {
                     // From the SIM the conversation is on.
-                    SmsSender.send(app, address, reply, SmsStore.lastSimOf(app, threadId))
+                    val sim = SmsStore.lastSimOf(app, threadId)
+                    val people = SmsStore.addressesOf(app, threadId)
+                    if (people.size > 1) {
+                        // In a group the answer goes to everyone, not to its writer alone.
+                        MmsOutgoing.send(app, people, reply, null, sim)
+                    } else {
+                        SmsSender.send(app, address, reply, sim)
+                    }
                 }
                 SmsStore.markThreadRead(app, threadId)
                 MessageNotifications.cancel(app, threadId)

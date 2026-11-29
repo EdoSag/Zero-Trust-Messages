@@ -180,8 +180,19 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
                     "threadIdFor" -> {
-                        val address = call.argument<String>("address") ?: ""
-                        offMain(result) { SmsStore.threadIdFor(this, address) }
+                        val addresses = call.argument<List<String>>("addresses") ?: emptyList()
+                        offMain(result) { SmsStore.threadIdFor(this, addresses) }
+                    }
+                    "addressesOf" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: -1).toLong()
+                        offMain(result) { SmsStore.addressesOf(this, threadId) }
+                    }
+                    "ownNumbers" -> offMain(result) { OwnNumbers.list(this) }
+                    "setOwnNumber" -> {
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        val number = call.argument<String>("number") ?: ""
+                        OwnNumbers.setTyped(this, sim, number)
+                        result.success(null)
                     }
                     "send" -> {
                         val address = call.argument<String>("address") ?: ""
@@ -270,13 +281,13 @@ class MainActivity : FlutterFragmentActivity() {
                         MmsOutgoing.discard(this, call.argument<String>("token") ?: "")
                         result.success(null)
                     }
-                    "sendPicture" -> {
-                        val address = call.argument<String>("address") ?: ""
+                    "sendPictureMessage" -> {
+                        val addresses = call.argument<List<String>>("addresses") ?: emptyList()
                         val body = call.argument<String>("body") ?: ""
-                        val token = call.argument<String>("token") ?: ""
+                        val token = call.argument<String>("token")
                         val sim = (call.argument<Number>("sim") ?: -1).toInt()
                         offMain(result) {
-                            MmsOutgoing.send(applicationContext, address, body, token, sim)
+                            MmsOutgoing.send(applicationContext, addresses, body, token, sim)
                         }
                     }
                     "openAttachment" -> {
@@ -401,6 +412,8 @@ class MainActivity : FlutterFragmentActivity() {
         Manifest.permission.READ_CONTACTS,
         // Which SIMs are in the phone, to choose the one a text goes out from.
         Manifest.permission.READ_PHONE_STATE,
+        // The phone's own number, to tell it from the others in a group message.
+        Manifest.permission.READ_PHONE_NUMBERS,
     ) + if (Build.VERSION.SDK_INT >= 33) {
         arrayOf(Manifest.permission.POST_NOTIFICATIONS)
     } else {

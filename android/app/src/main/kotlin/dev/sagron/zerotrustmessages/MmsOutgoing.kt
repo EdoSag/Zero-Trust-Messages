@@ -125,26 +125,48 @@ object MmsOutgoing {
     }
 
     /**
-     * Sends the picture [token] names (see [prepare]) to [address], with
-     * [body] as its words. False when it couldn't be handed to the phone;
-     * the picture is kept then, to try again. Only the default Messages
-     * app can save the message, so only it sends pictures.
+     * Sends a picture message to [addresses]: one person, or a group, who
+     * then all see each other and answer to everyone. It carries [body]
+     * as its words and the picture [token] names (see [prepare]); a group
+     * can be written to without a picture. False when it couldn't be
+     * handed to the phone; the picture is kept then, to try again. Only
+     * the default Messages app can save the message, so only it sends
+     * these.
      */
-    fun send(context: Context, address: String, body: String, token: String, sim: Int): Boolean {
+    fun send(
+        context: Context,
+        addresses: List<String>,
+        body: String,
+        token: String?,
+        sim: Int,
+    ): Boolean {
         if (!Roles.isDefaultSmsApp(context)) return false
-        if (!token.startsWith(MmsFiles.PICKED)) return false
-        val picture = MmsFiles.named(context, token)
-        val number = number(address)
-        if (number.isEmpty() || !picture.isFile) return false
+        val people = LinkedHashMap<String, String>()
+        for (address in addresses) {
+            val number = number(address)
+            // A sender name ("MyBank") can't be written to.
+            if (number.isEmpty()) return false
+            people.putIfAbsent(PhoneNumbers.lookupKey(number), address.trim())
+        }
+        if (people.isEmpty()) return false
+        val to = people.values.toList()
+        val numbers = to.map { number(it) }
+        val picture = if (token.isNullOrEmpty()) {
+            null
+        } else {
+            if (!token.startsWith(MmsFiles.PICKED)) return false
+            MmsFiles.named(context, token).takeIf { it.isFile } ?: return false
+        }
+        if (picture == null && body.isBlank()) return false
         val subscription =
             if (Sims.isActive(context, sim)) sim else SmsManager.getDefaultSmsSubscriptionId()
         var rowId: Long? = null
         var file: File? = null
         return try {
-            val threadId = SmsStore.threadIdFor(context, address.trim()) ?: return false
+            val threadId = SmsStore.threadIdFor(context, to) ?: return false
             val words = body.trim()
-            val image = picture.readBytes()
-            var request = request(number, words, image)
+            val image = picture?.readBytes()
+            var request = request(numbers, words, image)
             var bytes = PduComposer(context, request).make() ?: return false
             // The picture was made to fit the SIM chosen when it was
             // picked. Another SIM since, or a long text with it, and the
@@ -152,6 +174,8 @@ object MmsOutgoing {
             // picture is fitted again, into the room the rest leaves.
             val limit = maxBytes(context, subscription)
             if (bytes.size > limit) {
+                // Words alone that are too much can't be made smaller.
+                if (picture == null || image == null) return false
                 val room = limit - (bytes.size - image.size)
                 val whole = if (room > 0) {
                     MmsStore.bitmap(context, Uri.fromFile(picture), LONGEST_SIDE)
@@ -160,12 +184,12 @@ object MmsOutgoing {
                 }
                 val (bitmap, smaller) = whole?.let { fit(it, room) } ?: return false
                 bitmap.recycle()
-                request = request(number, words, smaller)
+                request = request(numbers, words, smaller)
                 bytes = PduComposer(context, request).make() ?: return false
                 if (bytes.size > limit) return false
             }
             val saved = MmsSaver.saveSending(
-                context, request, address.trim(), threadId, subscription, bytes.size.toLong()
+                context, request, to, threadId, subscription, bytes.size.toLong()
             ) ?: return false
             rowId = saved
             val pdu = MmsFiles.fresh(context, "out")
@@ -181,13 +205,13 @@ object MmsOutgoing {
                     .setAction(ACTION_SENT)
                     .setData(ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, saved))
                     .putExtra(EXTRA_FILE, pdu.name)
-                    .putExtra(EXTRA_ADDRESS, address.trim()),
+                    .putExtra(EXTRA_ADDRESS, to.first()),
                 PendingIntent.FLAG_UPDATE_CURRENT or mutable
             )
             SmsSender.manager(context, subscription).sendMultimediaMessage(
                 context, MmsFiles.link(context, pdu), null, null, answer
             )
-            picture.delete()
+            picture?.delete()
             true
         } catch (_: Exception) {
             rowId?.let { MmsStore.delete(context, it) }
@@ -236,22 +260,28 @@ object MmsOutgoing {
         return told.coerceIn(100 * 1024, 2 * 1024 * 1024)
     }
 
-    /** The message in the form the mobile network takes: a layout sheet, the picture, the words. */
-    private fun request(number: String, words: String, picture: ByteArray): SendReq {
+    /**
+     * The message in the form the mobile network takes: a layout sheet,
+     * the picture when there is one, the words. Everyone in [numbers] is
+     * named in it, which is what makes it a group message.
+     */
+    private fun request(numbers: List<String>, words: String, picture: ByteArray?): SendReq {
         val body = PduBody()
         val layout = PduPart()
         layout.setContentType("application/smil".toByteArray())
         layout.setContentId("<smil>".toByteArray())
         layout.setContentLocation("smil.xml".toByteArray())
-        layout.setData(smil(words.isNotEmpty()).toByteArray())
+        layout.setData(smil(picture != null, words.isNotEmpty()).toByteArray())
         body.addPart(layout)
-        val image = PduPart()
-        image.setContentType("image/jpeg".toByteArray())
-        image.setContentId("<image>".toByteArray())
-        image.setContentLocation("image.jpg".toByteArray())
-        image.setName("image.jpg".toByteArray())
-        image.setData(picture)
-        body.addPart(image)
+        if (picture != null) {
+            val image = PduPart()
+            image.setContentType("image/jpeg".toByteArray())
+            image.setContentId("<image>".toByteArray())
+            image.setContentLocation("image.jpg".toByteArray())
+            image.setName("image.jpg".toByteArray())
+            image.setData(picture)
+            body.addPart(image)
+        }
         if (words.isNotEmpty()) {
             val text = PduPart()
             text.setContentType("text/plain".toByteArray())
@@ -262,7 +292,7 @@ object MmsOutgoing {
             body.addPart(text)
         }
         val request = SendReq()
-        request.setTo(arrayOf(EncodedStringValue(number)))
+        request.setTo(numbers.map { EncodedStringValue(it) }.toTypedArray())
         request.setDate(System.currentTimeMillis() / 1000)
         request.setMessageClass(PduHeaders.MESSAGE_CLASS_PERSONAL_STR.toByteArray())
         request.setExpiry(KEEP_TRYING_SECONDS)
@@ -273,12 +303,12 @@ object MmsOutgoing {
         return request
     }
 
-    private fun smil(withWords: Boolean): String =
+    private fun smil(withPicture: Boolean, withWords: Boolean): String =
         "<smil><head><layout><root-layout/>" +
             "<region id=\"Image\" fit=\"meet\" top=\"0\" left=\"0\" height=\"80%\" width=\"100%\"/>" +
             "<region id=\"Text\" top=\"80%\" left=\"0\" height=\"20%\" width=\"100%\"/>" +
             "</layout></head><body><par dur=\"5000ms\">" +
-            "<img src=\"image.jpg\" region=\"Image\"/>" +
+            (if (withPicture) "<img src=\"image.jpg\" region=\"Image\"/>" else "") +
             (if (withWords) "<text src=\"text.txt\" region=\"Text\"/>" else "") +
             "</par></body></smil>"
 }

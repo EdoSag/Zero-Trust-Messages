@@ -12,7 +12,8 @@ WHAT IT DOES
 • Your texts stay in Android's own store: nothing is copied or uploaded.
 
 NOT YET
-• Picture messages (MMS) can be received and sent. A group conversation can be read but not written to yet.
+• Picture messages (MMS) can be received and sent.
+• Group conversations: write to several people together, and their answers come back to the group. For this the app reads your phone number from the SIM; it stays on your phone.
 • RCS chat features belong to Google Messages only, so they are off while another app is the default.
 
 WHY ZERO-TRUST

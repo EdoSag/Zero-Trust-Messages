@@ -331,14 +331,27 @@ object SmsStore {
      * The SIM the newest text of a conversation used, or -1. A reply goes
      * out from the SIM the conversation is on.
      */
-    fun lastSimOf(context: Context, threadId: Long): Int = try {
-        context.contentResolver.query(
-            Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID),
-            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()),
-            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT 1"
-        )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
-    } catch (_: Exception) {
-        -1
+    fun lastSimOf(context: Context, threadId: Long): Int {
+        val ofTexts = try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID),
+                "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()),
+                "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT 1"
+            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+        if (ofTexts >= 0) return ofTexts
+        // A group has picture messages only.
+        return try {
+            context.contentResolver.query(
+                Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms.SUBSCRIPTION_ID),
+                "${Telephony.Mms.THREAD_ID} = ?", arrayOf(threadId.toString()),
+                "${Telephony.Mms.DATE} DESC, ${Telephony.Mms._ID} DESC LIMIT 1"
+            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
+        } catch (_: Exception) {
+            -1
+        }
     }
 
     /** Unread texts received in a conversation, oldest first: (body, time). */
@@ -364,6 +377,32 @@ object SmsStore {
         Telephony.Threads.getOrCreateThreadId(context, address)
     } catch (_: Exception) {
         null
+    }
+
+    /** The conversation with all of these people together: one person, or a group. */
+    fun threadIdFor(context: Context, addresses: List<String>): Long? {
+        val people = addresses.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (people.isEmpty()) return null
+        if (people.size == 1) return threadIdFor(context, people.first())
+        return try {
+            Telephony.Threads.getOrCreateThreadId(context, people)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Who a conversation is with: one number or sender name, several for a group. */
+    fun addressesOf(context: Context, threadId: Long): List<String> = try {
+        val ids = context.contentResolver.query(
+            THREADS, arrayOf(Telephony.Threads.RECIPIENT_IDS),
+            "${Telephony.Threads._ID} = ?", arrayOf(threadId.toString()), null
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: ""
+        val addresses = canonicalAddresses(context)
+        ids.split(' ').mapNotNull { it.toLongOrNull() }
+            .mapNotNull { addresses[it] }
+            .filter { it.isNotBlank() }
+    } catch (_: Exception) {
+        emptyList()
     }
 
     fun threadIdOf(context: Context, message: Uri): Long? = try {

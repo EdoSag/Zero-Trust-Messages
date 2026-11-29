@@ -8,9 +8,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
+import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 import 'package:zerotrust_messages/widgets/mms_parts.dart';
 
 /// One conversation: its texts, oldest at the top, and the box to write
@@ -90,9 +92,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   String get _address =>
       widget.addresses.length == 1 ? widget.addresses.first : '';
 
-  /// A text can go to one number; not to a sender name, and not to a
-  /// group yet.
-  bool get _canSend => _address.isNotEmpty && !PhoneNumbers.isName(_address);
+  bool get _isGroup => widget.addresses.length > 1;
+
+  /// A text can go to a number, and a group message to several numbers;
+  /// not to a sender name ("MyBank").
+  bool get _canSend =>
+      widget.addresses.isNotEmpty &&
+      widget.addresses.every(
+        (String a) => a.isNotEmpty && !PhoneNumbers.isName(a),
+      );
 
   @override
   void initState() {
@@ -120,7 +128,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
 
   Future<void> _open() async {
     if (_threadId == null && _canSend) {
-      _threadId = await _platform.threadIdFor(_address);
+      _threadId = await _platform.threadIdFor(widget.addresses);
     }
     if (!mounted) return;
     _tellVisible();
@@ -323,6 +331,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final String body = _text.text.trim();
     final PickedPicture? picture = _picture;
     if ((body.isEmpty && picture == null) || _sending || !_canSend) return;
+    // A message to a group is a picture message even without a picture,
+    // and only the default Messages app can save one.
+    if (_isGroup && !await _platform.isDefaultSmsApp()) {
+      if (mounted) _say(context.l10n.groupNeedsDefault);
+      return;
+    }
+    if (!mounted || _sending) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
     setState(() {
       _sending = true;
@@ -331,7 +346,14 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     });
     _tellVisible();
     _text.clear();
-    final bool ok = picture == null
+    final bool ok = _isGroup
+        ? await _platform.sendToGroup(
+            widget.addresses,
+            body,
+            picture: picture,
+            sim: sim?.id,
+          )
+        : picture == null
         ? await _platform.send(_address, body, sim: sim?.id)
         : await _platform.sendPicture(_address, body, picture, sim: sim?.id);
     if (!mounted) return;
@@ -351,11 +373,56 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       );
     }
     if (_threadId == null) {
-      _threadId = await _platform.threadIdFor(_address);
+      _threadId = await _platform.threadIdFor(widget.addresses);
       if (!mounted) return;
       _tellVisible();
     }
     await _load();
+  }
+
+  /// Who is in a group: each person opens the conversation with them alone.
+  void _showPeople(NameBook names) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: 16,
+                end: 16,
+                bottom: 8,
+              ),
+              child: Text(
+                sheet.l10n.groupPeople,
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
+            ),
+            for (final String a in widget.addresses)
+              ListTile(
+                key: ValueKey<String>('person-$a'),
+                leading: ContactAvatar(label: names.nameOf(a) ?? a),
+                title: Text(
+                  names.nameOf(a) ?? ltr(a),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: names.nameOf(a) == null ? null : Text(ltr(a)),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ThreadPage(addresses: <String>[a]),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Fetches a picture message the network still holds. The list changes
@@ -467,6 +534,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final List<SmsMessage>? messages = _messages;
     final ThemeData theme = Theme.of(context);
     final List<Sim> sims = ref.watch(simsProvider).value ?? const <Sim>[];
+    // In a group, answers find their way back here only when the phone
+    // knows its own number.
+    final List<OwnNumber>? own = _isGroup
+        ? ref.watch(ownNumbersProvider).value
+        : null;
+    final bool numberMissing =
+        own != null && (own.isEmpty || own.any((OwnNumber n) => !n.known));
     // The conversation as the list has it, for its marks. Null for one
     // that has no text yet.
     Conversation? conversation;
@@ -477,22 +551,33 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (named)
-              Text(
-                ltr(_address),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+        title: InkWell(
+          key: const ValueKey<String>('thread-title'),
+          onTap: _isGroup ? () => _showPeople(names) : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (named)
+                Text(
+                  ltr(_address),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-          ],
+              if (_isGroup)
+                Text(
+                  context.l10n.peopleCount(widget.addresses.length),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
         ),
         actions: <Widget>[
-          if (_canSend)
+          if (_canSend && !_isGroup)
             IconButton(
               tooltip: context.l10n.call,
               icon: const Icon(Icons.call_outlined),
@@ -579,6 +664,43 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                 ),
               ),
             ),
+          if (_canSend && numberMissing)
+            Material(
+              key: const ValueKey<String>('group-needs-number'),
+              color: theme.colorScheme.surfaceContainerHighest,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 8,
+                  top: 4,
+                  bottom: 4,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        context.l10n.groupNeedsNumber,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey<String>('group-number-settings'),
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MessagesSettingsPage(),
+                          ),
+                        );
+                        ref.invalidate(ownNumbersProvider);
+                      },
+                      child: Text(context.l10n.settings),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_canSend)
             _Composer(
               controller: _text,
@@ -592,18 +714,14 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onPickSim: (Sim s) => setState(() => _pickedSim = s.id),
             )
           else
-            _Footer(
-              text: widget.addresses.length > 1
-                  ? context.l10n.groupNotYet
-                  : context.l10n.cantReplyToSender,
-            ),
+            _Footer(text: context.l10n.cantReplyToSender),
         ],
       ),
     );
   }
 
   Widget _list(List<SmsMessage> messages, List<Sim> sims, NameBook names) {
-    final bool group = widget.addresses.length > 1;
+    final bool group = _isGroup;
     final DateTime now = DateTime.now();
     // With one SIM, saying which SIM a text used tells nothing.
     final Map<int, Sim> simById = <int, Sim>{
