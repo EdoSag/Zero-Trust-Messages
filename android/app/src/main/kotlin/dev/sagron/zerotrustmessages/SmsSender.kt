@@ -73,7 +73,7 @@ object SmsSender {
         address: String,
         body: String,
         sim: Int = -1,
-        unsaved: ((Int, Boolean) -> PendingIntent)? = null,
+        unsaved: ((Int, Int) -> PendingIntent)? = null,
     ): Handed {
         val to = address.trim()
         if (to.isEmpty() || body.isEmpty()) return Handed.NO
