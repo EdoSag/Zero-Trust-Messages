@@ -127,8 +127,12 @@ object MmsIncoming {
         val from = pdu.from?.string?.takeIf { it.isNotBlank() } ?: NO_SENDER
         // A blocked number: the notice is kept, marked read, and stays
         // quiet. Nothing is fetched until the user asks.
-        val blocked = isBlockedNumber(context, from)
         val threadId = SmsStore.threadIdFor(context, from)
+        // So is one a rule of the user's catches by its sender, or one
+        // in a conversation marked as spam. Its words aren't known yet.
+        val spam = Spam.unwanted(context, from, "", threadId)
+        if (spam && threadId != null) Marks.set(context, Marks.SPAM, threadId, true)
+        val blocked = spam || isBlockedNumber(context, from)
         val rowId = if (threadId == null) {
             null
         } else {

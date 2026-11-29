@@ -53,10 +53,17 @@ class SmsReceiver : BroadcastReceiver() {
                     if (!blocked) MessageNotifications.showPrivate(app)
                     return@Thread
                 }
-                val saved = SmsStore.insertReceived(app, address, body, sentAt, subscription, read = blocked)
-                if (!blocked) {
-                    val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
-                        ?: SmsStore.threadIdFor(app, address)
+                // One of the user's own rules catches it, or its
+                // conversation is marked as spam: kept like a blocked
+                // number's text, read and quiet, and shown apart.
+                val spam = !blocked &&
+                    Spam.unwanted(app, address, body, SmsStore.threadIdFor(app, address))
+                val quiet = blocked || spam
+                val saved = SmsStore.insertReceived(app, address, body, sentAt, subscription, read = quiet)
+                val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
+                    ?: SmsStore.threadIdFor(app, address)
+                if (spam && threadId != null) Marks.set(app, Marks.SPAM, threadId, true)
+                if (!quiet) {
                     // A muted conversation gets the text without a notification.
                     if (threadId == null || !Marks.has(app, Marks.MUTED, threadId)) {
                         MessageNotifications.showReceived(app, threadId, address, body)

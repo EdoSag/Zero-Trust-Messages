@@ -11,11 +11,14 @@ import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/pages/private_pages.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
+import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/links.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
+import 'package:zerotrust_messages/widgets/linked_text.dart';
 import 'package:zerotrust_messages/widgets/mms_parts.dart';
 
 /// One conversation: its texts, oldest at the top, and the box to write
@@ -82,6 +85,10 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   /// ([Sim.id]). Null until the user picks: the conversation's own SIM
   /// is used.
   int? _pickedSim;
+
+  /// The texts from senders the user doesn't know whose links were asked
+  /// for ("Show link"), by their id.
+  final Set<int> _linksShown = <int>{};
 
   /// Whether the app is on screen. A text that arrives while it isn't
   /// hasn't been seen, so it stays unread and keeps its notification.
@@ -746,6 +753,18 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onSelected: (String picked) {
                 if (picked == 'delete') {
                   _deleteConversation(title);
+                } else if (picked == 'block') {
+                  setSenderBlocked(
+                    context,
+                    ref,
+                    address: _address,
+                    title: title,
+                    on: !(conversation?.blocked ?? false),
+                    threadId: _threadId,
+                    onDeleted: () {
+                      if (mounted) Navigator.of(context).pop();
+                    },
+                  );
                 } else if (picked == 'private') {
                   _makePrivate(title);
                 } else if (conversation != null) {
@@ -785,6 +804,16 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                   PopupMenuItem<String>(
                     value: 'private',
                     child: Text(context.l10n.makePrivate),
+                  ),
+                // One sender, a number or a name, can be blocked.
+                if (_address.isNotEmpty && !private)
+                  PopupMenuItem<String>(
+                    value: 'block',
+                    child: Text(
+                      conversation?.blocked ?? false
+                          ? context.l10n.unblock
+                          : context.l10n.block,
+                    ),
                   ),
                 PopupMenuItem<String>(
                   value: 'delete',
@@ -827,6 +856,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                 ),
               ),
             ),
+          if (conversation != null && conversation.junk)
+            JunkBanner(conversation: conversation, title: title),
           Expanded(
             child: messages == null
                 ? const Center(child: CircularProgressIndicator())
@@ -923,6 +954,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   ) {
     final bool group = _isGroup;
     final DateTime now = DateTime.now();
+    // Someone the user wrote to here is someone they know.
+    final bool answered = messages.any((SmsMessage m) => m.mine);
     // With one SIM, saying which SIM a text used tells nothing.
     final Map<int, Sim> simById = <int, Sim>{
       if (sims.length > 1)
@@ -977,6 +1010,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                             ? m.address
                             : ltr(m.address))
                   : null,
+              // A link from someone the user doesn't know (not in the
+              // contacts, and never written to here) can't be tapped
+              // until it is asked for.
+              linksHidden:
+                  !m.mine &&
+                  !answered &&
+                  names.nameOf(m.address) == null &&
+                  !_linksShown.contains(m.id),
+              onShowLinks: () => setState(() => _linksShown.add(m.id)),
               onLongPress: () => _messageActions(m),
               onDownload: m.notDownloaded && !m.downloading
                   ? () => _download(m)
@@ -1008,12 +1050,20 @@ class MessageBubble extends StatelessWidget {
     this.sim,
     this.marked = false,
     this.sender,
+    this.linksHidden = false,
+    this.onShowLinks,
     this.onLongPress,
     this.onRetry,
     this.onDownload,
   });
 
   final SmsMessage message;
+
+  /// The web links in its words are shown as words, with a note and a
+  /// "Show link" button ([onShowLinks]): the text is from a sender the
+  /// user doesn't know.
+  final bool linksHidden;
+  final VoidCallback? onShowLinks;
 
   /// The text the conversation was opened at, from a search or the
   /// Starred page: it gets an outline.
@@ -1210,35 +1260,75 @@ extension on MessageBubble {
         message.body.isEmpty &&
         message.subject.isEmpty &&
         message.attachments.isEmpty;
+    // The words, with their web links to tap. Nothing is fetched for a
+    // link: it opens in the browser when tapped, and not before.
+    Widget body() => LinkedText(
+      text: message.body,
+      style: style,
+      active: !linksHidden,
+      onOpen: (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+    );
     final Widget? words = message.mms && empty
         ? Text(
             l.pictureOrGroupMessage,
             style: style?.copyWith(fontStyle: FontStyle.italic),
           )
         : message.subject.isNotEmpty
-        ? Text.rich(
-            TextSpan(
-              children: <InlineSpan>[
-                TextSpan(
-                  text: message.subject,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                if (message.body.isNotEmpty)
-                  TextSpan(text: '\n${message.body}'),
-              ],
-            ),
-            style: style,
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                message.subject,
+                style: style?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (message.body.isNotEmpty) body(),
+            ],
           )
         : message.body.isNotEmpty || !message.mms
-        ? Text(message.body, style: style)
+        ? body()
         : null;
+    final bool warn = linksHidden && Links.has(message.body);
     final Widget? padded = words == null
         ? null
         : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            padding: EdgeInsets.fromLTRB(14, 9, 14, warn ? 0 : 9),
             child: words,
           );
-    if (message.attachments.isEmpty) return padded ?? const SizedBox.shrink();
+    final Widget? shown = !warn
+        ? padded
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ?padded,
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(Icons.link_off, size: 16, color: foreground),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l.linkFromUnknown,
+                        key: ValueKey<String>('link-warning-${message.id}'),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: ValueKey<String>('show-link-${message.id}'),
+                      onPressed: onShowLinks,
+                      child: Text(l.showLink),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+    if (message.attachments.isEmpty) return shown ?? const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1248,7 +1338,7 @@ extension on MessageBubble {
             MmsPicture(file: file)
           else
             MmsFileChip(file: file, color: foreground),
-        ?padded,
+        ?shown,
       ],
     );
   }

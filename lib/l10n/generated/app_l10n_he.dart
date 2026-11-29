@@ -777,4 +777,146 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get nativePrivateOpen => 'אפשר לפתוח את ZT Messages כדי לראות אותה.';
+
+  @override
+  String get block => 'חסימה';
+
+  @override
+  String get unblock => 'ביטול החסימה';
+
+  @override
+  String blockQuestion(String name) {
+    return 'לחסום את $name?';
+  }
+
+  @override
+  String get blockBody =>
+      'ההודעות שלו יגיעו בלי התראה, אל \"ספאם וחסומים\". ל-Android יש רשימת מספרים חסומים אחת לכל הטלפון, ולכן גם השיחות ממנו ייחסמו.';
+
+  @override
+  String get blockDeleteToo => 'למחוק גם את השיחה הזאת';
+
+  @override
+  String get blockedNow => 'נחסם. ההודעות שלו נמצאות ב\"ספאם וחסומים\".';
+
+  @override
+  String get unblockedNow => 'החסימה בוטלה.';
+
+  @override
+  String get couldntBlock => 'Android לא שינה את רשימת המספרים החסומים.';
+
+  @override
+  String get needDefaultToBlock =>
+      'רק אפליקציית ההודעות שמוגדרת כברירת מחדל יכולה לחסום מספרים. צריך קודם להגדיר את ZT Messages כברירת מחדל.';
+
+  @override
+  String get blockedBanner =>
+      'חסמת את השולח הזה. הודעות חדשות מגיעות לכאן בלי התראה.';
+
+  @override
+  String get spamBanner =>
+      'אחד הכללים שלך תפס כאן הודעה. הודעות חדשות מגיעות בלי התראה.';
+
+  @override
+  String get notSpam => 'לא ספאם';
+
+  @override
+  String get spamAndBlocked => 'ספאם וחסומים';
+
+  @override
+  String get noSpam =>
+      'אין כאן כלום.\nהודעות ממספרים חסומים והודעות שהכללים שלך תופסים נשמרות כאן, בלי התראה. שום דבר לא נמחק.';
+
+  @override
+  String get spamProtection => 'הגנה מספאם';
+
+  @override
+  String get spamProtectionBody =>
+      'שולחים לא מוכרים, הכללים שלך ומספרים חסומים. הכול בטלפון הזה.';
+
+  @override
+  String get unknownApart => 'שולחים לא מוכרים בנפרד';
+
+  @override
+  String get unknownApartBody =>
+      'שיחות עם מי שלא נמצא באנשי הקשר שלך מקבלות רשימה משלהן. הן עדיין מתריעות.';
+
+  @override
+  String get unknownSenders => 'שולחים לא מוכרים';
+
+  @override
+  String unknownSendersCount(int count) {
+    return 'שולחים לא מוכרים · $count';
+  }
+
+  @override
+  String get noUnknownSenders => 'אין שיחות עם שולחים לא מוכרים.';
+
+  @override
+  String get blockedNumbers => 'מספרים חסומים';
+
+  @override
+  String get blockedNumbersBody =>
+      'הרשימה של הטלפון עצמו, משותפת עם אפליקציית הטלפון.';
+
+  @override
+  String get spamRules => 'הכללים שלך';
+
+  @override
+  String get spamRulesBody =>
+      'הודעה שכלל תופס מגיעה בלי התראה ונשמרת ב\"ספאם וחסומים\". שום דבר לא נמחק, ושום דבר על ההודעות שלך לא יוצא מהטלפון. כלל אף פעם לא תופס את אנשי הקשר שלך, אנשים שכתבת להם, או שולחים שסימנת כלא ספאם.';
+
+  @override
+  String get ruleNames => 'שולחים עם שם במקום מספר';
+
+  @override
+  String get ruleNamesBody =>
+      'למשל \"MyBank\" במקום מספר. בנקים, שליחים וקודי כניסה מגיעים כך לעיתים קרובות.';
+
+  @override
+  String get ruleShortCodes => 'מספרים קצרים';
+
+  @override
+  String get ruleShortCodesBody =>
+      'שולחים עם עד שש ספרות. קודי כניסה והודעות שירות מגיעים כך לעיתים קרובות.';
+
+  @override
+  String get ruleAbroad => 'מספרים מחו\"ל';
+
+  @override
+  String ruleAbroadBody(String code) {
+    return 'מספרים עם קידומת מדינה אחרת משלך ($code).';
+  }
+
+  @override
+  String get ruleAbroadNeedsNumber =>
+      'לשם כך האפליקציה צריכה את המספר שלך עם קידומת המדינה. אפשר להקליד אותו בהגדרות, תחת המספר שלך.';
+
+  @override
+  String get ruleWords => 'מילים';
+
+  @override
+  String get ruleWordsBody => 'הודעה שאחת מהמילים האלה מופיעה בה נתפסת.';
+
+  @override
+  String get ruleWordHint => 'מילה או ביטוי';
+
+  @override
+  String get add => 'הוספה';
+
+  @override
+  String get remove => 'הסרה';
+
+  @override
+  String get allowedSenders => 'לא ספאם';
+
+  @override
+  String get allowedSendersBody =>
+      'שולחים שסימנת כלא ספאם. אף כלל לא תופס אותם.';
+
+  @override
+  String get linkFromUnknown => 'קישור משולח לא מוכר';
+
+  @override
+  String get showLink => 'הצגת הקישור';
 }

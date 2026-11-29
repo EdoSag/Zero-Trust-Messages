@@ -788,4 +788,147 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get nativePrivateOpen => 'Open ZT Messages to see it.';
+
+  @override
+  String get block => 'Block';
+
+  @override
+  String get unblock => 'Unblock';
+
+  @override
+  String blockQuestion(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get blockBody =>
+      'Their texts will arrive without a notification, under Spam and blocked. Android keeps one list of blocked numbers for the whole phone, so their calls are blocked too.';
+
+  @override
+  String get blockDeleteToo => 'Delete this conversation too';
+
+  @override
+  String get blockedNow => 'Blocked. Their texts are under Spam and blocked.';
+
+  @override
+  String get unblockedNow => 'Unblocked.';
+
+  @override
+  String get couldntBlock =>
+      'Android didn\'t change the list of blocked numbers.';
+
+  @override
+  String get needDefaultToBlock =>
+      'Only the default Messages app can block numbers. Set ZT Messages as default first.';
+
+  @override
+  String get blockedBanner =>
+      'You blocked this sender. New texts arrive here without a notification.';
+
+  @override
+  String get spamBanner =>
+      'One of your rules caught a text here. New texts arrive without a notification.';
+
+  @override
+  String get notSpam => 'Not spam';
+
+  @override
+  String get spamAndBlocked => 'Spam and blocked';
+
+  @override
+  String get noSpam =>
+      'Nothing here.\nTexts from blocked numbers and texts your rules catch are kept here, without a notification. Nothing is deleted.';
+
+  @override
+  String get spamProtection => 'Spam protection';
+
+  @override
+  String get spamProtectionBody =>
+      'Unknown senders, your own rules and blocked numbers. All on this phone.';
+
+  @override
+  String get unknownApart => 'Keep unknown senders apart';
+
+  @override
+  String get unknownApartBody =>
+      'Conversations with people who aren\'t in your contacts get a list of their own. They still notify you.';
+
+  @override
+  String get unknownSenders => 'Unknown senders';
+
+  @override
+  String unknownSendersCount(int count) {
+    return 'Unknown senders · $count';
+  }
+
+  @override
+  String get noUnknownSenders => 'No conversations with unknown senders.';
+
+  @override
+  String get blockedNumbers => 'Blocked numbers';
+
+  @override
+  String get blockedNumbersBody =>
+      'The phone\'s own list, shared with the Phone app.';
+
+  @override
+  String get spamRules => 'Your rules';
+
+  @override
+  String get spamRulesBody =>
+      'A text a rule catches arrives without a notification and is kept under Spam and blocked. Nothing is deleted, and nothing about your texts leaves this phone. A rule never catches your contacts, people you wrote to, or senders you marked as not spam.';
+
+  @override
+  String get ruleNames => 'Senders that are a name';
+
+  @override
+  String get ruleNamesBody =>
+      'Like \"MyBank\" instead of a number. Banks, couriers and login codes often come this way.';
+
+  @override
+  String get ruleShortCodes => 'Short numbers';
+
+  @override
+  String get ruleShortCodesBody =>
+      'Senders with up to six digits. Login codes and service notices often come this way.';
+
+  @override
+  String get ruleAbroad => 'Numbers from abroad';
+
+  @override
+  String ruleAbroadBody(String code) {
+    return 'Numbers with another country code than yours ($code).';
+  }
+
+  @override
+  String get ruleAbroadNeedsNumber =>
+      'For this the app needs your own number with its country code. Type it in Settings, under Your number.';
+
+  @override
+  String get ruleWords => 'Words';
+
+  @override
+  String get ruleWordsBody => 'A text with one of these words in it is caught.';
+
+  @override
+  String get ruleWordHint => 'A word or a phrase';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get allowedSenders => 'Not spam';
+
+  @override
+  String get allowedSendersBody =>
+      'Senders you marked as not spam. No rule catches them.';
+
+  @override
+  String get linkFromUnknown => 'Link from an unknown sender';
+
+  @override
+  String get showLink => 'Show link';
 }

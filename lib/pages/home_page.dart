@@ -7,6 +7,7 @@ import 'package:zerotrust_messages/pages/new_message_page.dart';
 import 'package:zerotrust_messages/pages/private_pages.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
+import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
@@ -48,17 +49,55 @@ List<Conversation> filterConversations(
   ];
 }
 
-/// The conversations of the main list ([archived] false) or of the
-/// Archived page, pinned ones first; each group keeps its order.
+/// Where a conversation is shown.
+enum ConversationFolder {
+  /// The main list.
+  inbox,
+
+  /// People who aren't in the contacts, when the user keeps them apart.
+  unknown,
+
+  /// The Archived page.
+  archived,
+
+  /// "Spam and blocked": blocked senders and what a rule caught.
+  junk,
+}
+
+/// Whether a conversation is with someone the user knows: a name in the
+/// contacts, or pinned by the user. With "unknown senders apart" on, the
+/// others get a list of their own.
+bool isKnown(Conversation c, NameBook names) =>
+    c.pinned || c.addresses.any((String a) => names.nameOf(a) != null);
+
+/// The conversations of one folder, pinned ones first; each group keeps
+/// its order. [archived] picks the Archived page's when no [folder] is
+/// given. [known] is set when unknown senders are kept apart: the main
+/// list then holds only the ones it says yes to.
 List<Conversation> listedConversations(
   List<Conversation> all, {
   bool archived = false,
-}) => <Conversation>[
-  for (final Conversation c in all)
-    if (c.archived == archived && c.pinned) c,
-  for (final Conversation c in all)
-    if (c.archived == archived && !c.pinned) c,
-];
+  ConversationFolder? folder,
+  bool Function(Conversation c)? known,
+}) {
+  final ConversationFolder f =
+      folder ??
+      (archived ? ConversationFolder.archived : ConversationFolder.inbox);
+  bool here(Conversation c) => switch (f) {
+    ConversationFolder.junk => c.junk,
+    ConversationFolder.archived => !c.junk && c.archived,
+    ConversationFolder.inbox =>
+      !c.junk && !c.archived && (known == null || known(c)),
+    ConversationFolder.unknown =>
+      !c.junk && !c.archived && known != null && !known(c),
+  };
+  return <Conversation>[
+    for (final Conversation c in all)
+      if (here(c) && c.pinned) c,
+    for (final Conversation c in all)
+      if (here(c) && !c.pinned) c,
+  ];
+}
 
 /// Who the conversation a text belongs to is with.
 List<String> addressesOfThread(List<Conversation> all, SmsMessage m) {
@@ -79,6 +118,9 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
+
+  /// The list of unknown senders is on show, not the main one.
+  bool _unknown = false;
 
   @override
   void initState() {
@@ -109,6 +151,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final bool searching = _query.isNotEmpty;
+    final bool apart = ref.watch(
+      spamSettingsProvider.select((SpamSettings s) => s.unknownApart),
+    );
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
@@ -138,6 +183,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               MaterialPageRoute<void>(
                 builder: (_) => switch (picked) {
                   'archived' => const ArchivedPage(),
+                  'spam' => const SpamPage(),
                   'starred' => const StarredPage(),
                   'scheduled' => const ScheduledPage(),
                   'private' => const PrivatePage(),
@@ -163,6 +209,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                 child: Text(context.l10n.private),
               ),
               PopupMenuItem<String>(
+                value: 'spam',
+                child: Text(context.l10n.spamAndBlocked),
+              ),
+              PopupMenuItem<String>(
                 value: 'settings',
                 child: Text(context.l10n.settings),
               ),
@@ -173,7 +223,19 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: Column(
         children: <Widget>[
           const DefaultAppBanner(),
-          Expanded(child: ConversationList(query: _query)),
+          if (apart && !searching)
+            _FolderPicker(
+              unknown: _unknown,
+              onPicked: (bool unknown) => setState(() => _unknown = unknown),
+            ),
+          Expanded(
+            child: ConversationList(
+              query: _query,
+              folder: apart && _unknown
+                  ? ConversationFolder.unknown
+                  : ConversationFolder.inbox,
+            ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -246,15 +308,67 @@ Future<void> becomeDefault(WidgetRef ref) async {
   platform.changes.value++;
 }
 
-class ConversationList extends ConsumerWidget {
-  const ConversationList({super.key, this.query = '', this.archived = false});
+/// With unknown senders kept apart: the main list, or theirs, with how
+/// many of their conversations have something unread.
+class _FolderPicker extends ConsumerWidget {
+  const _FolderPicker({required this.unknown, required this.onPicked});
 
-  /// What is searched for. With it, archived conversations are looked
-  /// through too, and so are the words of every text.
+  final bool unknown;
+  final ValueChanged<bool> onPicked;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final NameBook names = ref.watch(nameBookProvider);
+    final int unread = listedConversations(
+      ref.watch(conversationsProvider).value ?? const <Conversation>[],
+      folder: ConversationFolder.unknown,
+      known: (Conversation c) => isKnown(c, names),
+    ).where((Conversation c) => c.unread > 0).length;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
+      child: Row(
+        children: <Widget>[
+          ChoiceChip(
+            key: const ValueKey<String>('folder-inbox'),
+            label: Text(context.l10n.messages),
+            selected: !unknown,
+            onSelected: (_) => onPicked(false),
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            key: const ValueKey<String>('folder-unknown'),
+            label: Text(
+              unread > 0
+                  ? context.l10n.unknownSendersCount(unread)
+                  : context.l10n.unknownSenders,
+            ),
+            selected: unknown,
+            onSelected: (_) => onPicked(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConversationList extends ConsumerWidget {
+  const ConversationList({
+    super.key,
+    this.query = '',
+    this.archived = false,
+    this.folder,
+  });
+
+  /// What is searched for. With it, every conversation is looked
+  /// through, whatever its folder, and so are the words of every text.
   final String query;
 
   /// The Archived page's list instead of the main one.
   final bool archived;
+
+  /// The folder to show; the main list or, with [archived], the
+  /// Archived page's when not given.
+  final ConversationFolder? folder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -276,15 +390,36 @@ class ConversationList extends ConsumerWidget {
     }
     final NameBook names = ref.watch(nameBookProvider);
     if (query.isNotEmpty) return _found(context, ref, platform, all, names);
+    final ConversationFolder f =
+        folder ??
+        (archived ? ConversationFolder.archived : ConversationFolder.inbox);
+    final bool apart = ref.watch(
+      spamSettingsProvider.select((SpamSettings s) => s.unknownApart),
+    );
     final List<Conversation> shown = listedConversations(
       all,
-      archived: archived,
+      folder: f,
+      known: apart ? (Conversation c) => isKnown(c, names) : null,
     );
     if (shown.isEmpty) {
-      return EmptyNote(
-        icon: archived ? Icons.archive_outlined : Icons.forum_outlined,
-        text: archived ? context.l10n.noArchived : context.l10n.noMessagesYet,
-      );
+      return switch (f) {
+        ConversationFolder.archived => EmptyNote(
+          icon: Icons.archive_outlined,
+          text: context.l10n.noArchived,
+        ),
+        ConversationFolder.junk => EmptyNote(
+          icon: Icons.block,
+          text: context.l10n.noSpam,
+        ),
+        ConversationFolder.unknown => EmptyNote(
+          icon: Icons.person_search_outlined,
+          text: context.l10n.noUnknownSenders,
+        ),
+        ConversationFolder.inbox => EmptyNote(
+          icon: Icons.forum_outlined,
+          text: context.l10n.noMessagesYet,
+        ),
+      };
     }
     final DateTime now = DateTime.now();
     return ListView.builder(
@@ -395,50 +530,78 @@ class ConversationList extends ConsumerWidget {
     final String? picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // As tall as its rows need, and it scrolls on a small screen.
+      isScrollControlled: true,
       builder: (BuildContext sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            ListTile(
-              leading: Icon(
-                c.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-              ),
-              title: Text(c.pinned ? sheet.l10n.unpin : sheet.l10n.pin),
-              onTap: () => Navigator.of(sheet).pop('pin'),
-            ),
-            ListTile(
-              leading: Icon(
-                c.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
-              ),
-              title: Text(
-                c.archived ? sheet.l10n.unarchive : sheet.l10n.archive,
-              ),
-              onTap: () => Navigator.of(sheet).pop('archive'),
-            ),
-            ListTile(
-              leading: Icon(
-                c.muted
-                    ? Icons.notifications_outlined
-                    : Icons.notifications_off_outlined,
-              ),
-              title: Text(c.muted ? sheet.l10n.unmute : sheet.l10n.mute),
-              onTap: () => Navigator.of(sheet).pop('mute'),
-            ),
-            if (c.unread > 0)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
               ListTile(
-                leading: const Icon(Icons.mark_chat_read_outlined),
-                title: Text(sheet.l10n.markAsRead),
-                onTap: () => Navigator.of(sheet).pop('read'),
+                title: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text(sheet.l10n.deleteConversation),
-              onTap: () => Navigator.of(sheet).pop('delete'),
-            ),
-          ],
+              // A blocked or caught conversation is quiet and out of the
+              // list already: pinning, archiving and muting say nothing.
+              if (!c.junk) ...<Widget>[
+                ListTile(
+                  leading: Icon(
+                    c.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  ),
+                  title: Text(c.pinned ? sheet.l10n.unpin : sheet.l10n.pin),
+                  onTap: () => Navigator.of(sheet).pop('pin'),
+                ),
+                ListTile(
+                  leading: Icon(
+                    c.archived
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                  ),
+                  title: Text(
+                    c.archived ? sheet.l10n.unarchive : sheet.l10n.archive,
+                  ),
+                  onTap: () => Navigator.of(sheet).pop('archive'),
+                ),
+                ListTile(
+                  leading: Icon(
+                    c.muted
+                        ? Icons.notifications_outlined
+                        : Icons.notifications_off_outlined,
+                  ),
+                  title: Text(c.muted ? sheet.l10n.unmute : sheet.l10n.mute),
+                  onTap: () => Navigator.of(sheet).pop('mute'),
+                ),
+              ],
+              if (c.spam)
+                ListTile(
+                  leading: const Icon(Icons.thumb_up_outlined),
+                  title: Text(sheet.l10n.notSpam),
+                  onTap: () => Navigator.of(sheet).pop('notSpam'),
+                ),
+              if (c.address.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.block),
+                  title: Text(
+                    c.blocked ? sheet.l10n.unblock : sheet.l10n.block,
+                  ),
+                  onTap: () => Navigator.of(sheet).pop('block'),
+                ),
+              if (c.unread > 0)
+                ListTile(
+                  leading: const Icon(Icons.mark_chat_read_outlined),
+                  title: Text(sheet.l10n.markAsRead),
+                  onTap: () => Navigator.of(sheet).pop('read'),
+                ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(sheet.l10n.deleteConversation),
+                onTap: () => Navigator.of(sheet).pop('delete'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -447,6 +610,21 @@ class ConversationList extends ConsumerWidget {
     // default Messages app for them.
     if (picked == 'pin' || picked == 'archive' || picked == 'mute') {
       await setConversationMark(platform, c, picked);
+      return;
+    }
+    if (picked == 'notSpam') {
+      await markNotSpam(ref, c);
+      return;
+    }
+    if (picked == 'block') {
+      await setSenderBlocked(
+        context,
+        ref,
+        address: c.address,
+        title: title,
+        on: !c.blocked,
+        threadId: c.threadId,
+      );
       return;
     }
     if (!await platform.isDefaultSmsApp()) {
