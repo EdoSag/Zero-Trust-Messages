@@ -41,6 +41,18 @@ class SmsReceiver : BroadcastReceiver() {
                 // A number blocked on this phone (in ZT Phone or Android's
                 // settings): the text is kept, marked read, and stays quiet.
                 val blocked = isBlockedNumber(app, address)
+                // A private conversation's text stays out of Android's
+                // message store. It waits here, sealed, until the app is
+                // unlocked, and its notification says nothing of who or
+                // what. Should it fail to be kept, it is saved the
+                // ordinary way: never lost.
+                val owner = PrivateTexts.ownerOf(app, address)
+                if (owner != null &&
+                    PrivateTexts.received(app, owner, address, body, sentAt, subscription, read = blocked)
+                ) {
+                    if (!blocked) MessageNotifications.showPrivate(app)
+                    return@Thread
+                }
                 val saved = SmsStore.insertReceived(app, address, body, sentAt, subscription, read = blocked)
                 if (!blocked) {
                     val threadId = saved?.let { SmsStore.threadIdOf(app, it) }

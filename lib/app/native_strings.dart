@@ -21,6 +21,9 @@ Map<String, String> nativeStrings(AppL10n l) => <String, String>{
   'nativeUnknownSender': l.unknownSender,
   'nativeScheduledMissed': l.nativeScheduledMissed,
   'nativeScheduledMissedTo': l.nativeScheduledMissedTo,
+  'nativePrivateMessage': l.nativePrivateMessage,
+  'nativePrivateNotSent': l.nativePrivateNotSent,
+  'nativePrivateOpen': l.nativePrivateOpen,
 };
 
 /// Sends [nativeStrings] to Android whenever the app's language changes.

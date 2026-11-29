@@ -21,6 +21,8 @@ object MessageNotifications {
     private const val CHANNEL = "messages"
     private const val FAILED_CHANNEL = "not_sent"
     private const val MMS_ID = 7001
+    private const val PRIVATE_ID = 7002
+    private const val PRIVATE_NOT_SENT_ID = 7003
     const val ACTION_REPLY = "dev.sagron.zerotrustmessages.REPLY"
     const val ACTION_MARK_READ = "dev.sagron.zerotrustmessages.MARK_READ"
     const val EXTRA_THREAD = "threadId"
@@ -72,6 +74,8 @@ object MessageNotifications {
         extra: Boolean = false,
     ) {
         if (threadId != null && threadId == visibleThread) return
+        // A picture message from a private conversation: no name either.
+        if (PrivateTexts.isPrivate(context, address)) return showPrivate(context)
         createChannels(context)
         val name = Names.nameFor(context, address)
         val who = name ?: address.takeIf { it.isNotBlank() }
@@ -158,6 +162,7 @@ object MessageNotifications {
      * time passed while the phone was off: it wasn't tried at all.
      */
     fun showNotSent(context: Context, threadId: Long?, address: String, missed: Boolean = false) {
+        if (PrivateTexts.isPrivate(context, address)) return showPrivateNotSent(context)
         createChannels(context)
         val who = Names.nameFor(context, address) ?: address
         val id = (if (threadId != null) idFor(threadId) else address.hashCode()) + 1000000
@@ -188,6 +193,7 @@ object MessageNotifications {
      */
     fun showMmsWaiting(context: Context, threadId: Long?, address: String) {
         if (threadId != null && threadId == visibleThread) return
+        if (PrivateTexts.isPrivate(context, address)) return showPrivate(context)
         createChannels(context)
         val who = Names.nameFor(context, address) ?: address.takeIf { it.isNotBlank() }
             ?: NativeStrings.get(context, "nativeUnknownSender", R.string.unknown_sender)
@@ -217,6 +223,72 @@ object MessageNotifications {
                 .build()
         )
     }
+
+    /** Set while the app shows the private conversations: a new text needs no notification. */
+    @Volatile
+    var privateVisible: Boolean = false
+
+    /**
+     * A message of a private conversation arrived. The notification
+     * doesn't say who wrote or what: it only asks to open the app, which
+     * shows the message once unlocked. No reply from here either.
+     */
+    fun showPrivate(context: Context) {
+        if (privateVisible) return
+        createChannels(context)
+        notify(
+            context, PRIVATE_ID,
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setContentTitle(
+                    NativeStrings.get(context, "nativePrivateMessage", R.string.private_message)
+                )
+                .setContentText(
+                    NativeStrings.get(context, "nativePrivateOpen", R.string.private_open)
+                )
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(openPrivateIntent(context, PRIVATE_ID))
+                .build()
+        )
+    }
+
+    /** A message of a private conversation didn't go out. Nothing of it is shown. */
+    fun showPrivateNotSent(context: Context) {
+        createChannels(context)
+        notify(
+            context, PRIVATE_NOT_SENT_ID,
+            NotificationCompat.Builder(context, FAILED_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setContentTitle(
+                    NativeStrings.get(context, "nativePrivateNotSent", R.string.private_not_sent)
+                )
+                .setContentText(
+                    NativeStrings.get(context, "nativePrivateOpen", R.string.private_open)
+                )
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setAutoCancel(true)
+                .setContentIntent(openPrivateIntent(context, PRIVATE_NOT_SENT_ID))
+                .build()
+        )
+    }
+
+    /** The private conversations were opened: their notifications come down. */
+    fun cancelPrivate(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.cancel(PRIVATE_ID)
+        nm.cancel(PRIVATE_NOT_SENT_ID)
+    }
+
+    private fun openPrivateIntent(context: Context, id: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_OPEN_PRIVATE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     /** Takes down a conversation's notifications: it was opened, read or answered. */
     fun cancel(context: Context, threadId: Long) {

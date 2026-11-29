@@ -1206,6 +1206,168 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Deleted on this phone. It leaves your account when this page is opened with a connection.'**
   String get backupDeletedLater;
+
+  /// No description provided for @private.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get private;
+
+  /// No description provided for @makePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make private'**
+  String get makePrivate;
+
+  /// No description provided for @makePrivateQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the conversation with {name} private?'**
+  String makePrivateQuestion(String name);
+
+  /// No description provided for @makePrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts move out of the phone\'s message store, where other apps can read them, into your Zero-Trust account, encrypted so that only you can read them. You find them under Private, behind the app\'s lock, and notifications no longer show who wrote or what.\n\nYour carrier and the other person still have these messages. Picture and group messages stay where they are.'**
+  String get makePrivateBody;
+
+  /// No description provided for @movingTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving texts…'**
+  String get movingTexts;
+
+  /// No description provided for @movingTextsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving texts… {count}'**
+  String movingTextsCount(int count);
+
+  /// No description provided for @privateOfflineNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. Nothing was changed.'**
+  String get privateOfflineNothing;
+
+  /// No description provided for @privateFullNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. Nothing was changed.'**
+  String get privateFullNothing;
+
+  /// No description provided for @privateTooManyPhones.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account already has private conversations on 16 phones.'**
+  String get privateTooManyPhones;
+
+  /// No description provided for @privateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Nothing was lost. Try again.'**
+  String get privateFailed;
+
+  /// No description provided for @privateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No private conversations'**
+  String get privateEmpty;
+
+  /// No description provided for @privateEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a conversation and choose \"Make private\" from its menu. Its texts are then kept encrypted in your Zero-Trust account, and not in the phone\'s message store.'**
+  String get privateEmptyBody;
+
+  /// No description provided for @privateLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Your carrier and the other person still have these messages. Picture and group messages are not private yet.'**
+  String get privateLimits;
+
+  /// No description provided for @privateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. New private texts wait on this phone.'**
+  String get privateOffline;
+
+  /// No description provided for @privateStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. New private texts stay on this phone only until there is room.'**
+  String get privateStorageFull;
+
+  /// No description provided for @makeNotPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make not private'**
+  String get makeNotPrivate;
+
+  /// No description provided for @makeNotPrivateQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the conversation with {name} not private?'**
+  String makeNotPrivateQuestion(String name);
+
+  /// No description provided for @makeNotPrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts go back into this phone\'s message store, where other apps can read them, and leave your account.'**
+  String get makeNotPrivateBody;
+
+  /// No description provided for @privateBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts with this person are private.'**
+  String get privateBanner;
+
+  /// No description provided for @openPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openPrivate;
+
+  /// No description provided for @deletePrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts are deleted from your account, on all your phones. This can\'t be undone. New texts stay private.'**
+  String get deletePrivateBody;
+
+  /// No description provided for @privateNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can keep a conversation private. Set ZT Messages as default first.'**
+  String get privateNeedsDefault;
+
+  /// No description provided for @privateWriteNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set ZT Messages as the default Messages app to write here.'**
+  String get privateWriteNeedsDefault;
+
+  /// No description provided for @noPrivateTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'No texts yet.'**
+  String get noPrivateTexts;
+
+  /// No description provided for @nativePrivateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New private message'**
+  String get nativePrivateMessage;
+
+  /// No description provided for @nativePrivateNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'A private message wasn\'t sent'**
+  String get nativePrivateNotSent;
+
+  /// No description provided for @nativePrivateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ZT Messages to see it.'**
+  String get nativePrivateOpen;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -689,4 +689,103 @@ class AppL10nEn extends AppL10n {
   @override
   String get backupDeletedLater =>
       'Deleted on this phone. It leaves your account when this page is opened with a connection.';
+
+  @override
+  String get private => 'Private';
+
+  @override
+  String get makePrivate => 'Make private';
+
+  @override
+  String makePrivateQuestion(String name) {
+    return 'Make the conversation with $name private?';
+  }
+
+  @override
+  String get makePrivateBody =>
+      'Its texts move out of the phone\'s message store, where other apps can read them, into your Zero-Trust account, encrypted so that only you can read them. You find them under Private, behind the app\'s lock, and notifications no longer show who wrote or what.\n\nYour carrier and the other person still have these messages. Picture and group messages stay where they are.';
+
+  @override
+  String get movingTexts => 'Moving texts…';
+
+  @override
+  String movingTextsCount(int count) {
+    return 'Moving texts… $count';
+  }
+
+  @override
+  String get privateOfflineNothing =>
+      'Couldn\'t reach your account. Nothing was changed.';
+
+  @override
+  String get privateFullNothing =>
+      'Your account\'s storage is full. Nothing was changed.';
+
+  @override
+  String get privateTooManyPhones =>
+      'Your account already has private conversations on 16 phones.';
+
+  @override
+  String get privateFailed => 'That didn\'t work. Nothing was lost. Try again.';
+
+  @override
+  String get privateEmpty => 'No private conversations';
+
+  @override
+  String get privateEmptyBody =>
+      'Open a conversation and choose \"Make private\" from its menu. Its texts are then kept encrypted in your Zero-Trust account, and not in the phone\'s message store.';
+
+  @override
+  String get privateLimits =>
+      'Your carrier and the other person still have these messages. Picture and group messages are not private yet.';
+
+  @override
+  String get privateOffline =>
+      'Couldn\'t reach your account. New private texts wait on this phone.';
+
+  @override
+  String get privateStorageFull =>
+      'Your account\'s storage is full. New private texts stay on this phone only until there is room.';
+
+  @override
+  String get makeNotPrivate => 'Make not private';
+
+  @override
+  String makeNotPrivateQuestion(String name) {
+    return 'Make the conversation with $name not private?';
+  }
+
+  @override
+  String get makeNotPrivateBody =>
+      'Its texts go back into this phone\'s message store, where other apps can read them, and leave your account.';
+
+  @override
+  String get privateBanner => 'Texts with this person are private.';
+
+  @override
+  String get openPrivate => 'Open';
+
+  @override
+  String get deletePrivateBody =>
+      'Its texts are deleted from your account, on all your phones. This can\'t be undone. New texts stay private.';
+
+  @override
+  String get privateNeedsDefault =>
+      'Only the default Messages app can keep a conversation private. Set ZT Messages as default first.';
+
+  @override
+  String get privateWriteNeedsDefault =>
+      'Set ZT Messages as the default Messages app to write here.';
+
+  @override
+  String get noPrivateTexts => 'No texts yet.';
+
+  @override
+  String get nativePrivateMessage => 'New private message';
+
+  @override
+  String get nativePrivateNotSent => 'A private message wasn\'t sent';
+
+  @override
+  String get nativePrivateOpen => 'Open ZT Messages to see it.';
 }

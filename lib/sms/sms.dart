@@ -141,6 +141,56 @@ class BackupText {
   };
 }
 
+/// One line of the phone's journal of private texts: a text that arrived
+/// or was written while it couldn't go into the account's items yet, or
+/// what became of a text that was written ([of] set).
+class PrivateEntry {
+  const PrivateEntry({
+    required this.seq,
+    this.id = '',
+    this.address = '',
+    this.body = '',
+    this.date = 0,
+    this.dateSent = 0,
+    this.type = 1,
+    this.read = true,
+    this.of,
+  });
+
+  factory PrivateEntry.fromMap(Map<Object?, Object?> m) => PrivateEntry(
+    seq: (m['seq'] as num?)?.toInt() ?? 0,
+    id: (m['id'] as String?) ?? '',
+    address: (m['address'] as String?) ?? '',
+    body: (m['body'] as String?) ?? '',
+    date: (m['date'] as num?)?.toInt() ?? 0,
+    dateSent: (m['dateSent'] as num?)?.toInt() ?? 0,
+    type: (m['type'] as num?)?.toInt() ?? 1,
+    read: m['read'] != false,
+    of: m['of'] as String?,
+  );
+
+  /// Its place in the journal, to take it out with once it is kept.
+  final int seq;
+
+  /// The text's own id, given on the phone.
+  final String id;
+  final String address;
+  final String body;
+  final int date;
+  final int dateSent;
+
+  /// Android's kind: 1 came in, 2 went out, 4 on its way, 5 didn't go
+  /// out.
+  final int type;
+
+  /// False for a text that came in and should show as new.
+  final bool read;
+
+  /// Set on a line that only says what became of the text with this id:
+  /// [type] is then 2 (went out) or 5 (didn't).
+  final String? of;
+}
+
 /// What the network said about a sent text, when a delivery report was
 /// asked for.
 enum Delivery {
@@ -469,7 +519,15 @@ class ComposeRequest {
 /// A conversation to open, from its notification.
 @immutable
 class ThreadRequest {
-  const ThreadRequest({required this.threadId, required this.address});
+  const ThreadRequest({
+    required this.threadId,
+    required this.address,
+    this.private = false,
+  });
+
+  /// From the notification of a private conversation, which names
+  /// nobody: the private conversations open.
+  final bool private;
 
   /// Null when the notification wasn't about one conversation.
   final int? threadId;
@@ -492,6 +550,9 @@ class SmsPlatform {
   /// the request waits on the Android side until [consumeCompose].
   final ValueNotifier<int> composeRequests = ValueNotifier<int>(0);
 
+  /// Ticks when the phone's journal of private texts has something new.
+  final ValueNotifier<int> privateChanges = ValueNotifier<int>(0);
+
   /// Ticks when a message notification is tapped while the app is open.
   final ValueNotifier<int> threadRequests = ValueNotifier<int>(0);
 
@@ -503,6 +564,8 @@ class SmsPlatform {
       switch (call.method) {
         case 'smsChanged':
           changes.value++;
+        case 'privateChanged':
+          privateChanges.value++;
         case 'composePending':
           composeRequests.value++;
         case 'threadPending':
@@ -830,6 +893,68 @@ class SmsPlatform {
   Future<void> setBackupSetting(String value) =>
       _call<void>('setBackupSetting', <String, Object?>{'value': value});
 
+  /// The number keys [owner] (an account id) marked private on this
+  /// phone: texts to and from them are kept out of Android's message
+  /// store.
+  Future<List<String>> privateNumbers(String owner) async => <String>[
+    ...?(await _call<List<Object?>>('privateNumbers', <String, Object?>{
+      'owner': owner,
+    }))?.whereType<String>(),
+  ];
+
+  Future<void> setPrivateNumbers(String owner, List<String> keys) =>
+      _call<void>('setPrivateNumbers', <String, Object?>{
+        'owner': owner,
+        'keys': keys,
+      });
+
+  /// The private texts the phone holds for [owner] until they are moved
+  /// into the account's items, oldest first. At most 500 a call.
+  Future<List<PrivateEntry>> privateJournal(String owner) async {
+    final List<Object?>? rows = await _call<List<Object?>>(
+      'privateJournal',
+      <String, Object?>{'owner': owner},
+    );
+    return <PrivateEntry>[
+      for (final Object? r in rows ?? const <Object?>[])
+        if (r is Map<Object?, Object?>) PrivateEntry.fromMap(r),
+    ];
+  }
+
+  /// Takes journal lines off the phone: they are in the account's items.
+  Future<void> ackPrivate(List<int> seqs) =>
+      _call<void>('ackPrivate', <String, Object?>{'seqs': seqs});
+
+  /// Texts of [owner]'s private numbers that sit in Android's message
+  /// store, oldest first, each with its number key. At most 500 a call.
+  Future<List<({String key, BackupText text})>> privateStray(
+    String owner,
+  ) async {
+    final List<Object?>? rows = await _call<List<Object?>>(
+      'privateStray',
+      <String, Object?>{'owner': owner},
+    );
+    return <({String key, BackupText text})>[
+      for (final Object? r in rows ?? const <Object?>[])
+        if (r is Map<Object?, Object?>)
+          (key: (r['key'] as String?) ?? '', text: BackupText.fromMap(r)),
+    ];
+  }
+
+  /// Takes texts out of Android's message store by their ids. Returns
+  /// how many went, or -1 when ZT Messages isn't the default Messages
+  /// app.
+  Future<int> deletePrivateTexts(List<int> ids) async =>
+      (await _call<num>('deletePrivateTexts', <String, Object?>{
+        'ids': ids,
+      }))?.toInt() ??
+      0;
+
+  /// While the private conversations are on screen, a new private text
+  /// needs no notification.
+  Future<void> setPrivateVisible(bool on) =>
+      _call<void>('setPrivateVisible', <String, Object?>{'on': on});
+
   /// Sends a text that didn't go out once more.
   Future<bool> resend(int messageId) async =>
       await _call<bool>('resend', <String, Object?>{'id': messageId}) ?? false;
@@ -982,6 +1107,7 @@ class SmsPlatform {
     return ThreadRequest(
       threadId: id < 0 ? null : id,
       address: (m['address'] as String?) ?? '',
+      private: m['private'] == true,
     );
   }
 }

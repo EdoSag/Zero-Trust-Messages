@@ -14,4 +14,7 @@
     <string name="unknown_sender">שולח לא ידוע</string>
     <string name="scheduled_missed">הודעה מתוזמנת לא נשלחה</string>
     <string name="scheduled_missed_to">אל %s. הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח אותה עכשיו או למחוק אותה.</string>
+    <string name="private_message">הודעה פרטית חדשה</string>
+    <string name="private_not_sent">הודעה פרטית לא נשלחה</string>
+    <string name="private_open">אפשר לפתוח את ZT Messages כדי לראות אותה.</string>
 </resources>

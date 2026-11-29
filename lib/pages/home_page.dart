@@ -4,6 +4,7 @@ import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/marked_pages.dart';
 import 'package:zerotrust_messages/pages/new_message_page.dart';
+import 'package:zerotrust_messages/pages/private_pages.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
@@ -139,6 +140,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   'archived' => const ArchivedPage(),
                   'starred' => const StarredPage(),
                   'scheduled' => const ScheduledPage(),
+                  'private' => const PrivatePage(),
                   _ => const MessagesSettingsPage(),
                 },
               ),
@@ -155,6 +157,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               PopupMenuItem<String>(
                 value: 'scheduled',
                 child: Text(context.l10n.scheduled),
+              ),
+              PopupMenuItem<String>(
+                value: 'private',
+                child: Text(context.l10n.private),
               ),
               PopupMenuItem<String>(
                 value: 'settings',

@@ -146,6 +146,37 @@ Texting (SMS), nothing else yet.
     itself off here).
   - Text messages only for now: picture and group messages, drafts and
     messages waiting to be sent are not backed up.
+- **Private conversations.** "Make private" in a conversation's menu
+  moves that person's texts out of Android's message store, where every
+  app with the SMS permission and anyone holding the unlocked phone can
+  read them, into the Zero-Trust account, sealed with the account's key
+  like every other item. They are then only shown behind the app's lock,
+  under "Private" in the main menu.
+  - New texts to and from that number never reach Android's store. While
+    the app is locked they wait on the phone, sealed with a key from the
+    Android Keystore (`PrivateTexts.kt`), and move into the account the
+    next time it is unlocked. Their notification says only that a private
+    message arrived: no name, no number, no words, and no Reply.
+  - A text is deleted from Android's store only after its sealed copy
+    reached the account. Without a connection, or with the account's
+    storage full, nothing is moved and the conversation stays as it was.
+  - Every phone signed in to the account shows the same private
+    conversations (`lib/private/private_texts.dart`): each phone writes
+    its own items, so two phones never overwrite each other, and a text
+    is never shown twice. Up to 16 phones per account.
+  - "Make not private" puts the texts back in Android's store. Like
+    making a conversation private, it needs the default Messages app
+    role, because only that app may write and delete texts. Deleting a
+    private conversation deletes its texts from the account on every
+    phone; the number stays private, so new texts still arrive there.
+  - The limits are said in the app too: the carrier and the other side
+    still have the messages. It covers text messages with one person;
+    picture and group messages with that person stay in Android's store
+    (their notification still hides the name and the words). A private
+    conversation has no send later, no SIM choice and no pictures yet,
+    and a single text can't be deleted from one. Signing out doesn't
+    stop it: the phone goes on holding that account's private texts
+    until someone signs in to it again.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification. A picture message from one is not
   fetched.
@@ -161,6 +192,8 @@ Texting (SMS), nothing else yet.
   it is off while another app is the default.
 - Picture and group messages aren't in the encrypted backup yet, and
   the backup doesn't run while the app is locked or closed.
+- Picture and group messages can't be made private yet, and a private
+  conversation can't schedule a text, pick the SIM or send a picture.
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 
@@ -223,7 +256,10 @@ the first upload (the same playbook as ZT Phone):
    > device and are not shared with anyone. Only if the user turns on the
    > optional backup, texts are encrypted on the device with a key only
    > the user holds and stored in the user's own account, to restore
-   > them on a new phone; we can't read them.
+   > them on a new phone; we can't read them. The same holds for a
+   > conversation the user marks as private: its texts are moved out of
+   > the device's message store into the user's account, encrypted the
+   > same way.
 
 2. **Demo video** for the review: open the app, tap "Set as default",
    accept Android's dialog, show the conversation list, open a
@@ -232,8 +268,8 @@ the first upload (the same playbook as ZT Phone):
    does: the welcome screen asks for the role before anything else, and a
    banner asks again while it isn't the default app.
 4. **Data safety**: messages and contacts are not collected (the optional
-   backup is end-to-end encrypted, which Play doesn't count as
-   collected; say so in the form if it asks about backups). Account data
+   backup and private conversations are end-to-end encrypted, which Play
+   doesn't count as collected; say so in the form if it asks). Account data
    (email, encrypted items) is as in the other Zero-Trust apps. Contact
    names are read from the account end-to-end encrypted, and from the
    phone's contacts on the device only.
