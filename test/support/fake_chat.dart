@@ -113,8 +113,7 @@ class FakeChatPlatform implements ChatPlatform {
     required int kyber,
   }) async {
     _check();
-    this.ec.removeWhere((int _, bool uploaded) => !uploaded);
-    this.kyber.removeWhere((int _, bool uploaded) => !uploaded);
+    // Ones the server never confirmed are kept, like on the phone.
     final List<ChatOneTimeKey> a = <ChatOneTimeKey>[
       for (int i = 0; i < ec; i++)
         ChatOneTimeKey(id: ++_nextEc, key: key('${name}ec$_nextEc', 44)),
@@ -142,10 +141,10 @@ class FakeChatPlatform implements ChatPlatform {
     required List<int> kyber,
   }) async {
     for (final int id in ec) {
-      this.ec[id] = true;
+      if (this.ec.containsKey(id)) this.ec[id] = true;
     }
     for (final int id in kyber) {
-      this.kyber[id] = true;
+      if (this.kyber.containsKey(id)) this.kyber[id] = true;
     }
   }
 
@@ -181,6 +180,10 @@ class FakeChatServer {
 
   /// What every call fails with, when set.
   ChatDirectoryProblem? failing;
+
+  /// The next upload of one-time keys is stored, but its answer never
+  /// reaches the phone (the connection drops on the way back).
+  bool loseNextUploadAnswer = false;
   int calls = 0;
 
   void use() {
@@ -248,10 +251,13 @@ class FakeChatDirectory implements ChatDirectory {
   }
 
   @override
-  Future<({int ec, int kyber})> keyCounts(int deviceId) async {
+  Future<({List<int> ec, List<int> kyber})> keyIds(int deviceId) async {
     server.use();
     final FakeChatRow row = _mine[deviceId]!;
-    return (ec: row.ec.length, kyber: row.kyber.length);
+    return (
+      ec: <int>[for (final ChatOneTimeKey k in row.ec) k.id],
+      kyber: <int>[for (final ChatOneTimeKey k in row.kyber) k.id],
+    );
   }
 
   @override
@@ -264,6 +270,10 @@ class FakeChatDirectory implements ChatDirectory {
     final FakeChatRow row = _mine[deviceId]!;
     row.ec.addAll(ec);
     row.kyber.addAll(kyber);
+    if (server.loseNextUploadAnswer) {
+      server.loseNextUploadAnswer = false;
+      throw const ChatDirectoryException(ChatDirectoryProblem.failed);
+    }
   }
 
   @override

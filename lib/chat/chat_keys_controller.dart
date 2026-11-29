@@ -229,6 +229,14 @@ class ChatKeysController extends Notifier<ChatKeysState> {
       }
       await _directory.publishAccount(identity.public);
 
+      // Replacing the lasting keys comes before the phone's row is looked
+      // at, so whatever the row ends up with (a new row for a phone that
+      // dropped off the list, or the old one) is what the phone holds.
+      final DateTime? madeAt = device.signedPreKey.at;
+      if (madeAt != null && _now.difference(madeAt) >= rotateAfter) {
+        device = await _platform.rotate();
+      }
+
       // Find this phone's row, or make it under a free device number.
       ChatPublishedDevice? row;
       bool placed = false;
@@ -264,12 +272,10 @@ class ChatKeysController extends Notifier<ChatKeysState> {
         throw const ChatDirectoryException(ChatDirectoryProblem.failed);
       }
 
-      final DateTime? madeAt = device!.signedPreKey.at;
-      if (madeAt != null && _now.difference(madeAt) >= rotateAfter) {
-        device = await _platform.rotate();
-      }
+      // A row that was there already: bring it up to the phone's keys
+      // (replaced just now, or earlier when the list couldn't be reached).
       if (row != null) {
-        if (row.signedPreKeyId != device.signedPreKey.id ||
+        if (row.signedPreKeyId != device!.signedPreKey.id ||
             row.kyberPreKeyId != device.kyberPreKey.id) {
           await _directory.updateKeys(device);
         } else {
@@ -277,8 +283,16 @@ class ChatKeysController extends Notifier<ChatKeysState> {
         }
       }
 
-      final ({int ec, int kyber}) have = await _directory.keyCounts(
-        device.deviceId,
+      // What the list holds is the truth about one-time keys: an upload
+      // whose answer was lost on the way back shows up here, and the
+      // phone learns that those keys are in use.
+      final ({List<int> ec, List<int> kyber}) listed = await _directory.keyIds(
+        device!.deviceId,
+      );
+      await _platform.markUploaded(ec: listed.ec, kyber: listed.kyber);
+      final ({int ec, int kyber}) have = (
+        ec: listed.ec.length,
+        kyber: listed.kyber.length,
       );
       final int moreEc = have.ec < low ? full - have.ec : 0;
       final int moreKyber = have.kyber < low ? full - have.kyber : 0;

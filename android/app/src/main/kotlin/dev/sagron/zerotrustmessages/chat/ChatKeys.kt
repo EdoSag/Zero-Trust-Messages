@@ -115,17 +115,22 @@ class ChatKeys(
 
     /**
      * Replaces the signed key and the lasting post-quantum key. The ones
-     * before stay for [KEEP_OLD_MS], for first messages already on their
-     * way that were built on them.
+     * before stay for [KEEP_OLD_MS] from now, the moment they stop being
+     * the current ones (not from when they were made: a phone that was
+     * off for months was listed with them until today), for first
+     * messages already on their way that were built on them.
      */
     @Synchronized
     fun rotate(): Map<String, Any?> {
         val identity = identity() ?: error("no chat keys")
         return box.write {
+            val time = now()
+            retire(ChatKeyBox.SIGNED, box.note(SIGNED_NOW)?.toIntOrNull(), time)
+            retire(ChatKeyBox.LAST, box.note(LAST_NOW)?.toIntOrNull(), time)
             newLasting(identity)
             val keepSigned = box.note(SIGNED_NOW)?.toIntOrNull()
             val keepLast = box.note(LAST_NOW)?.toIntOrNull()
-            val old = now() - KEEP_OLD_MS
+            val old = time - KEEP_OLD_MS
             for (e in box.list(ChatKeyBox.SIGNED)) {
                 if (e.id != keepSigned && e.at < old) box.remove(ChatKeyBox.SIGNED, e.id)
             }
@@ -136,20 +141,36 @@ class ChatKeys(
         }
     }
 
+    /** Notes when the key [id] stopped being the current one: its time in the box from now on. */
+    private fun retire(kind: String, id: Int?, time: Long) {
+        val record = box.get(kind, id ?: return) ?: return
+        box.put(kind, id, record, time, false)
+    }
+
     /**
      * Makes [ec] and [kyber] new one-time keys and returns their public
-     * halves, to publish. Ones made before that never reached the server
-     * (the upload failed) are dropped first: nobody can have used them.
+     * halves, to publish.
+     *
+     * Ones made before that the server never confirmed are KEPT: a lost
+     * answer doesn't say the upload failed, and a key the server did
+     * store may already be in a first message on its way here. The app
+     * tells which ones the server has ([markUploaded]); the rest go
+     * after [KEEP_OLD_MS], or sooner when more than [MAX_UNSENT] of a
+     * kind pile up (the oldest first).
      */
     @Synchronized
     fun newPreKeys(ec: Int, kyber: Int): Map<String, Any?> {
         val identity = identity() ?: error("no chat keys")
         require(ec in 0..MAX_BATCH && kyber in 0..MAX_BATCH) { "too many keys at once" }
         return box.write {
-            for (kind in listOf(ChatKeyBox.EC, ChatKeyBox.KYBER)) {
-                for (e in box.list(kind)) if (!e.uploaded) box.remove(kind, e.id)
-            }
             val time = now()
+            for ((kind, more) in listOf(ChatKeyBox.EC to ec, ChatKeyBox.KYBER to kyber)) {
+                val unsent = box.list(kind).filter { !it.uploaded }.sortedBy { it.at }
+                val tooMany = unsent.size + more - MAX_UNSENT
+                unsent.forEachIndexed { i, e ->
+                    if (i < tooMany || e.at < time - KEEP_OLD_MS) box.remove(kind, e.id)
+                }
+            }
             val ecOut = ArrayList<Map<String, Any?>>(ec)
             repeat(ec) {
                 val id = nextId(NEXT_EC)
@@ -174,7 +195,11 @@ class ChatKeys(
         }
     }
 
-    /** The server has these one-time keys now. */
+    /**
+     * The server has these one-time keys: the ones just published, or,
+     * at a check-in, every one it lists for this phone. Numbers this
+     * phone doesn't know are passed over.
+     */
     @Synchronized
     fun markUploaded(ec: Collection<Int>, kyber: Collection<Int>) {
         box.write {
@@ -235,6 +260,9 @@ class ChatKeys(
         /** Signal's device numbers are 1 to 127. */
         const val MAX_DEVICE = 127
         const val MAX_BATCH = 100
+
+        /** The most one-time keys of a kind kept without the server's word that it has them. */
+        const val MAX_UNSENT = 200
         const val KEEP_OLD_MS = 60L * 24 * 60 * 60 * 1000
 
         private const val ACCOUNT = "account"

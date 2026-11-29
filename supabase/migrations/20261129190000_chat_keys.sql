@@ -266,7 +266,8 @@ grant execute on function public.zt_chat_identity(uuid) to authenticated;
 -- and its lasting post-quantum key instead ("last_resort": true).
 --
 -- A caller may ask 10 times a day for the same account and 200 times a day
--- in all, so that nobody uses up someone else's one-time keys.
+-- in all, so that nobody uses up someone else's one-time keys. The count
+-- holds for requests sent at the same moment too.
 create or replace function public.zt_chat_fetch_keys(p_user uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -286,6 +287,12 @@ begin
   if not found then
     return null;
   end if;
+
+  -- One request of a caller at a time, held until this one is saved:
+  -- otherwise requests sent at the same moment would each count the ones
+  -- before them, miss each other, and all pass the limit.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('zt_chat_fetch:' || v_me::text, 0));
 
   delete from public.zt_chat_fetches f where f.at < now() - interval '1 day';
   select count(*), count(*) filter (where f.target = p_user)

@@ -121,19 +121,68 @@ class ChatKeysTest {
         }
         assertEquals(3, list(first, "ec").map { it["key"] }.toSet().size)
 
-        // Only the first two of each reached the server: the rest are
-        // dropped when more are made, and their numbers aren't used again.
+        // The server confirmed only the first two of each. The rest are
+        // kept all the same: the answer may have been lost on the way
+        // back, and then someone may already be writing with them.
         keys.markUploaded(listOf(1, 2), listOf(2))
         val second = keys.newPreKeys(2, 1)
         assertEquals(listOf(4, 5), list(second, "ec").map { it["id"] })
         assertEquals(listOf(4), list(second, "kyber").map { it["id"] })
-        assertEquals(listOf(1, 2, 4, 5), box.list(ChatKeyBox.EC).map { it.id })
-        assertEquals(listOf(2, 4), box.list(ChatKeyBox.KYBER).map { it.id })
-        assertEquals(listOf(true, true, false, false), box.list(ChatKeyBox.EC).map { it.uploaded })
+        assertEquals(listOf(1, 2, 3, 4, 5), box.list(ChatKeyBox.EC).map { it.id })
+        assertEquals(listOf(2, 3, 4), box.list(ChatKeyBox.KYBER).map { it.id })
+        assertEquals(
+            listOf(true, true, false, false, false), box.list(ChatKeyBox.EC).map { it.uploaded }
+        )
+
+        // At the next check-in the server lists number 3 after all (and a
+        // number this phone never made, which is passed over).
+        keys.markUploaded(listOf(3, 99), listOf(3))
+        assertEquals(
+            listOf(true, true, true, false, false), box.list(ChatKeyBox.EC).map { it.uploaded }
+        )
+        assertEquals(listOf(true, true, false), box.list(ChatKeyBox.KYBER).map { it.uploaded })
 
         // What is kept opens as the same key that was published.
         val kept = PreKeyRecord(box.get(ChatKeyBox.EC, 1)!!)
         assertEquals(list(first, "ec")[0]["key"], ChatKeys.b64(kept.keyPair.publicKey.serialize()))
+    }
+
+    @Test
+    fun oneTimeKeysTheServerNeverConfirmedGoAfterSixtyDays() {
+        keys.create("alice")
+        keys.newPreKeys(2, 1)
+        keys.markUploaded(listOf(1), emptyList())
+        val day = 24L * 60 * 60 * 1000
+
+        // A first message built on a key whose upload answer was lost can
+        // still be read weeks later: the private half is there.
+        time += 59 * day
+        keys.newPreKeys(1, 0)
+        assertEquals(listOf(1, 2, 3), box.list(ChatKeyBox.EC).map { it.id })
+        assertNotNull(box.get(ChatKeyBox.KYBER, 2))
+
+        // After 60 days the unconfirmed ones go; a confirmed one stays
+        // until it is used.
+        time += 2 * day
+        keys.newPreKeys(0, 0)
+        assertEquals(listOf(1, 3), box.list(ChatKeyBox.EC).map { it.id })
+        assertTrue(box.list(ChatKeyBox.KYBER).isEmpty())
+    }
+
+    @Test
+    fun unconfirmedOneTimeKeysDoNotPileUpWithoutEnd() {
+        keys.create("alice")
+        repeat(3) {
+            time += 1000
+            keys.newPreKeys(ChatKeys.MAX_BATCH, 0)
+        }
+        // 300 were made and none confirmed: the oldest 100 went when the
+        // third hundred was made.
+        assertEquals((101..300).toList(), box.list(ChatKeyBox.EC).map { it.id })
+        keys.markUploaded((101..300).toList(), emptyList())
+        time += 1000
+        keys.newPreKeys(1, 0)
+        assertEquals(201, box.list(ChatKeyBox.EC).size)
     }
 
     @Test
@@ -152,12 +201,23 @@ class ChatKeysTest {
         assertEquals(listOf(1, 2), box.list(ChatKeyBox.SIGNED).map { it.id })
         assertEquals(listOf(1, 2), box.list(ChatKeyBox.LAST).map { it.id })
 
+        // The phone is off for two months. Number 1 was replaced more than
+        // 60 days ago and goes; number 2 was the listed one until this
+        // moment, however long ago it was made, so it stays.
         time += 61L * 24 * 60 * 60 * 1000
         val later = keys.rotate()
         assertEquals(3, part(later, "signedPreKey")["id"])
-        // Number 1 is older than 60 days and gone; 2 is the one before.
-        assertEquals(listOf(3), box.list(ChatKeyBox.SIGNED).map { it.id })
-        assertEquals(listOf(3), box.list(ChatKeyBox.LAST).map { it.id })
+        assertEquals(listOf(2, 3), box.list(ChatKeyBox.SIGNED).map { it.id })
+        assertEquals(listOf(2, 3), box.list(ChatKeyBox.LAST).map { it.id })
+        // What is published still carries the day number 3 was made.
+        assertEquals(time, part(later, "signedPreKey")["at"])
+        assertNotNull(SignedPreKeyRecord(box.get(ChatKeyBox.SIGNED, 2)!!))
+
+        // 60 days after it was replaced, number 2 goes too.
+        time += 61L * 24 * 60 * 60 * 1000
+        keys.rotate()
+        assertEquals(listOf(3, 4), box.list(ChatKeyBox.SIGNED).map { it.id })
+        assertEquals(listOf(3, 4), box.list(ChatKeyBox.LAST).map { it.id })
     }
 
     @Test

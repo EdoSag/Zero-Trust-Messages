@@ -256,6 +256,83 @@ void main() {
       expect(row.device.identityKey, startsWith('pid1'));
     });
 
+    test('a phone that dropped off the list comes back with the keys it '
+        'holds now', () async {
+      final FakeChatServer server = FakeChatServer();
+      final FakeChatPlatform platform = FakeChatPlatform();
+      await (await _phone(server, platform: platform)).chat.turnOn();
+      // Off for months: the list let go of the phone, and its lasting
+      // keys are due to be replaced.
+      server.devices[_alice]!.clear();
+      platform.now = platform.now.add(const Duration(days: 100));
+
+      final _Phone phone = await _phone(server, platform: platform);
+      await phone.chat.unlocked();
+      expect(phone.state.listed, isTrue);
+      final ChatDevice held = (await platform.device())!;
+      expect(held.signedPreKey.id, 2);
+      // What people are handed is what the phone can open.
+      final FakeChatRow row = server.devices[_alice]![7]!;
+      expect(row.device.signedPreKey.id, 2);
+      expect(row.device.signedPreKey.key, held.signedPreKey.key);
+      expect(row.device.kyberPreKey.id, held.kyberPreKey.id);
+      expect(row.device.kyberPreKey.key, held.kyberPreKey.key);
+      expect(row.ec, hasLength(50));
+    });
+
+    test('keys replaced while the list could not be reached are published '
+        'at the next check', () async {
+      final FakeChatServer server = FakeChatServer();
+      final FakeChatPlatform platform = FakeChatPlatform();
+      await (await _phone(server, platform: platform)).chat.turnOn();
+      final FakeChatRow row = server.devices[_alice]![7]!;
+      // The keys were replaced on the phone, and the list never heard.
+      await platform.rotate();
+      expect(row.device.signedPreKey.id, 1);
+
+      platform.now = platform.now.add(const Duration(hours: 7));
+      await (await _phone(server, platform: platform)).chat.unlocked();
+      expect(row.device.signedPreKey.id, 2);
+      expect(
+        row.device.kyberPreKey.id,
+        (await platform.device())!.kyberPreKey.id,
+      );
+    });
+
+    test('one-time keys whose upload answer was lost are kept and found on '
+        'the list', () async {
+      final FakeChatServer server = FakeChatServer();
+      final FakeChatPlatform platform = FakeChatPlatform();
+      server.loseNextUploadAnswer = true;
+      final _Phone first = await _phone(server, platform: platform);
+      await first.chat.turnOn();
+      // The list has the keys; the phone was told the upload failed.
+      final FakeChatRow row = server.devices[_alice]![7]!;
+      expect(row.ec, hasLength(50));
+      expect(first.state.problem, ChatKeysProblem.offline);
+      expect(platform.ec.values.where((bool known) => known), isEmpty);
+
+      // Bob starts a conversation on one of them meanwhile.
+      final ChatPeerKeys taken = (await FakeChatDirectory(
+        server,
+        _bob,
+      ).fetchKeys(_alice))!;
+      final int used = taken.devices.single.preKey!.id;
+
+      final _Phone phone = await _phone(server, platform: platform);
+      await phone.chat.unlocked();
+      expect(phone.state.problem, ChatKeysProblem.none);
+      expect(phone.state.listed, isTrue);
+      // No second batch was made: the list had enough.
+      expect(row.ec, hasLength(49));
+      expect(platform.ec, hasLength(50));
+      // The phone still holds the key Bob took, and knows the list has
+      // the other 49.
+      expect(platform.ec.containsKey(used), isTrue);
+      expect(platform.ec.values.where((bool known) => known), hasLength(49));
+      expect(platform.kyber.values.where((bool known) => known), hasLength(49));
+    });
+
     test('another account on the same phone starts without keys', () async {
       final FakeChatServer server = FakeChatServer();
       final FakeChatPlatform platform = FakeChatPlatform();

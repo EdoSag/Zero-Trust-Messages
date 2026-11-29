@@ -181,8 +181,9 @@ abstract class ChatDirectory {
   /// "This phone is still here": phones silent for weeks are left out.
   Future<void> checkIn(int deviceId);
 
-  /// How many one-time keys of the phone are still waiting to be used.
-  Future<({int ec, int kyber})> keyCounts(int deviceId);
+  /// The numbers of the phone's one-time keys that are on the list,
+  /// waiting to be used.
+  Future<({List<int> ec, List<int> kyber})> keyIds(int deviceId);
 
   Future<void> addPreKeys(
     int deviceId, {
@@ -349,19 +350,23 @@ class SupabaseChatDirectory implements ChatDirectory {
   );
 
   @override
-  Future<({int ec, int kyber})> keyCounts(int deviceId) => _guard(() async {
-    final List<Map<String, dynamic>> rows = await _client
-        .from(ChatTables.preKeys)
-        .select('kind')
-        .eq('user_id', _me)
-        .eq('device_id', deviceId);
-    int ec = 0;
-    int kyber = 0;
-    for (final Map<String, dynamic> r in rows) {
-      r['kind'] == 'ec' ? ec++ : kyber++;
-    }
-    return (ec: ec, kyber: kyber);
-  });
+  Future<({List<int> ec, List<int> kyber})> keyIds(int deviceId) =>
+      _guard(() async {
+        // At most 100 of each kind (the database's cap).
+        final List<Map<String, dynamic>> rows = await _client
+            .from(ChatTables.preKeys)
+            .select('kind, key_id')
+            .eq('user_id', _me)
+            .eq('device_id', deviceId);
+        final List<int> ec = <int>[];
+        final List<int> kyber = <int>[];
+        for (final Map<String, dynamic> r in rows) {
+          final Object? id = r['key_id'];
+          if (id is! num) continue;
+          (r['kind'] == 'ec' ? ec : kyber).add(id.toInt());
+        }
+        return (ec: ec, kyber: kyber);
+      });
 
   @override
   Future<void> addPreKeys(

@@ -225,6 +225,24 @@ end $$;
 select pg_temp.expect_error(
   $$select public.zt_chat_fetch_keys('00000000-0000-0000-0000-00000000c0a1')$$,
   'an eleventh fetch of the same account in a day', 'zt_chat_too_many_fetches');
+-- A caller's requests go one at a time (the count would be wrong
+-- otherwise): a request holds a lock of its own until it is saved.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000c0c1');
+begin;
+do $$ begin
+  assert (select count(*) from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid()) = 0, 'no lock before';
+  perform public.zt_chat_fetch_keys('00000000-0000-0000-0000-00000000c0b1');
+  assert (select count(*) from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid() and granted) = 1,
+    'a fetch holds its caller''s lock until the transaction ends';
+end $$;
+commit;
+do $$ begin
+  assert (select count(*) from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid()) = 0, 'and lets go of it then';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000c0b1');
 -- Asking for the identity is not limited, and another account still can fetch.
 select public.zt_chat_identity('00000000-0000-0000-0000-00000000c0a1');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000c0c1');
