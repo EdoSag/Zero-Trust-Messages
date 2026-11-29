@@ -222,6 +222,33 @@ void main() {
     expect(platform.texts, isEmpty);
   });
 
+  test('a text another phone kept makes an open conversation read '
+      'again', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final ProviderContainer first = await _app(server, _phoneWithTexts());
+    await first.read(privateProvider.notifier).makePrivate(_ada);
+    final FakeSmsPlatform other = FakeSmsPlatform();
+    final ProviderContainer second = await _app(
+      server,
+      other,
+      device: 'phone-b',
+    );
+    await _settled(second);
+
+    final int version = first.read(privateProvider).version;
+    await other.receive(_ada, 'To the second phone');
+    await _settled(second);
+
+    // Nothing is written on the first phone for it: the text only comes
+    // down. A conversation on screen there must still read again.
+    await first.read(privateProvider.notifier).refresh();
+    expect(first.read(privateProvider).version, greaterThan(version));
+    expect(
+      (await first.read(privateProvider.notifier).texts(_adaKey)).last.body,
+      'To the second phone',
+    );
+  });
+
   test('texts that arrived while locked are there after unlocking', () async {
     final FakeSyncBackend server = FakeSyncBackend();
     final FakeSmsPlatform platform = _phoneWithTexts();

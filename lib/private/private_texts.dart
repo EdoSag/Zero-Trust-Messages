@@ -188,6 +188,9 @@ class PrivateTexts {
   /// How much of the newest text the list keeps to show.
   static const int _previewChars = 140;
 
+  /// A written text nothing is known of yet (Android's "outbox").
+  static const int _waiting = 4;
+
   /// The id of the item that holds the line in [place].
   static String placeId(int place) =>
       'private-${place.toString().padLeft(2, '0')}';
@@ -343,18 +346,39 @@ class PrivateTexts {
   Future<List<PrivateText>> texts(String key) async {
     final _View view = await _view();
     final int cleared = view.cleared(key);
-    final Set<String> seen = <String>{};
-    final List<PrivateText> out = <PrivateText>[];
+    final List<PrivateText> all = <PrivateText>[];
     for (final _Set set in view.all) {
       final _Person? person = set.people[key];
       if (person == null) continue;
-      for (final PrivateText t in await _read(key, person)) {
-        if (t.date > cleared && seen.add(t.same)) out.add(t);
+      all.addAll(await _read(key, person));
+    }
+    return _unique(all, cleared);
+  }
+
+  /// One of each text written after [cleared], oldest first.
+  ///
+  /// A text can be kept twice: the app was stopped after it saved what
+  /// the phone held back and before it told the phone so, and the phone
+  /// handed it over again. What became of a written text is then noted on
+  /// one copy only, so of two copies the one that knows wins. Otherwise a
+  /// text that went out would go on showing as waiting, and then as not
+  /// sent.
+  static List<PrivateText> _unique(Iterable<PrivateText> texts, int cleared) {
+    final Map<String, PrivateText> one = <String, PrivateText>{};
+    for (final PrivateText t in texts) {
+      if (t.date <= cleared) continue;
+      final PrivateText? before = one[t.same];
+      if (before == null || (before.type == _waiting && t.type != _waiting)) {
+        one[t.same] = t;
       }
     }
-    out.sort(_byTime);
-    return out;
+    return one.values.toList()..sort(_byTime);
   }
+
+  /// Whether this phone holds the item [id]: it was read here, and wasn't
+  /// deleted. Nothing may be decided about one that isn't held. It may be
+  /// on its way down still, with texts no phone has put anywhere else.
+  Future<bool> _holds(String id) async => await _json(id) != null;
 
   /// The texts in the items [person] lists, in no order.
   Future<List<PrivateText>> _read(String key, _Person person) async {
@@ -465,7 +489,7 @@ class PrivateTexts {
         list,
       );
       for (final PrivateText t in list) {
-        if (t.type == 4 && t.id.isNotEmpty) own.open[t.id] = e.key;
+        if (t.type == _waiting && t.id.isNotEmpty) own.open[t.id] = e.key;
       }
       person.read = max(person.read, seenUntil[e.key] ?? 0);
     }
@@ -630,19 +654,18 @@ class PrivateTexts {
   Future<void> _join(_Set own, String key, int cleared) async {
     final _Person? person = own.people[key];
     if (person == null) return;
+    // Only items this phone holds: one that isn't here (a fetch that was
+    // cut short, an item that couldn't be read) stays listed as it is,
+    // or its texts would be deleted without ever being copied.
     final List<_Item> small = <_Item>[
       for (final _Item i in person.items)
-        if (i.texts < chunkTexts) i,
+        if (i.texts < chunkTexts && await _holds(i.id)) i,
     ];
     if (small.length < 2) return;
-    final Set<String> seen = <String>{};
-    final List<PrivateText> texts = <PrivateText>[
-      for (final PrivateText t in await _read(
-        key,
-        _Person(address: person.address)..items.addAll(small),
-      ))
-        if (t.date > cleared && seen.add(t.same)) t,
-    ]..sort(_byTime);
+    final List<PrivateText> texts = _unique(
+      await _read(key, _Person(address: person.address)..items.addAll(small)),
+      cleared,
+    );
     final List<List<PrivateText>> parts = _parts(texts);
     final List<_Item> joined = <_Item>[
       for (final List<PrivateText> part in parts) _Item(_newId(), part.length),
@@ -721,9 +744,14 @@ class PrivateTexts {
   }
 
   /// Every item of [key]'s texts, on any phone, as this phone knows them.
-  List<String> _itemsOf(_View view, String key) => <String>[
+  /// The items of a conversation, from every phone, that this phone
+  /// holds. Only these may be deleted from here: an item that isn't held
+  /// was never read, so its texts weren't shown or put back, and its own
+  /// phone deals with it when it follows the note this phone leaves.
+  Future<List<String>> _heldOf(_View view, String key) async => <String>[
     for (final _Set set in view.all)
-      for (final _Item i in set.people[key]?.items ?? const <_Item>[]) i.id,
+      for (final _Item i in set.people[key]?.items ?? const <_Item>[])
+        if (await _holds(i.id)) i.id,
   ];
 
   /// Deletes a private conversation's texts for good, on every phone.
@@ -740,7 +768,7 @@ class PrivateTexts {
       final Map<String, Object?>? top = set.people[key]?.top;
       if (top != null) newest = max(newest, _date(top));
     }
-    final List<String> items = _itemsOf(view, key);
+    final List<String> items = await _heldOf(view, key);
     final _Person person = own.people.putIfAbsent(
       key,
       () => _Person(address: view.address(key), since: view.since(key)),
@@ -749,7 +777,8 @@ class PrivateTexts {
     // shown or kept.
     person.cleared = newest;
     person.done = newest;
-    person.items.clear();
+    final Set<String> gone = items.toSet();
+    person.items.removeWhere((_Item i) => gone.contains(i.id));
     person.top = null;
     own.open.removeWhere((String _, String k) => k == key);
     await _saveOwn(own);
@@ -769,7 +798,7 @@ class PrivateTexts {
     if (!await platform.isDefaultSmsApp()) throw const PrivateNeedsDefault();
     final String address = view.address(key);
     final List<PrivateText> all = await texts(key);
-    final List<String> items = _itemsOf(view, key);
+    final List<String> items = await _heldOf(view, key);
     // First the phone stops holding its texts back, or the ones put back
     // would be taken for strays and moved in again.
     final Set<String> keys = view.keys;
@@ -828,15 +857,16 @@ class PrivateTexts {
 
       if (view.removed(key) >= view.since(key)) {
         if (person.items.isNotEmpty) {
-          final List<PrivateText> mine = <PrivateText>[
-            for (final PrivateText t in await _read(key, person))
-              if (t.date > cleared) t,
-          ]..sort(_byTime);
+          final List<PrivateText> mine = _unique(
+            await _read(key, person),
+            cleared,
+          );
           // Not the default Messages app: tried again on a later run.
           if (!await platform.isDefaultSmsApp()) continue;
           if (!await _putBack(person.address, mine)) continue;
           for (final _Item item in person.items) {
-            await engine.delete(item.id);
+            // Not one whose texts weren't read, and so weren't put back.
+            if (await _holds(item.id)) await engine.delete(item.id);
           }
         }
         own.people.remove(key);

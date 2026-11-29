@@ -548,6 +548,121 @@ void main() {
     expect(await phone.conversation(_adaKey), <String>['1 Only once']);
   });
 
+  test('a written text that was kept twice still shows what became of '
+      'it', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final _FailingAck platform = _FailingAck()..answersAtOnce = false;
+    final _Phone phone = await _Phone.make(
+      server,
+      'phone-a',
+      platform: platform,
+    );
+    await phone.makePrivate(_ada);
+    await platform.send(_ada, 'Running late');
+    platform.failAcks = 1;
+
+    // Kept, but the app is closed before the phone's journal is told:
+    // the phone hands the text over once more.
+    await expectLater(phone.private.drain(), throwsStateError);
+    await phone.run();
+    expect(await phone.conversation(_adaKey), <String>['4 Running late']);
+
+    // It went out. Whichever copy the note lands on, that is what shows.
+    platform.answer(platform.privateSent.last, sent: true);
+    await phone.run();
+    expect(await phone.conversation(_adaKey), <String>['2 Running late']);
+
+    // And that is what goes back into Android's store, once.
+    platform.isDefault = true;
+    await phone.private.release(_adaKey);
+    expect(phone.inStore(_ada), <String>['Running late']);
+  });
+
+  test('joining small items leaves one that hasn\'t come down alone', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final _Phone phone = await _Phone.make(
+      server,
+      'phone-a',
+      platform: FakeSmsPlatform(),
+      maxSmall: 3,
+    );
+    await phone.makePrivate(_ada);
+    for (int i = 1; i <= 3; i++) {
+      await phone.platform.receive(_ada, 'One $i');
+      await phone.run();
+    }
+    // The same phone with its items only half fetched: its list is
+    // there, one of its three items of texts isn't.
+    final _Phone half = await _Phone.make(
+      server,
+      'phone-a',
+      platform: phone.platform,
+      maxSmall: 3,
+      seed: 2,
+    );
+    String? missing;
+    for (final LocalItem item in await phone.store.all()) {
+      if (item.json?['kind'] == 'private-texts') {
+        missing ??= item.itemId;
+        if (item.itemId == missing) continue;
+      }
+      await half.store.put(item.copyWith(dirty: false));
+    }
+
+    // A fourth small item: more than three, so they are joined.
+    await half.platform.receive(_ada, 'One 4');
+    await half.private.drain();
+    expect(await half.store.get(missing!), isNull);
+    expect(await half.conversation(_adaKey), hasLength(3));
+
+    // The item that wasn't read was not deleted: when it comes down,
+    // every text is there.
+    await half.engine.sync();
+    expect(server.rows['messages/$missing']!.deleted, isFalse);
+    expect(await half.conversation(_adaKey), <String>[
+      for (int i = 1; i <= 4; i++) '1 One $i',
+    ]);
+  });
+
+  test('taking a conversation out leaves another phone\'s item that '
+      'hasn\'t come down to that phone', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    final _Phone first = await _Phone.make(
+      server,
+      'phone-a',
+      platform: _phoneWithTexts(),
+    );
+    await first.makePrivate(_ada);
+    // A second phone that fetched the first one's list, and all but one
+    // of its items of texts.
+    final _Phone second = await _Phone.make(server, 'phone-b', seed: 2);
+    String? missing;
+    for (final LocalItem item in await first.store.all()) {
+      if (item.json?['kind'] == 'private-texts') {
+        missing ??= item.itemId;
+        if (item.itemId == missing) continue;
+      }
+      await second.store.put(item.copyWith(dirty: false));
+    }
+    final int held = (await second.conversation(_adaKey)).length;
+    expect(held, lessThan(10));
+
+    second.platform.isDefault = true;
+    await second.private.release(_adaKey);
+    await second.engine.sync();
+
+    // It put back what it could read, and only deleted that.
+    expect(second.inStore(_ada), hasLength(held));
+    expect(server.rows['messages/$missing']!.deleted, isFalse);
+
+    // The first phone follows: the texts nobody else read go back into
+    // its own store, and only then leave the account.
+    await first.run();
+    expect(first.inStore(_ada), hasLength(10 - held));
+    expect(server.rows['messages/$missing']!.deleted, isTrue);
+    expect(await first.private.numbers(), isEmpty);
+  });
+
   test('two phones that pick the same place at once are both found', () async {
     final FakeSyncBackend server = FakeSyncBackend();
     // With one place more than phones, and both starting at the same

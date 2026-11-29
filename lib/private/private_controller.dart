@@ -110,6 +110,10 @@ class PrivateController extends Notifier<PrivateState> {
   /// This phone's copy of the account's items can be believed: it was
   /// fetched at least once.
   bool _trusted = false;
+
+  /// A sync brought something down from another device that the screens
+  /// haven't been told of yet.
+  bool _news = false;
   Future<void> _serial = Future<void>.value();
   Timer? _soon;
   Timer? _look;
@@ -217,6 +221,9 @@ class PrivateController extends Notifier<PrivateState> {
   Future<PrivateProblem> _sync(PrivateTexts texts) async {
     try {
       final SyncResult result = await texts.engine.sync();
+      // Another phone's texts, or its deleting some: nothing is written
+      // here for those, and an open conversation must still read again.
+      if (result.applied > 0) _news = true;
       return result.storageFull
           ? PrivateProblem.storageFull
           : PrivateProblem.none;
@@ -290,11 +297,13 @@ class PrivateController extends Notifier<PrivateState> {
       // Locked meanwhile.
     }
     if (!_unlocked) return;
+    final bool again = changed || _news;
+    _news = false;
     state = state.copyWith(
       people: people,
       loaded: true,
       problem: problem,
-      version: changed ? state.version + 1 : null,
+      version: again ? state.version + 1 : null,
     );
   }
 
