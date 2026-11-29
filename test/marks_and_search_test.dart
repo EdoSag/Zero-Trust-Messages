@@ -347,6 +347,9 @@ void main() {
     );
     // The newest text wasn't seen, so it stays unread.
     expect(platform.markedRead, isEmpty);
+    // A text that arrives now wouldn't be in this list, so it must still
+    // get its notification: Android isn't told the conversation is open.
+    expect(platform.visible, isNot(contains(1)));
 
     // A bar between the texts and the box says so, with the way out.
     final Rect bar = tester.getRect(find.text('Showing older messages'));
@@ -367,6 +370,8 @@ void main() {
     expect(find.text('Showing older messages'), findsNothing);
     expect(find.byKey(const ValueKey<String>('bubble-14')), findsOneWidget);
     expect(platform.markedRead, <int>[1]);
+    // With the newest texts on show again, a new one needs no notification.
+    expect(platform.visible.last, 1);
   });
 
   testWidgets('starring a text marks it and lists it under Starred', (

@@ -99,7 +99,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _onScreen = true;
-        _platform.setVisibleThread(_threadId).ignore();
+        _tellVisible();
         // A SIM may have been put in, taken out or switched off meanwhile.
         ref.invalidate(simsProvider);
         // Texts that arrived meanwhile are seen now.
@@ -119,8 +119,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _threadId = await _platform.threadIdFor(_address);
     }
     if (!mounted) return;
-    _platform.setVisibleThread(_threadId).ignore();
+    _tellVisible();
     await _load();
+  }
+
+  /// Tells Android which conversation is on show, so a text that arrives
+  /// in it gets no notification. While older texts are on show a new one
+  /// wouldn't be in the list, so then it keeps its notification.
+  void _tellVisible() {
+    _platform.setVisibleThread(_before == null ? _threadId : null).ignore();
   }
 
   @override
@@ -226,6 +233,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _before = null;
       _limit = _page;
     });
+    _tellVisible();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _load();
   }
@@ -264,6 +272,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       // The text just written shows at the bottom, with the newest ones.
       _before = null;
     });
+    _tellVisible();
     _text.clear();
     final bool ok = await _platform.send(_address, body, sim: sim?.id);
     if (!mounted) return;
@@ -278,7 +287,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     if (_threadId == null) {
       _threadId = await _platform.threadIdFor(_address);
       if (!mounted) return;
-      _platform.setVisibleThread(_threadId).ignore();
+      _tellVisible();
     }
     await _load();
   }
