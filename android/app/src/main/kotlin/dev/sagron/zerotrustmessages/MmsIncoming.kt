@@ -223,7 +223,14 @@ object MmsIncoming {
             // Deleted while it was being fetched.
             val waiting = MmsSaver.waiting(context, rowId) ?: return
             val message = if (ok) read(file) else null
-            val saved = message?.let { MmsSaver.saveReceived(context, it, waiting, file.length()) }
+            // Fetched because the user asked, from a blocked number or
+            // in a conversation marked as spam: it stays read and quiet
+            // like the notice that announced it.
+            val quiet = Marks.has(context, Marks.SPAM, waiting.threadId) ||
+                isBlockedNumber(context, waiting.from)
+            val saved = message?.let {
+                MmsSaver.saveReceived(context, it, waiting, file.length(), read = quiet)
+            }
             if (message == null || saved == null) {
                 MmsSaver.setState(context, rowId, MmsSaver.STATE_FAILED)
                 tellWaiting(context, waiting.threadId, waiting.from)
@@ -231,7 +238,7 @@ object MmsIncoming {
             }
             MmsStore.delete(context, rowId)
             answerNetwork(context, waiting, message, auto)
-            if (!Marks.has(context, Marks.MUTED, saved.threadId)) {
+            if (!quiet && !Marks.has(context, Marks.MUTED, saved.threadId)) {
                 MessageNotifications.showReceived(
                     context, saved.threadId, saved.from,
                     saved.words.ifBlank {
@@ -468,7 +475,13 @@ object MmsSaver {
      * and the message stays with its sender. Everyone it was sent to is
      * saved with it either way.
      */
-    fun saveReceived(context: Context, message: RetrieveConf, waiting: Waiting, size: Long): Saved? {
+    fun saveReceived(
+        context: Context,
+        message: RetrieveConf,
+        waiting: Waiting,
+        size: Long,
+        read: Boolean = false,
+    ): Saved? {
         var rowId: Long? = null
         try {
             val body = message.body
@@ -505,8 +518,8 @@ object MmsSaver {
                 Telephony.Mms.TEXT_ONLY,
                 if (kinds.all { it == "text/plain" || it == "application/smil" }) 1 else 0
             )
-            values.put(Telephony.Mms.READ, 0)
-            values.put(Telephony.Mms.SEEN, 0)
+            values.put(Telephony.Mms.READ, if (read) 1 else 0)
+            values.put(Telephony.Mms.SEEN, if (read) 1 else 0)
             if (waiting.subscription != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                 values.put(Telephony.Mms.SUBSCRIPTION_ID, waiting.subscription)
             }

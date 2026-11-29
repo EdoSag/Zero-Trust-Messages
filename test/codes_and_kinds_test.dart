@@ -77,6 +77,12 @@ void main() {
       'Your code expires at 10:30': null,
       'The code costs ₪ 4500': null,
       'Code: 123456789': null,
+      // Half of a code made of letters and digits is no code.
+      'Your verification code is AB123456CD': null,
+      'Your code is X482913': null,
+      // A phone number written with spaces.
+      'For verification call 020 7946 0958': null,
+      'Code help line: 03 5551234 or 5551234 03': null,
       // Whole words only.
       'Scan the barcode 482913': null,
       'In my opinion 482913 is fine': null,

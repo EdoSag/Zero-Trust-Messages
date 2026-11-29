@@ -21,7 +21,8 @@ abstract final class Codes {
   );
 
   static final RegExp _digit = RegExp(r'\d');
-  static const String _joints = '.,/:-';
+  static const String _joints = '.,/:- ';
+  static final RegExp _letter = RegExp(r'\p{L}', unicode: true);
   static const String _moneyBefore = '₪\$€£*#';
   static const List<String> _moneyAfter = <String>[
     '₪',
@@ -49,8 +50,7 @@ abstract final class Codes {
     int? bestGap;
     for (final RegExpMatch m in _number.allMatches(body)) {
       final String found = m[0]!;
-      final bool split = found.length == 7 && !_isDigit(found[3]);
-      if (!_standsAlone(body, m.start, m.end, split)) continue;
+      if (!_standsAlone(body, m.start, m.end)) continue;
       int gap = body.length;
       for (final RegExpMatch w in words) {
         final int g = w.end <= m.start
@@ -70,19 +70,24 @@ abstract final class Codes {
 
   static bool _isDigit(String? c) => c != null && _digit.hasMatch(c);
 
+  static bool _isLetter(String? c) => c != null && _letter.hasMatch(c);
+
   static String? _at(String s, int i) => i >= 0 && i < s.length ? s[i] : null;
 
   /// Not a piece of a date, a time, a price or a longer number.
-  static bool _standsAlone(String body, int start, int end, bool split) {
+  static bool _standsAlone(String body, int start, int end) {
     final String? before = _at(body, start - 1);
     final String? before2 = _at(body, start - 2);
     final String? after = _at(body, end);
     final String? after2 = _at(body, end + 1);
-    final String joints = split ? '$_joints ' : _joints;
-    if (before != null && joints.contains(before) && _isDigit(before2)) {
+    // A piece of a longer word ("AB123456CD"): a code made of letters
+    // and digits isn't one this finds, and half of it is worse than none.
+    if (_isLetter(before) || _isLetter(after)) return false;
+    // A group of a number written with spaces ("020 7946 0958").
+    if (before != null && _joints.contains(before) && _isDigit(before2)) {
       return false;
     }
-    if (after != null && joints.contains(after) && _isDigit(after2)) {
+    if (after != null && _joints.contains(after) && _isDigit(after2)) {
       return false;
     }
     if (before == '+') return false;

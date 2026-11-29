@@ -41,7 +41,7 @@ object Codes {
     // The code itself: four to eight digits, or three and three ("123-456").
     private val NUMBER = Regex("(?<!\\d)(\\d{3}[- ]\\d{3}|\\d{4,8})(?!\\d)")
 
-    private const val JOINTS = ".,/:-"
+    private const val JOINTS = ".,/:- "
     private val MONEY_BEFORE = setOf('₪', '$', '€', '£', '*', '#')
     private val MONEY_AFTER = listOf("₪", "ש\"ח", "ש״ח", "שח", "nis", "usd", "eur", "%", "$", "€", "£")
 
@@ -60,7 +60,7 @@ object Codes {
         for (m in NUMBER.findAll(body)) {
             val start = m.range.first
             val end = m.range.last + 1
-            if (!standsAlone(body, start, end, split = m.value.length == 7 && !m.value[3].isDigit())) continue
+            if (!standsAlone(body, start, end)) continue
             val gap = words.minOf { w ->
                 when {
                     w.last < start -> start - w.last - 1
@@ -77,14 +77,17 @@ object Codes {
     }
 
     /** Not a piece of a date, a time, a price or a longer number. */
-    private fun standsAlone(body: String, start: Int, end: Int, split: Boolean): Boolean {
+    private fun standsAlone(body: String, start: Int, end: Int): Boolean {
         val before = body.getOrNull(start - 1)
         val before2 = body.getOrNull(start - 2)
         val after = body.getOrNull(end)
         val after2 = body.getOrNull(end + 1)
-        val joints = if (split) "$JOINTS " else JOINTS
-        if (before != null && before in joints && before2?.isDigit() == true) return false
-        if (after != null && after in joints && after2?.isDigit() == true) return false
+        // A piece of a longer word ("AB123456CD"): a code made of letters
+        // and digits isn't one this finds, and half of it is worse than none.
+        if (before?.isLetter() == true || after?.isLetter() == true) return false
+        // A group of a number written with spaces ("020 7946 0958").
+        if (before != null && before in JOINTS && before2?.isDigit() == true) return false
+        if (after != null && after in JOINTS && after2?.isDigit() == true) return false
         if (before == '+') return false
         if (before != null && before in MONEY_BEFORE) return false
         if (before == ' ' && before2 != null && before2 in MONEY_BEFORE) return false

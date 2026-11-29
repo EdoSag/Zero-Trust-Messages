@@ -262,14 +262,24 @@ object Spam {
         return null
     }
 
-    /** Whether the user ever wrote in this conversation. */
+    /**
+     * Whether the user ever wrote in this conversation: a text, or a
+     * picture message, which Android keeps in a store of its own.
+     */
     private fun wroteIn(context: Context, threadId: Long): Boolean = try {
-        context.contentResolver.query(
+        val text = context.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms._ID),
             "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.TYPE} = ?",
             arrayOf(threadId.toString(), Telephony.Sms.MESSAGE_TYPE_SENT.toString()),
             "${Telephony.Sms._ID} DESC LIMIT 1"
+        )?.use { it.moveToFirst() } ?: false
+        text || context.contentResolver.query(
+            Telephony.Mms.CONTENT_URI,
+            arrayOf(Telephony.Mms._ID),
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.MESSAGE_BOX} = ?",
+            arrayOf(threadId.toString(), Telephony.Mms.MESSAGE_BOX_SENT.toString()),
+            "${Telephony.Mms._ID} DESC LIMIT 1"
         )?.use { it.moveToFirst() } ?: false
     } catch (_: Exception) {
         // Not known: the sender is taken for one the user wrote to, so a
