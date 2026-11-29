@@ -220,6 +220,27 @@ class MainActivity : FlutterFragmentActivity() {
                             Roles.isDefaultSmsApp(this) && SmsStore.deleteMessage(this, id)
                         }
                     }
+                    "setThreadMark" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
+                        val kind = call.argument<String>("kind") ?: ""
+                        val on = call.argument<Boolean>("on") ?: false
+                        Marks.set(this, kind, threadId, on)
+                        // A conversation muted just now shows no notification either.
+                        if (on && kind == Marks.MUTED) MessageNotifications.cancel(this, threadId)
+                        result.success(null)
+                    }
+                    "setStarred" -> {
+                        val id = (call.argument<Number>("id") ?: 0).toLong()
+                        val date = (call.argument<Number>("date") ?: 0).toLong()
+                        Marks.setStarred(this, id, date, call.argument<Boolean>("on") ?: false)
+                        result.success(null)
+                    }
+                    "starred" -> offMain(result) { SmsStore.starred(this) }
+                    "search" -> {
+                        val query = call.argument<String>("query") ?: ""
+                        val limit = (call.argument<Number>("limit") ?: 100).toInt()
+                        offMain(result) { SmsStore.search(this, query, limit) }
+                    }
                     "systemNames" -> {
                         val numbers = call.argument<List<String>>("numbers") ?: emptyList()
                         offMain(result) {

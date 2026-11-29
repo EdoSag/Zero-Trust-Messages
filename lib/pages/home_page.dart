@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zerotrust_messages/pages/marked_pages.dart';
 import 'package:zerotrust_messages/pages/new_message_page.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
@@ -9,6 +10,7 @@ import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
+import 'package:zerotrust_messages/widgets/found_text_tile.dart';
 
 /// Who a conversation is with, as its row and its page show it.
 String conversationTitle(AppL10n l, NameBook names, List<String> addresses) {
@@ -19,18 +21,20 @@ String conversationTitle(AppL10n l, NameBook names, List<String> addresses) {
   ].join(', ');
 }
 
-/// Conversations matching [query] by name, number or their newest text.
+/// Conversations matching [query] by name or number, and with
+/// [newestText] by their newest text too.
 List<Conversation> filterConversations(
   List<Conversation> all,
   NameBook names, {
   required String query,
+  bool newestText = true,
 }) {
   final String q = query.trim().toLowerCase();
   if (q.isEmpty) return all;
   final String digits = q.replaceAll(RegExp(r'[^0-9]'), '');
   return <Conversation>[
     for (final Conversation c in all)
-      if (c.snippet.toLowerCase().contains(q) ||
+      if ((newestText && c.snippet.toLowerCase().contains(q)) ||
           c.addresses.any(
             (String a) =>
                 a.toLowerCase().contains(q) ||
@@ -40,6 +44,26 @@ List<Conversation> filterConversations(
           ))
         c,
   ];
+}
+
+/// The conversations of the main list ([archived] false) or of the
+/// Archived page, pinned ones first; each group keeps its order.
+List<Conversation> listedConversations(
+  List<Conversation> all, {
+  bool archived = false,
+}) => <Conversation>[
+  for (final Conversation c in all)
+    if (c.archived == archived && c.pinned) c,
+  for (final Conversation c in all)
+    if (c.archived == archived && !c.pinned) c,
+];
+
+/// Who the conversation a text belongs to is with.
+List<String> addressesOfThread(List<Conversation> all, SmsMessage m) {
+  for (final Conversation c in all) {
+    if (c.threadId == m.threadId) return c.addresses;
+  }
+  return <String>[if (m.address.trim().isNotEmpty) m.address.trim()];
 }
 
 /// The conversations, with search, the new message button and settings.
@@ -105,14 +129,32 @@ class _HomePageState extends ConsumerState<HomePage> {
           ],
         ),
         actions: <Widget>[
-          IconButton(
-            tooltip: context.l10n.settings,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('home-menu'),
+            tooltip: context.l10n.more,
+            onSelected: (String picked) => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const MessagesSettingsPage(),
+                builder: (_) => switch (picked) {
+                  'archived' => const ArchivedPage(),
+                  'starred' => const StarredPage(),
+                  _ => const MessagesSettingsPage(),
+                },
               ),
             ),
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'archived',
+                child: Text(context.l10n.archived),
+              ),
+              PopupMenuItem<String>(
+                value: 'starred',
+                child: Text(context.l10n.starred),
+              ),
+              PopupMenuItem<String>(
+                value: 'settings',
+                child: Text(context.l10n.settings),
+              ),
+            ],
           ),
         ],
       ),
@@ -193,9 +235,14 @@ Future<void> becomeDefault(WidgetRef ref) async {
 }
 
 class ConversationList extends ConsumerWidget {
-  const ConversationList({super.key, this.query = ''});
+  const ConversationList({super.key, this.query = '', this.archived = false});
 
+  /// What is searched for. With it, archived conversations are looked
+  /// through too, and so are the words of every text.
   final String query;
+
+  /// The Archived page's list instead of the main one.
+  final bool archived;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -209,46 +256,119 @@ class ConversationList extends ConsumerWidget {
     final List<Conversation>? all = loaded.value;
     if (all == null) {
       return loaded.hasError
-          ? _Empty(
+          ? EmptyNote(
               icon: Icons.error_outline,
               text: context.l10n.couldntReadMessages,
             )
           : const Center(child: CircularProgressIndicator());
     }
     final NameBook names = ref.watch(nameBookProvider);
-    final List<Conversation> shown = filterConversations(
+    if (query.isNotEmpty) return _found(context, ref, platform, all, names);
+    final List<Conversation> shown = listedConversations(
       all,
-      names,
-      query: query,
+      archived: archived,
     );
     if (shown.isEmpty) {
-      return _Empty(
-        icon: query.isEmpty ? Icons.forum_outlined : Icons.search_off,
-        text: query.isEmpty
-            ? context.l10n.noMessagesYet
-            : context.l10n.noMessagesMatch(query),
+      return EmptyNote(
+        icon: archived ? Icons.archive_outlined : Icons.forum_outlined,
+        text: archived ? context.l10n.noArchived : context.l10n.noMessagesYet,
       );
     }
     final DateTime now = DateTime.now();
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 96),
       itemCount: shown.length,
-      itemBuilder: (BuildContext context, int i) {
-        final Conversation c = shown[i];
-        return ConversationTile(
-          key: ValueKey<int>(c.threadId),
-          conversation: c,
-          title: conversationTitle(context.l10n, names, c.addresses),
-          now: now,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  ThreadPage(threadId: c.threadId, addresses: c.addresses),
+      itemBuilder: (BuildContext context, int i) =>
+          _tile(context, ref, platform, shown[i], names, now),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref,
+    SmsPlatform platform,
+    Conversation c,
+    NameBook names,
+    DateTime now,
+  ) => ConversationTile(
+    key: ValueKey<int>(c.threadId),
+    conversation: c,
+    title: conversationTitle(context.l10n, names, c.addresses),
+    now: now,
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ThreadPage(threadId: c.threadId, addresses: c.addresses),
+      ),
+    ),
+    onLongPress: () => _actions(context, ref, platform, c, names),
+  );
+
+  /// What a search found: conversations by who they are with, then every
+  /// text that has the words in it.
+  Widget _found(
+    BuildContext context,
+    WidgetRef ref,
+    SmsPlatform platform,
+    List<Conversation> all,
+    NameBook names,
+  ) {
+    final bool inTexts = query.trim().length >= minTextSearchLength;
+    final AsyncValue<List<SmsMessage>> search = inTexts
+        ? ref.watch(textSearchProvider(query))
+        : const AsyncData<List<SmsMessage>>(<SmsMessage>[]);
+    // With one letter, only the newest text of each conversation is
+    // looked at; from two letters on, every text is.
+    final List<Conversation> people = filterConversations(
+      all,
+      names,
+      query: query,
+      newestText: !inTexts,
+    );
+    final List<SmsMessage> texts = search.value ?? const <SmsMessage>[];
+    final bool looking = search.isLoading;
+    if (people.isEmpty && texts.isEmpty && !looking) {
+      return EmptyNote(
+        icon: Icons.search_off,
+        text: context.l10n.noMessagesMatch(query),
+      );
+    }
+    final DateTime now = DateTime.now();
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 96),
+      children: <Widget>[
+        if (people.isNotEmpty && inTexts)
+          _Header(text: context.l10n.conversations),
+        for (final Conversation c in people)
+          _tile(context, ref, platform, c, names, now),
+        if (texts.isNotEmpty || looking) _Header(text: context.l10n.messages),
+        if (looking && texts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        for (final SmsMessage m in texts)
+          FoundTextTile(
+            key: ValueKey<String>('found-${m.id}'),
+            message: m,
+            title: conversationTitle(
+              context.l10n,
+              names,
+              addressesOfThread(all, m),
+            ),
+            now: now,
+            query: query,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ThreadPage(
+                  threadId: m.threadId,
+                  addresses: addressesOfThread(all, m),
+                  around: m,
+                ),
+              ),
             ),
           ),
-          onLongPress: () => _actions(context, ref, platform, c, names),
-        );
-      },
+      ],
     );
   }
 
@@ -270,6 +390,31 @@ class ConversationList extends ConsumerWidget {
             ListTile(
               title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            ListTile(
+              leading: Icon(
+                c.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+              ),
+              title: Text(c.pinned ? sheet.l10n.unpin : sheet.l10n.pin),
+              onTap: () => Navigator.of(sheet).pop('pin'),
+            ),
+            ListTile(
+              leading: Icon(
+                c.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+              ),
+              title: Text(
+                c.archived ? sheet.l10n.unarchive : sheet.l10n.archive,
+              ),
+              onTap: () => Navigator.of(sheet).pop('archive'),
+            ),
+            ListTile(
+              leading: Icon(
+                c.muted
+                    ? Icons.notifications_outlined
+                    : Icons.notifications_off_outlined,
+              ),
+              title: Text(c.muted ? sheet.l10n.unmute : sheet.l10n.mute),
+              onTap: () => Navigator.of(sheet).pop('mute'),
+            ),
             if (c.unread > 0)
               ListTile(
                 leading: const Icon(Icons.mark_chat_read_outlined),
@@ -286,6 +431,12 @@ class ConversationList extends ConsumerWidget {
       ),
     );
     if (picked == null || !context.mounted) return;
+    // Marks are the app's own, kept on this phone: no need to be the
+    // default Messages app for them.
+    if (picked == 'pin' || picked == 'archive' || picked == 'mute') {
+      await setConversationMark(platform, c, picked);
+      return;
+    }
     if (!await platform.isDefaultSmsApp()) {
       if (context.mounted) showNeedsDefault(context, ref);
       return;
@@ -298,6 +449,23 @@ class ConversationList extends ConsumerWidget {
     }
     platform.changes.value++;
   }
+}
+
+/// Flips one mark of [c]: 'pin', 'archive' or 'mute'.
+Future<void> setConversationMark(
+  SmsPlatform platform,
+  Conversation c,
+  String mark,
+) async {
+  switch (mark) {
+    case 'pin':
+      await platform.setPinned(c.threadId, !c.pinned);
+    case 'archive':
+      await platform.setArchived(c.threadId, !c.archived);
+    case 'mute':
+      await platform.setMuted(c.threadId, !c.muted);
+  }
+  platform.changes.value++;
 }
 
 /// Android only lets the default Messages app change texts: says so, with
@@ -390,13 +558,40 @@ class ConversationTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: <Widget>[
-          Text(
-            rowLabel(context, conversation.date, now),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: unread
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (conversation.pinned)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: Icon(
+                    Icons.push_pin,
+                    key: ValueKey<String>('pinned-${conversation.threadId}'),
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    semanticLabel: context.l10n.pinned,
+                  ),
+                ),
+              if (conversation.muted)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: Icon(
+                    Icons.notifications_off_outlined,
+                    key: ValueKey<String>('muted-${conversation.threadId}'),
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    semanticLabel: context.l10n.muted,
+                  ),
+                ),
+              Text(
+                rowLabel(context, conversation.date, now),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: unread
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
           if (unread) ...<Widget>[
             const SizedBox(height: 4),
@@ -483,8 +678,29 @@ class _Welcome extends ConsumerWidget {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.icon, required this.text});
+/// The name of a group of search results.
+class _Header extends StatelessWidget {
+  const _Header({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Says a list has nothing in it.
+class EmptyNote extends StatelessWidget {
+  const EmptyNote({super.key, required this.icon, required this.text});
   final IconData icon;
   final String text;
 

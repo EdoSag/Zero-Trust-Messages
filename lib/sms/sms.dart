@@ -12,6 +12,9 @@ class Conversation {
     required this.date,
     this.unread = 0,
     this.count = 0,
+    this.pinned = false,
+    this.archived = false,
+    this.muted = false,
   });
 
   factory Conversation.fromMap(Map<Object?, Object?> m) => Conversation(
@@ -26,6 +29,9 @@ class Conversation {
     ),
     unread: (m['unread'] as num?)?.toInt() ?? 0,
     count: (m['count'] as num?)?.toInt() ?? 0,
+    pinned: m['pinned'] == true,
+    archived: m['archived'] == true,
+    muted: m['muted'] == true,
   );
 
   final int threadId;
@@ -40,6 +46,15 @@ class Conversation {
   /// Received texts not read yet.
   final int unread;
   final int count;
+
+  /// Kept at the top of the list.
+  final bool pinned;
+
+  /// Out of the list, on the Archived page, until a new text arrives.
+  final bool archived;
+
+  /// New texts in it arrive without a notification.
+  final bool muted;
 
   /// The number to write to, or '' for a group or a conversation Android
   /// kept no number for.
@@ -135,6 +150,7 @@ class SmsMessage {
     this.read = true,
     this.simId,
     this.delivery = Delivery.none,
+    this.starred = false,
   });
 
   factory SmsMessage.fromMap(Map<Object?, Object?> m) => SmsMessage(
@@ -152,6 +168,7 @@ class SmsMessage {
       _ => null,
     },
     delivery: Delivery.fromAndroid((m['status'] as num?)?.toInt() ?? -1),
+    starred: m['starred'] == true,
   );
 
   final int id;
@@ -166,6 +183,9 @@ class SmsMessage {
   /// recorded one.
   final int? simId;
   final Delivery delivery;
+
+  /// Marked with a star, to find again on the Starred page.
+  final bool starred;
 
   /// Written on this phone, not received.
   bool get mine => box != SmsBox.received;
@@ -346,6 +366,57 @@ class SmsPlatform {
       await _call<bool>('deleteMessage', <String, Object?>{'id': messageId}) ??
       false;
 
+  Future<void> _setThreadMark(int threadId, String kind, bool on) =>
+      _call<void>('setThreadMark', <String, Object?>{
+        'threadId': threadId,
+        'kind': kind,
+        'on': on,
+      });
+
+  /// Pinned conversations stay at the top of the list. Like archiving,
+  /// muting and stars, this is kept on this phone only and works without
+  /// being the default Messages app.
+  Future<void> setPinned(int threadId, bool on) =>
+      _setThreadMark(threadId, 'pinned', on);
+
+  /// An archived conversation leaves the list until a new text arrives
+  /// in it.
+  Future<void> setArchived(int threadId, bool on) =>
+      _setThreadMark(threadId, 'archived', on);
+
+  /// A muted conversation gets its texts without a notification.
+  Future<void> setMuted(int threadId, bool on) =>
+      _setThreadMark(threadId, 'muted', on);
+
+  Future<void> setStarred(SmsMessage message, bool on) =>
+      _call<void>('setStarred', <String, Object?>{
+        'id': message.id,
+        'date': message.date.millisecondsSinceEpoch,
+        'on': on,
+      });
+
+  /// Starred texts from every conversation, newest first.
+  Future<List<SmsMessage>> starred() async {
+    final List<Object?>? rows = await _call<List<Object?>>('starred');
+    return <SmsMessage>[
+      for (final Object? r in rows ?? const <Object?>[])
+        SmsMessage.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// Texts with [query] in their words, from every conversation, newest
+  /// first, at most [limit].
+  Future<List<SmsMessage>> search(String query, {int limit = 100}) async {
+    final List<Object?>? rows = await _call<List<Object?>>(
+      'search',
+      <String, Object?>{'query': query, 'limit': limit},
+    );
+    return <SmsMessage>[
+      for (final Object? r in rows ?? const <Object?>[])
+        SmsMessage.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
   /// Names the phone's own contacts give [numbers], for the ones ZT
   /// Contacts doesn't know.
   Future<Map<String, String>> systemNames(List<String> numbers) async {
@@ -449,6 +520,37 @@ final conversationsProvider = FutureProvider<List<Conversation>>((ref) async {
   }
   return ref.watch(smsPlatformProvider).conversations();
 });
+
+/// Starred texts, newest first. Follows the message store.
+final starredProvider = FutureProvider<List<SmsMessage>>((ref) async {
+  ref.watch(smsChangesProvider);
+  if (!await ref.watch(canReadMessagesProvider.future)) {
+    return const <SmsMessage>[];
+  }
+  return ref.watch(smsPlatformProvider).starred();
+});
+
+/// The fewest letters a search inside all texts starts with.
+const int minTextSearchLength = 2;
+
+/// Texts with the given words in them, from every conversation, newest
+/// first. Waits a moment first, so typing a word doesn't search for each
+/// of its letters.
+final textSearchProvider = FutureProvider.autoDispose
+    .family<List<SmsMessage>, String>((ref, String query) async {
+      final SmsPlatform platform = ref.watch(smsPlatformProvider);
+      ref.watch(smsChangesProvider);
+      if (query.trim().length < minTextSearchLength) {
+        return const <SmsMessage>[];
+      }
+      bool gone = false;
+      ref.onDispose(() => gone = true);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (gone || !await platform.canReadMessages()) {
+        return const <SmsMessage>[];
+      }
+      return platform.search(query.trim());
+    });
 
 /// The SIMs in the phone. More than one means the user chooses which one
 /// a text goes out from.

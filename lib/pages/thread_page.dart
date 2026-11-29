@@ -20,6 +20,7 @@ class ThreadPage extends ConsumerStatefulWidget {
     this.threadId,
     required this.addresses,
     this.initialBody = '',
+    this.around,
   });
 
   /// Null for a conversation that may not exist yet (a new message to a
@@ -31,6 +32,11 @@ class ThreadPage extends ConsumerStatefulWidget {
 
   /// Text another app handed over, put in the box (never sent by itself).
   final String initialBody;
+
+  /// A text to open the conversation at (a search result, a starred
+  /// text): it shows at the bottom, marked, with the older texts above
+  /// it, until the user goes to the newest ones.
+  final SmsMessage? around;
 
   @override
   ConsumerState<ThreadPage> createState() => _ThreadPageState();
@@ -47,6 +53,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   late final AppLifecycleListener _lifecycle;
 
   int? _threadId;
+
+  /// Set while the page shows the texts up to [ThreadPage.around] instead
+  /// of the newest ones: only texts before this time are read.
+  late DateTime? _before = widget.around?.date.add(
+    const Duration(milliseconds: 1),
+  );
 
   /// Newest first. Null until the first read.
   List<SmsMessage>? _messages;
@@ -86,7 +98,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _onScreen = true;
-        _platform.setVisibleThread(_threadId).ignore();
+        _tellVisible();
         // A SIM may have been put in, taken out or switched off meanwhile.
         ref.invalidate(simsProvider);
         // Texts that arrived meanwhile are seen now.
@@ -106,8 +118,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _threadId = await _platform.threadIdFor(_address);
     }
     if (!mounted) return;
-    _platform.setVisibleThread(_threadId).ignore();
+    _tellVisible();
     await _load();
+  }
+
+  /// Tells Android which conversation is on show, so a text that arrives
+  /// in it gets no notification. While older texts are on show a new one
+  /// wouldn't be in the list, so then it keeps its notification.
+  void _tellVisible() {
+    _platform.setVisibleThread(_before == null ? _threadId : null).ignore();
   }
 
   @override
@@ -147,8 +166,11 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         // Seeing a text is reading it, so only while this conversation is
         // really on screen (checked after the read, which takes a moment).
         // Android refuses when ZT Messages isn't the default app; the
-        // texts then stay unread.
-        if (_seen && messages.any((SmsMessage m) => !m.mine && !m.read)) {
+        // texts then stay unread. While older texts are on show, the
+        // newest ones haven't been seen.
+        if (_seen &&
+            _before == null &&
+            messages.any((SmsMessage m) => !m.mine && !m.read)) {
           await _platform.markThreadRead(threadId);
         }
       } while (_again && mounted);
@@ -180,6 +202,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         threadId,
         limit: want,
         offset: offset,
+        before: _before,
       );
       offset += part.length;
       // A text that arrives between two parts shifts the rest by one.
@@ -199,6 +222,18 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _limit += _page;
       _load();
     }
+  }
+
+  /// From the older texts a search opened, back to the newest ones.
+  void _showLatest() {
+    if (_before == null) return;
+    setState(() {
+      _before = null;
+      _limit = _page;
+    });
+    _tellVisible();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _load();
   }
 
   /// The SIM the next text goes out from, on a phone with more than one:
@@ -230,7 +265,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final String body = _text.text.trim();
     if (body.isEmpty || _sending || !_canSend) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      // The text just written shows at the bottom, with the newest ones.
+      _before = null;
+    });
+    _tellVisible();
     _text.clear();
     final bool ok = await _platform.send(_address, body, sim: sim?.id);
     if (!mounted) return;
@@ -245,7 +285,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     if (_threadId == null) {
       _threadId = await _platform.threadIdFor(_address);
       if (!mounted) return;
-      _platform.setVisibleThread(_threadId).ignore();
+      _tellVisible();
     }
     await _load();
   }
@@ -264,6 +304,11 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onTap: () => Navigator.of(sheet).pop('copy'),
             ),
             ListTile(
+              leading: Icon(m.starred ? Icons.star : Icons.star_outline),
+              title: Text(m.starred ? sheet.l10n.unstar : sheet.l10n.star),
+              onTap: () => Navigator.of(sheet).pop('star'),
+            ),
+            ListTile(
               leading: const Icon(Icons.delete_outline),
               title: Text(sheet.l10n.delete),
               onTap: () => Navigator.of(sheet).pop('delete'),
@@ -279,6 +324,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(context.l10n.copied)));
+      return;
+    }
+    if (picked == 'star') {
+      await _platform.setStarred(m, !m.starred);
+      // Reads the texts again here, and on the Starred page.
+      _platform.changes.value++;
       return;
     }
     if (!await _platform.isDefaultSmsApp()) {
@@ -335,6 +386,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final List<SmsMessage>? messages = _messages;
     final ThemeData theme = Theme.of(context);
     final List<Sim> sims = ref.watch(simsProvider).value ?? const <Sim>[];
+    // The conversation as the list has it, for its marks. Null for one
+    // that has no text yet.
+    Conversation? conversation;
+    for (final Conversation c
+        in ref.watch(conversationsProvider).value ?? const <Conversation>[]) {
+      if (c.threadId == _threadId) conversation = c;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -364,8 +422,41 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
             ),
           if (_threadId != null)
             PopupMenuButton<String>(
-              onSelected: (_) => _deleteConversation(title),
+              key: const ValueKey<String>('thread-menu'),
+              onSelected: (String picked) {
+                if (picked == 'delete') {
+                  _deleteConversation(title);
+                } else if (conversation != null) {
+                  setConversationMark(_platform, conversation, picked);
+                }
+              },
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                if (conversation != null) ...<PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                    value: 'pin',
+                    child: Text(
+                      conversation.pinned
+                          ? context.l10n.unpin
+                          : context.l10n.pin,
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'mute',
+                    child: Text(
+                      conversation.muted
+                          ? context.l10n.unmute
+                          : context.l10n.mute,
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'archive',
+                    child: Text(
+                      conversation.archived
+                          ? context.l10n.unarchive
+                          : context.l10n.archive,
+                    ),
+                  ),
+                ],
                 PopupMenuItem<String>(
                   value: 'delete',
                   child: Text(context.l10n.deleteConversation),
@@ -389,6 +480,30 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                   )
                 : _list(messages, sims),
           ),
+          if (_before != null)
+            Material(
+              color: theme.colorScheme.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        context.l10n.showingOlder,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey<String>('show-latest'),
+                      onPressed: _showLatest,
+                      child: Text(context.l10n.latest),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_canSend)
             _Composer(
               controller: _text,
@@ -446,6 +561,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
             MessageBubble(
               message: m,
               sim: simById[m.simId],
+              marked: _before != null && m.id == widget.around?.id,
               onLongPress: () => _messageActions(m),
               onRetry: m.box == SmsBox.failed
                   ? () async {
@@ -471,11 +587,16 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.message,
     this.sim,
+    this.marked = false,
     this.onLongPress,
     this.onRetry,
   });
 
   final SmsMessage message;
+
+  /// The text the conversation was opened at, from a search or the
+  /// Starred page: it gets an outline.
+  final bool marked;
 
   /// The SIM the text used, shown on a phone with more than one.
   final Sim? sim;
@@ -534,11 +655,16 @@ class MessageBubble extends StatelessWidget {
             children: <Widget>[
               Material(
                 color: background,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: round,
-                  topEnd: round,
-                  bottomStart: mine ? round : tail,
-                  bottomEnd: mine ? tail : round,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadiusDirectional.only(
+                    topStart: round,
+                    topEnd: round,
+                    bottomStart: mine ? round : tail,
+                    bottomEnd: mine ? tail : round,
+                  ),
+                  side: marked
+                      ? BorderSide(color: scheme.primary, width: 2)
+                      : BorderSide.none,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -561,13 +687,31 @@ class MessageBubble extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
-                child: Text(
-                  status,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: failed || notDelivered
-                        ? scheme.error
-                        : scheme.onSurfaceVariant,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (message.starred)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 4),
+                        child: Icon(
+                          Icons.star,
+                          key: ValueKey<String>('star-${message.id}'),
+                          size: 12,
+                          color: scheme.onSurfaceVariant,
+                          semanticLabel: l.starredText,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        status,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: failed || notDelivered
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

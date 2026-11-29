@@ -45,7 +45,10 @@ class SmsReceiver : BroadcastReceiver() {
                 if (!blocked) {
                     val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
                         ?: SmsStore.threadIdFor(app, address)
-                    MessageNotifications.showReceived(app, threadId, address, body)
+                    // A muted conversation gets the text without a notification.
+                    if (threadId == null || !Marks.has(app, Marks.MUTED, threadId)) {
+                        MessageNotifications.showReceived(app, threadId, address, body)
+                    }
                 }
             } finally {
                 pending.finish()

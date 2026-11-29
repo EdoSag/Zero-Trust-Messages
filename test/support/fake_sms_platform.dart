@@ -94,6 +94,7 @@ class FakeSmsPlatform extends SmsPlatform {
   }) async {
     reads.add((offset, limit));
     return (texts[threadId] ?? <SmsMessage>[])
+        .where((SmsMessage m) => before == null || m.date.isBefore(before))
         .skip(offset)
         .take(limit.clamp(1, SmsPlatform.maxMessagesPerRead))
         .toList();
@@ -112,6 +113,91 @@ class FakeSmsPlatform extends SmsPlatform {
 
   @override
   Future<List<Sim>> sims() async => simCards;
+
+  Conversation _marked(
+    Conversation c, {
+    bool? pinned,
+    bool? archived,
+    bool? muted,
+  }) => Conversation(
+    threadId: c.threadId,
+    addresses: c.addresses,
+    snippet: c.snippet,
+    date: c.date,
+    unread: c.unread,
+    count: c.count,
+    pinned: pinned ?? c.pinned,
+    archived: archived ?? c.archived,
+    muted: muted ?? c.muted,
+  );
+
+  void _mark(int threadId, {bool? pinned, bool? archived, bool? muted}) {
+    threads = <Conversation>[
+      for (final Conversation c in threads)
+        c.threadId == threadId
+            ? _marked(c, pinned: pinned, archived: archived, muted: muted)
+            : c,
+    ];
+  }
+
+  @override
+  Future<void> setPinned(int threadId, bool on) async =>
+      _mark(threadId, pinned: on);
+
+  @override
+  Future<void> setArchived(int threadId, bool on) async =>
+      _mark(threadId, archived: on);
+
+  @override
+  Future<void> setMuted(int threadId, bool on) async =>
+      _mark(threadId, muted: on);
+
+  @override
+  Future<void> setStarred(SmsMessage message, bool on) async {
+    texts = <int, List<SmsMessage>>{
+      for (final MapEntry<int, List<SmsMessage>> e in texts.entries)
+        e.key: <SmsMessage>[
+          for (final SmsMessage m in e.value)
+            m.id == message.id
+                ? SmsMessage(
+                    id: m.id,
+                    threadId: m.threadId,
+                    address: m.address,
+                    body: m.body,
+                    date: m.date,
+                    box: m.box,
+                    read: m.read,
+                    simId: m.simId,
+                    delivery: m.delivery,
+                    starred: on,
+                  )
+                : m,
+        ],
+    };
+  }
+
+  List<SmsMessage> _everyText() =>
+      <SmsMessage>[for (final List<SmsMessage> list in texts.values) ...list]
+        ..sort((SmsMessage a, SmsMessage b) => b.date.compareTo(a.date));
+
+  @override
+  Future<List<SmsMessage>> starred() async => <SmsMessage>[
+    for (final SmsMessage m in _everyText())
+      if (m.starred) m,
+  ];
+
+  /// What was searched for in all texts.
+  final List<String> searches = <String>[];
+
+  @override
+  Future<List<SmsMessage>> search(String query, {int limit = 100}) async {
+    searches.add(query);
+    final String q = query.toLowerCase();
+    return <SmsMessage>[
+      for (final SmsMessage m in _everyText())
+        if (m.body.toLowerCase().contains(q)) m,
+    ].take(limit).toList();
+  }
 
   @override
   Future<bool> deliveryReports() async => reports;
@@ -161,6 +247,7 @@ class FakeSmsPlatform extends SmsPlatform {
           box: m.box,
           simId: m.simId,
           delivery: m.delivery,
+          starred: m.starred,
         ),
     ];
     return true;
@@ -224,6 +311,7 @@ SmsMessage text(
   DateTime? date,
   int? sim,
   Delivery delivery = Delivery.none,
+  bool starred = false,
 }) => SmsMessage(
   id: id,
   threadId: threadId,
@@ -234,6 +322,7 @@ SmsMessage text(
   read: read,
   simId: sim,
   delivery: delivery,
+  starred: starred,
 );
 
 /// [child] as the app shows it: the suite's theme, the app's strings, the

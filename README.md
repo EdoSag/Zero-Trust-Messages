@@ -43,6 +43,17 @@ Texting (SMS), nothing else yet.
   the phone number.
 - **Delivery reports** (Settings, off by default). The network confirms
   that a text reached the other phone, and "Delivered" shows under it.
+- **Pin, archive, mute.** Press and hold a conversation (or use its
+  menu). Pinned ones stay at the top; an archived one moves to the
+  Archived page and comes back when a new text arrives or goes out in it;
+  a muted one gets its texts without a notification.
+- **Stars.** Press and hold a text to star it; the Starred page lists
+  them all and opens the conversation at that text.
+- **Search inside every text.** From two letters on, the search box also
+  looks through the words of all texts, in archived conversations too,
+  and a result opens its conversation at that text. Android's message
+  store does the looking (`SmsStore.search`); the app builds no index of
+  its own, so no second copy of the texts exists.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification.
 - **English and Hebrew**, with right-to-left layout.
@@ -66,7 +77,10 @@ Texting (SMS), nothing else yet.
 - `android/app/src/main/kotlin/…`: `SmsStore` (reading and writing
   Android's message store), `SmsSender`, `SmsReceiver` (incoming texts,
   the MMS notice and the "reply to a call with a text" service),
-  `MessageNotifications`, `Names` and `LocalSealer`.
+  `MessageNotifications`, `Names` and `LocalSealer`. `Marks` keeps
+  pins, archive, mute and stars in the app's own storage on the phone:
+  only the ids Android gave the conversations and texts, no names, no
+  numbers, no words.
 - `lib/app/app_gate.dart`: sign-in, unlock and the recovery key screens
   from Zero-Trust-Core, then the conversation list.
 - `lib/contacts/`: the read-only copy of ZT Contacts.

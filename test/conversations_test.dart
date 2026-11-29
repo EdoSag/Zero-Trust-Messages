@@ -106,17 +106,24 @@ void main() {
   });
 
   testWidgets('searching narrows the list', (WidgetTester tester) async {
-    final FakeSmsPlatform platform = FakeSmsPlatform(conversations: _threads());
+    final FakeSmsPlatform platform = FakeSmsPlatform(
+      conversations: _threads(),
+      messages: <int, List<SmsMessage>>{
+        2: <SmsMessage>[
+          text(20, 'Your code is 123456', threadId: 2, address: 'MyBank'),
+        ],
+      },
+    );
     await tester.pumpWidget(
       inApp(const HomePage(), platform: platform, contacts: _contacts),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(SearchBar), 'code');
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
     expect(find.text('MyBank'), findsOneWidget);
     expect(find.text('Ada Lovelace'), findsNothing);
     await tester.enterText(find.byType(SearchBar), 'zzz');
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
     expect(find.text('No messages match "zzz"'), findsOneWidget);
   });
 
