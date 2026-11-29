@@ -3,7 +3,8 @@ Zero-Trust Messages replaces your texting app. It shows names from your encrypte
 WHAT IT DOES
 • Send and receive text messages (SMS) as your default Messages app.
 • Names from Zero-Trust Contacts, without giving other apps your address book.
-• Search every conversation by name, number or text.
+• Search every conversation by name or number, and inside the words of every text.
+• Pin conversations to the top, archive the ones you are done with, mute the noisy ones, and star texts to find them again.
 • Notifications with Reply and Mark as read, even while the app is locked.
 • A text that didn't go out is marked, and one tap sends it again.
 • Two SIMs: pick the SIM a text goes out from, and see which SIM each text used.

@@ -475,6 +475,126 @@ abstract class AppL10n {
   /// **'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.'**
   String get deliveryReportsBody;
 
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
+
+  /// No description provided for @archived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archived;
+
+  /// No description provided for @starred.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred'**
+  String get starred;
+
+  /// No description provided for @pin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to top'**
+  String get pin;
+
+  /// No description provided for @unpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpin;
+
+  /// No description provided for @pinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get pinned;
+
+  /// No description provided for @archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archive;
+
+  /// No description provided for @unarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back to the list'**
+  String get unarchive;
+
+  /// No description provided for @mute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute notifications'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn notifications back on'**
+  String get unmute;
+
+  /// No description provided for @muted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications muted'**
+  String get muted;
+
+  /// No description provided for @star.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get star;
+
+  /// No description provided for @unstar.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove star'**
+  String get unstar;
+
+  /// No description provided for @starredText.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred'**
+  String get starredText;
+
+  /// No description provided for @noArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived conversations.\nAn archived conversation comes back to the list when a new text arrives in it.'**
+  String get noArchived;
+
+  /// No description provided for @noStarred.
+  ///
+  /// In en, this message translates to:
+  /// **'No starred messages.\nPress and hold a text to star it.'**
+  String get noStarred;
+
+  /// No description provided for @conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversations;
+
+  /// No description provided for @messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get messages;
+
+  /// No description provided for @showingOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing older messages'**
+  String get showingOlder;
+
+  /// No description provided for @latest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to newest'**
+  String get latest;
+
   /// No description provided for @nativeMessagesChannel.
   ///
   /// In en, this message translates to:

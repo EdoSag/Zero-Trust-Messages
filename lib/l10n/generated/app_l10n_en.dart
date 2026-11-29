@@ -244,6 +244,68 @@ class AppL10nEn extends AppL10n {
       'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.';
 
   @override
+  String get more => 'More';
+
+  @override
+  String get archived => 'Archived';
+
+  @override
+  String get starred => 'Starred';
+
+  @override
+  String get pin => 'Pin to top';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get pinned => 'Pinned';
+
+  @override
+  String get archive => 'Archive';
+
+  @override
+  String get unarchive => 'Move back to the list';
+
+  @override
+  String get mute => 'Mute notifications';
+
+  @override
+  String get unmute => 'Turn notifications back on';
+
+  @override
+  String get muted => 'Notifications muted';
+
+  @override
+  String get star => 'Star';
+
+  @override
+  String get unstar => 'Remove star';
+
+  @override
+  String get starredText => 'Starred';
+
+  @override
+  String get noArchived =>
+      'No archived conversations.\nAn archived conversation comes back to the list when a new text arrives in it.';
+
+  @override
+  String get noStarred =>
+      'No starred messages.\nPress and hold a text to star it.';
+
+  @override
+  String get conversations => 'Conversations';
+
+  @override
+  String get messages => 'Messages';
+
+  @override
+  String get showingOlder => 'Showing older messages';
+
+  @override
+  String get latest => 'Go to newest';
+
+  @override
   String get nativeMessagesChannel => 'Messages';
 
   @override

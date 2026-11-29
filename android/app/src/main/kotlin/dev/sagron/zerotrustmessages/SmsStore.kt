@@ -3,6 +3,7 @@ package dev.sagron.zerotrustmessages
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.provider.Telephony
 
@@ -19,11 +20,28 @@ object SmsStore {
     /** Conversations, newest first. */
     fun conversations(context: Context): List<Map<String, Any?>> {
         val unread = unreadByThread(context)
-        return try {
+        val rows = try {
             simpleThreads(context, unread)
         } catch (_: Exception) {
             // Some phones don't answer the thread list: build it from the texts.
             threadsFromMessages(context, unread)
+        }
+        val pinned = Marks.threads(context, Marks.PINNED)
+        val archived = Marks.threads(context, Marks.ARCHIVED)
+        val muted = Marks.threads(context, Marks.MUTED)
+        return rows.map { row ->
+            val id = row["threadId"] as Long
+            // A text that came in or went out after the conversation was
+            // archived brings it back to the list. Checked here, so it
+            // also holds for texts another app saved.
+            val archivedAt = archived[id]
+            val back = archivedAt != null && (row["date"] as Long) > archivedAt
+            if (back) Marks.set(context, Marks.ARCHIVED, id, false)
+            row + mapOf(
+                "pinned" to pinned.containsKey(id),
+                "archived" to (archivedAt != null && !back),
+                "muted" to muted.containsKey(id),
+            )
         }
     }
 
@@ -162,29 +180,88 @@ object SmsStore {
             where.append(" AND ${Telephony.Sms.DATE} < ?")
             args.add(before.toString())
         }
+        val stars = Marks.stars(context)
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS, where.toString(), args.toTypedArray(),
             "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC" +
                 " LIMIT ${limit.coerceIn(1, MAX_MESSAGES)} OFFSET ${offset.coerceAtLeast(0)}"
         )?.use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    mapOf(
-                        "id" to c.getLong(0),
-                        "threadId" to c.getLong(1),
-                        "address" to (c.getString(2) ?: ""),
-                        "body" to (c.getString(3) ?: ""),
-                        "date" to c.getLong(4),
-                        "type" to c.getInt(5),
-                        "read" to (c.getInt(6) != 0),
-                        // The SIM it came in on or went out from; -1 when unknown.
-                        "sim" to (if (c.isNull(7)) -1 else c.getInt(7)),
-                        // Delivery report: -1 none asked, 0 delivered, 32 waiting, 64 failed.
-                        "status" to (if (c.isNull(8)) -1 else c.getInt(8)),
-                    )
-                )
-            }
+            while (c.moveToNext()) out.add(textRow(c, stars))
         }
+        return out
+    }
+
+    /** One text, read from a row with [MESSAGE_COLUMNS]. */
+    private fun textRow(c: Cursor, stars: Map<Long, Long>): Map<String, Any?> {
+        val id = c.getLong(0)
+        val date = c.getLong(4)
+        return mapOf(
+            "id" to id,
+            "threadId" to c.getLong(1),
+            "address" to (c.getString(2) ?: ""),
+            "body" to (c.getString(3) ?: ""),
+            "date" to date,
+            "type" to c.getInt(5),
+            "read" to (c.getInt(6) != 0),
+            // The SIM it came in on or went out from; -1 when unknown.
+            "sim" to (if (c.isNull(7)) -1 else c.getInt(7)),
+            // Delivery report: -1 none asked, 0 delivered, 32 waiting, 64 failed.
+            "status" to (if (c.isNull(8)) -1 else c.getInt(8)),
+            "starred" to (stars[id] == date),
+        )
+    }
+
+    /** The most texts one [search] hands over. */
+    const val MAX_SEARCH = 300
+
+    /**
+     * Texts with [query] somewhere in their words, in any conversation,
+     * newest first. Android's message store does the looking; nothing is
+     * copied out of it into an index of the app's own.
+     */
+    fun search(context: Context, query: String, limit: Int): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        val words = query.trim()
+        if (words.isEmpty()) return out
+        // The signs that mean "anything" in a search are looked for as themselves.
+        val like = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val stars = Marks.stars(context)
+        context.contentResolver.query(
+            Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS,
+            "${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'", arrayOf(like),
+            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT ${limit.coerceIn(1, MAX_SEARCH)}"
+        )?.use { c ->
+            while (c.moveToNext()) out.add(textRow(c, stars))
+        }
+        return out
+    }
+
+    /** Starred texts, newest first. A star whose text is gone is dropped. */
+    fun starred(context: Context): List<Map<String, Any?>> {
+        val stars = Marks.stars(context)
+        val out = ArrayList<Map<String, Any?>>()
+        if (stars.isEmpty()) return out
+        val found = HashSet<Long>()
+        // Android limits how many values one question can carry.
+        for (part in stars.keys.chunked(400)) {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS,
+                "${Telephony.Sms._ID} IN (${part.joinToString(",")})", null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val row = textRow(c, stars)
+                    if (row["starred"] == true) {
+                        found.add(row["id"] as Long)
+                        out.add(row)
+                    }
+                }
+            } ?: return out
+        }
+        Marks.dropStars(context, stars.keys.filterNot { it in found })
+        out.sortWith(
+            compareByDescending<Map<String, Any?>> { it["date"] as Long }
+                .thenByDescending { it["id"] as Long }
+        )
         return out
     }
 
@@ -353,15 +430,18 @@ object SmsStore {
         context.contentResolver.delete(
             ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, threadId), null, null
         )
+        Marks.forgetThread(context, threadId)
         true
     } catch (_: Exception) {
         false
     }
 
     fun deleteMessage(context: Context, id: Long): Boolean = try {
-        context.contentResolver.delete(
+        val deleted = context.contentResolver.delete(
             ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), null, null
         ) > 0
+        if (deleted) Marks.dropStars(context, listOf(id))
+        deleted
     } catch (_: Exception) {
         false
     }

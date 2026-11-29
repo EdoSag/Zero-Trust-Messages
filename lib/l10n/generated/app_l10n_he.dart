@@ -239,6 +239,68 @@ class AppL10nHe extends AppL10n {
       'מבקש מהרשת לאשר שכל הודעה ששלחת הגיעה לטלפון השני. פועל כש-ZT Messages היא אפליקציית ברירת המחדל. חלק מהמפעילים לא תומכים בזה.';
 
   @override
+  String get more => 'עוד';
+
+  @override
+  String get archived => 'ארכיון';
+
+  @override
+  String get starred => 'מסומנות בכוכב';
+
+  @override
+  String get pin => 'הצמדה לראש הרשימה';
+
+  @override
+  String get unpin => 'ביטול ההצמדה';
+
+  @override
+  String get pinned => 'מוצמדת';
+
+  @override
+  String get archive => 'העברה לארכיון';
+
+  @override
+  String get unarchive => 'החזרה לרשימה';
+
+  @override
+  String get mute => 'השתקת התראות';
+
+  @override
+  String get unmute => 'הפעלת ההתראות מחדש';
+
+  @override
+  String get muted => 'ההתראות מושתקות';
+
+  @override
+  String get star => 'סימון בכוכב';
+
+  @override
+  String get unstar => 'הסרת הכוכב';
+
+  @override
+  String get starredText => 'מסומנת בכוכב';
+
+  @override
+  String get noArchived =>
+      'אין שיחות בארכיון.\nשיחה שבארכיון חוזרת לרשימה כשמגיעה בה הודעה חדשה.';
+
+  @override
+  String get noStarred =>
+      'אין הודעות מסומנות בכוכב.\nלחיצה ארוכה על הודעה מאפשרת לסמן אותה.';
+
+  @override
+  String get conversations => 'שיחות';
+
+  @override
+  String get messages => 'הודעות';
+
+  @override
+  String get showingOlder => 'מוצגות הודעות ישנות יותר';
+
+  @override
+  String get latest => 'מעבר לחדשות ביותר';
+
+  @override
   String get nativeMessagesChannel => 'הודעות';
 
   @override
