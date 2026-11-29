@@ -156,7 +156,13 @@
   "pictureMessage": "Picture message",
   "notSent": "Not sent",
   "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
-  "@peopleCount": {"placeholders": {"count": {"type": "int"}}},
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "groupPeople": "People in this conversation",
   "groupNeedsDefault": "To write to a group, make ZT Messages your default Messages app.",
   "groupNeedsNumber": "ZT Messages doesn't know your number, so answers may show up outside this group. Add it in Settings.",
@@ -166,12 +172,30 @@
   "addMorePeople": "Add more people, then tap Continue.",
   "yourNumber": "Your number",
   "yourNumberOnSim": "Your number on {sim}",
-  "@yourNumberOnSim": {"placeholders": {"sim": {"type": "String"}}},
+  "@yourNumberOnSim": {
+    "placeholders": {
+      "sim": {
+        "type": "String"
+      }
+    }
+  },
   "yourNumberMissing": "The SIM doesn't say its number. Tap to type it, so group messages land in the right conversation. It stays on this phone.",
   "yourNumberFromSim": "{number}, read from the SIM. It stays on this phone and tells you apart from the others in a group message.",
-  "@yourNumberFromSim": {"placeholders": {"number": {"type": "String"}}},
+  "@yourNumberFromSim": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "yourNumberTyped": "{number}, typed by you. It stays on this phone and tells you apart from the others in a group message. Tap to change.",
-  "@yourNumberTyped": {"placeholders": {"number": {"type": "String"}}},
+  "@yourNumberTyped": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "yourNumberWhy": "A group message lists everyone it went to, you included. Your number lets ZT Messages tell you apart from the others. It stays on this phone.",
   "save": "Save",
   "notAPhoneNumber": "That doesn't look like a phone number.",
@@ -196,13 +220,40 @@
   "scheduleInFuture": "Pick a time that hasn't passed yet.",
   "couldntSchedule": "Couldn't keep the message for later.",
   "whenToday": "today at {time}",
-  "@whenToday": {"placeholders": {"time": {"type": "String"}}},
+  "@whenToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "whenTomorrow": "tomorrow at {time}",
-  "@whenTomorrow": {"placeholders": {"time": {"type": "String"}}},
+  "@whenTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "whenDay": "{day} at {time}",
-  "@whenDay": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+  "@whenDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "scheduledFor": "Goes out {when}",
-  "@scheduledFor": {"placeholders": {"when": {"type": "String"}}},
+  "@scheduledFor": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "scheduledMissed": "Not sent: the phone was off at its time. Tap to send or delete.",
   "scheduledFailed": "Couldn't be sent at its time. Tap to try again.",
   "sendNow": "Send now",
@@ -340,5 +391,67 @@
   "noPrivateTexts": "No texts yet.",
   "nativePrivateMessage": "New private message",
   "nativePrivateNotSent": "A private message wasn't sent",
-  "nativePrivateOpen": "Open ZT Messages to see it."
+  "nativePrivateOpen": "Open ZT Messages to see it.",
+  "block": "Block",
+  "unblock": "Unblock",
+  "blockQuestion": "Block {name}?",
+  "@blockQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockBody": "Their texts will arrive without a notification, under Spam and blocked. Android keeps one list of blocked numbers for the whole phone, so their calls are blocked too.",
+  "blockDeleteToo": "Delete this conversation too",
+  "blockedNow": "Blocked. Their texts are under Spam and blocked.",
+  "unblockedNow": "Unblocked.",
+  "couldntBlock": "Android didn't change the list of blocked numbers.",
+  "needDefaultToBlock": "Only the default Messages app can block numbers. Set ZT Messages as default first.",
+  "blockedBanner": "You blocked this sender. New texts arrive here without a notification.",
+  "spamBanner": "One of your rules caught a text here. New texts arrive without a notification.",
+  "notSpam": "Not spam",
+  "spamAndBlocked": "Spam and blocked",
+  "noSpam": "Nothing here.\nTexts from blocked numbers and texts your rules catch are kept here, without a notification. Nothing is deleted.",
+  "spamProtection": "Spam protection",
+  "spamProtectionBody": "Unknown senders, your own rules and blocked numbers. All on this phone.",
+  "unknownApart": "Keep unknown senders apart",
+  "unknownApartBody": "Conversations with people who aren't in your contacts get a list of their own. They still notify you.",
+  "unknownSenders": "Unknown senders",
+  "unknownSendersCount": "Unknown senders · {count}",
+  "@unknownSendersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noUnknownSenders": "No conversations with unknown senders.",
+  "blockedNumbers": "Blocked numbers",
+  "blockedNumbersBody": "The phone's own list, shared with the Phone app.",
+  "spamRules": "Your rules",
+  "spamRulesBody": "A text a rule catches arrives without a notification and is kept under Spam and blocked. Nothing is deleted, and nothing about your texts leaves this phone. A rule never catches your contacts, people you wrote to, or senders you marked as not spam.",
+  "ruleNames": "Senders that are a name",
+  "ruleNamesBody": "Like \"MyBank\" instead of a number. Banks, couriers and login codes often come this way.",
+  "ruleShortCodes": "Short numbers",
+  "ruleShortCodesBody": "Senders with up to six digits. Login codes and service notices often come this way.",
+  "ruleAbroad": "Numbers from abroad",
+  "ruleAbroadBody": "Numbers with another country code than yours ({code}).",
+  "@ruleAbroadBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleAbroadNeedsNumber": "For this the app needs your own number with its country code. Type it in Settings, under Your number.",
+  "ruleWords": "Words",
+  "ruleWordsBody": "A text with one of these words in it is caught.",
+  "ruleWordHint": "A word or a phrase",
+  "add": "Add",
+  "remove": "Remove",
+  "allowedSenders": "Not spam",
+  "allowedSendersBody": "Senders you marked as not spam. No rule catches them.",
+  "linkFromUnknown": "Link from an unknown sender",
+  "showLink": "Show link"
 }

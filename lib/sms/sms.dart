@@ -16,6 +16,8 @@ class Conversation {
     this.pinned = false,
     this.archived = false,
     this.muted = false,
+    this.blocked = false,
+    this.spam = false,
   });
 
   factory Conversation.fromMap(Map<Object?, Object?> m) => Conversation(
@@ -33,6 +35,8 @@ class Conversation {
     pinned: m['pinned'] == true,
     archived: m['archived'] == true,
     muted: m['muted'] == true,
+    blocked: m['blocked'] == true,
+    spam: m['spam'] == true,
   );
 
   final int threadId;
@@ -57,11 +61,104 @@ class Conversation {
   /// New texts in it arrive without a notification.
   final bool muted;
 
+  /// Its sender is on the phone's list of blocked numbers.
+  final bool blocked;
+
+  /// One of the user's rules caught a text in it.
+  final bool spam;
+
+  /// Unwanted: shown under "Spam and blocked", not in the list. Its new
+  /// texts arrive read and without a notification.
+  bool get junk => blocked || spam;
+
   /// The number to write to, or '' for a group or a conversation Android
   /// kept no number for.
   String get address => addresses.length == 1 ? addresses.first : '';
 
   bool get isGroup => addresses.length > 1;
+}
+
+/// What keeps unwanted texts away, as the user set it. Kept on this
+/// phone, on the Android side: a text mostly arrives while the app is
+/// locked or closed.
+@immutable
+class SpamSettings {
+  const SpamSettings({
+    this.keywords = const <String>[],
+    this.names = false,
+    this.shortCodes = false,
+    this.abroad = false,
+    this.unknownApart = false,
+    this.allowed = const <String>[],
+    this.homeCode = '',
+  });
+
+  factory SpamSettings.fromMap(Map<Object?, Object?> m) => SpamSettings(
+    keywords: <String>[
+      for (final Object? k in (m['keywords'] as List<Object?>?) ?? <Object?>[])
+        if (k is String) k,
+    ],
+    names: m['names'] == true,
+    shortCodes: m['shortCodes'] == true,
+    abroad: m['abroad'] == true,
+    unknownApart: m['unknownApart'] == true,
+    allowed: <String>[
+      for (final Object? k in (m['allowed'] as List<Object?>?) ?? <Object?>[])
+        if (k is String) k,
+    ],
+    homeCode: (m['homeCode'] as String?) ?? '',
+  );
+
+  /// A text with one of these words in it is caught.
+  final List<String> keywords;
+
+  /// Senders that are a name ("MyBank") are caught.
+  final bool names;
+
+  /// Senders with a number of up to six digits are caught.
+  final bool shortCodes;
+
+  /// Numbers of another country than the phone's own are caught.
+  final bool abroad;
+
+  /// People who aren't in the contacts get a list of their own.
+  final bool unknownApart;
+
+  /// Senders the user said are fine: no rule catches them.
+  final List<String> allowed;
+
+  /// The country code of the phone's own number, or '' when it isn't
+  /// known: [abroad] can't tell then.
+  final String homeCode;
+
+  bool get anyRule => keywords.isNotEmpty || names || shortCodes || abroad;
+
+  SpamSettings copyWith({
+    List<String>? keywords,
+    bool? names,
+    bool? shortCodes,
+    bool? abroad,
+    bool? unknownApart,
+    List<String>? allowed,
+  }) => SpamSettings(
+    keywords: keywords ?? this.keywords,
+    names: names ?? this.names,
+    shortCodes: shortCodes ?? this.shortCodes,
+    abroad: abroad ?? this.abroad,
+    unknownApart: unknownApart ?? this.unknownApart,
+    allowed: allowed ?? this.allowed,
+    homeCode: homeCode,
+  );
+
+  /// As the Android side takes it. The phone's country isn't a setting.
+  Map<String, Object?> toMap() => <String, Object?>{
+    'keywords': keywords,
+    'names': names,
+    'shortCodes': shortCodes,
+    'abroad': abroad,
+    'unknownApart': unknownApart,
+    'allowed': allowed,
+  };
 }
 
 /// Where a text stands (`Telephony.Sms.TYPE`).
@@ -997,6 +1094,40 @@ class SmsPlatform {
   Future<void> setMuted(int threadId, bool on) =>
       _setThreadMark(threadId, 'muted', on);
 
+  Future<SpamSettings> spamSettings() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'spamSettings',
+    );
+    return m == null ? const SpamSettings() : SpamSettings.fromMap(m);
+  }
+
+  Future<void> setSpamSettings(SpamSettings settings) =>
+      _call<void>('setSpamSettings', settings.toMap());
+
+  /// Marks a conversation as spam, or says it isn't: its sender
+  /// ([address], '' for a group) is then left alone by every rule.
+  Future<void> setSpam(int threadId, String address, bool on) => _call<void>(
+    'setSpam',
+    <String, Object?>{'threadId': threadId, 'address': address, 'on': on},
+  );
+
+  /// Whether the phone's list of blocked numbers can be changed: only
+  /// the default Messages and Phone apps may.
+  Future<bool> canBlock() async => await _call<bool>('canBlock') ?? false;
+
+  /// Puts [address] on the phone's list of blocked numbers, shared with
+  /// the Phone app, or takes it off. False when Android refused.
+  Future<bool> setBlocked(String address, bool on) async =>
+      await _call<bool>('setBlocked', <String, Object?>{
+        'address': address,
+        'on': on,
+      }) ??
+      false;
+
+  /// Opens Android's own list of blocked numbers.
+  Future<bool> openBlockedNumbers() async =>
+      await _call<bool>('openBlockedNumbers') ?? false;
+
   Future<void> setStarred(SmsMessage message, bool on) =>
       _call<void>('setStarred', <String, Object?>{
         'id': message.id,
@@ -1282,5 +1413,38 @@ class DeliveryReports extends Notifier<bool> {
   Future<void> set(bool on) async {
     state = on;
     await ref.read(smsPlatformProvider).setDeliveryReports(on);
+  }
+}
+
+/// The user's settings against unwanted texts.
+final spamSettingsProvider =
+    NotifierProvider<SpamSettingsNotifier, SpamSettings>(
+      SpamSettingsNotifier.new,
+    );
+
+class SpamSettingsNotifier extends Notifier<SpamSettings> {
+  @override
+  SpamSettings build() {
+    _load();
+    return const SpamSettings();
+  }
+
+  Future<void> _load() async {
+    try {
+      final SpamSettings now = await ref
+          .read(smsPlatformProvider)
+          .spamSettings();
+      if (ref.mounted) state = now;
+    } on Object {
+      // Unreadable: nothing is on.
+    }
+  }
+
+  /// Reads them again: "not spam" adds a sender on the Android side.
+  Future<void> reload() => _load();
+
+  Future<void> set(SpamSettings settings) async {
+    state = settings;
+    await ref.read(smsPlatformProvider).setSpamSettings(settings);
   }
 }

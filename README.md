@@ -177,9 +177,42 @@ Texting (SMS), nothing else yet.
     and a single text can't be deleted from one. Signing out doesn't
     stop it: the phone goes on holding that account's private texts
     until someone signs in to it again.
-- **Blocked numbers.** A text from a number on Android's blocked list is
-  saved as read, with no notification. A picture message from one is not
-  fetched.
+- **Blocking, shared with the Phone app.** "Block" in a conversation's
+  menu (or after pressing and holding it in the list) puts the number on
+  Android's own list of blocked numbers, the same list ZT Phone and the
+  phone's settings use: a number blocked in one is blocked in all. It
+  asks first, and can delete the conversation with it. A text from a
+  blocked number is saved as read, with no notification, and a picture
+  message from one is not fetched. Android lets only the default Phone
+  and Messages apps read and change that list, so blocking needs the
+  default Messages app role.
+- **Spam rules (all off by default).** "Spam protection" in Settings
+  has four rules of the user's own (`Spam.kt`): senders that are a name
+  and not a number, short numbers (six digits or fewer), numbers from
+  another country (it needs the phone's own number with its country
+  code, read from the SIM or typed in Settings), and words to look for.
+  - A text a rule catches is kept like any other, already read and
+    without a notification, and its conversation moves to "Spam and
+    blocked" in the main menu. A rule never deletes anything.
+  - A rule never touches a sender with a name in the contacts, a
+    conversation the user wrote in, or a sender the user marked "Not
+    spam". "Not spam" brings a conversation back to the list and puts
+    its sender on a list of allowed senders, shown on the same page.
+  - Everything is decided on the phone. No number, sender or text is
+    looked up or reported anywhere, and there is no shared spam list.
+  - A picture message is judged by its sender alone: its words aren't
+    known when it arrives.
+- **Unknown senders apart (off by default).** With it on, the list gets
+  two tabs: conversations with people in the contacts (and pinned ones),
+  and everyone else. It only sorts the list: unknown senders still
+  notify.
+- **Links.** A web link in a text (one that starts with `http://`,
+  `https://` or `www.`) is underlined and opens in the browser. The app
+  never fetches a link by itself and shows no previews, so a sender
+  can't learn that a text was seen. In a text from a sender who isn't in
+  the contacts and whom the user never wrote to, links stay plain words
+  under the line "Link from an unknown sender" until "Show link" is
+  tapped.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -194,6 +227,11 @@ Texting (SMS), nothing else yet.
   the backup doesn't run while the app is locked or closed.
 - Picture and group messages can't be made private yet, and a private
   conversation can't schedule a text, pick the SIM or send a picture.
+- One-time codes (copy with a tap, delete after a while) and sorting
+  conversations by kind are the next part of the spam work.
+- The spam rules work on the Android side, which the tests on GitHub
+  don't run: the rules were checked by hand on sample senders, and the
+  app's pages by the tests.
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 

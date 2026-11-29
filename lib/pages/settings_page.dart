@@ -8,6 +8,7 @@ import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/backup_page.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 
@@ -259,6 +260,15 @@ class MessagesSettingsPage extends ConsumerWidget {
         const OwnNumberTiles(),
         const ExactSchedulingTile(),
         const BackupTile(),
+        ListTile(
+          key: const ValueKey<String>('spam-row'),
+          leading: const Icon(Icons.shield_outlined),
+          title: Text(context.l10n.spamProtection),
+          subtitle: Text(context.l10n.spamProtectionBody),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SpamSettingsPage()),
+          ),
+        ),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),

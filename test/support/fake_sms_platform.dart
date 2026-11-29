@@ -392,11 +392,64 @@ class FakeSmsPlatform extends SmsPlatform {
     return canOpenFiles;
   }
 
+  /// What keeps unwanted texts away, as the user set it.
+  SpamSettings spam = const SpamSettings();
+
+  /// Senders put on the phone's list of blocked numbers.
+  final List<String> blockedNumbers = <String>[];
+
+  /// How often Android's own list of blocked numbers was opened.
+  int blockedNumbersOpened = 0;
+
+  @override
+  Future<SpamSettings> spamSettings() async => spam;
+
+  @override
+  Future<void> setSpamSettings(SpamSettings settings) async => spam = settings;
+
+  @override
+  Future<void> setSpam(int threadId, String address, bool on) async {
+    _mark(threadId, spam: on);
+    if (address.isEmpty) return;
+    spam = spam.copyWith(
+      allowed: <String>[
+        for (final String a in spam.allowed)
+          if (a != address) a,
+        if (!on) address,
+      ],
+    );
+  }
+
+  /// Only the default Messages app may change the list.
+  @override
+  Future<bool> canBlock() async => isDefault;
+
+  @override
+  Future<bool> setBlocked(String address, bool on) async {
+    if (!isDefault) return false;
+    blockedNumbers.remove(address);
+    if (on) blockedNumbers.add(address);
+    threads = <Conversation>[
+      for (final Conversation c in threads)
+        c.address == address ? _marked(c, blocked: on) : c,
+    ];
+    return true;
+  }
+
+  @override
+  Future<bool> openBlockedNumbers() async {
+    if (!isDefault) return false;
+    blockedNumbersOpened++;
+    return true;
+  }
+
   Conversation _marked(
     Conversation c, {
     bool? pinned,
     bool? archived,
     bool? muted,
+    bool? blocked,
+    bool? spam,
   }) => Conversation(
     threadId: c.threadId,
     addresses: c.addresses,
@@ -407,13 +460,27 @@ class FakeSmsPlatform extends SmsPlatform {
     pinned: pinned ?? c.pinned,
     archived: archived ?? c.archived,
     muted: muted ?? c.muted,
+    blocked: blocked ?? c.blocked,
+    spam: spam ?? c.spam,
   );
 
-  void _mark(int threadId, {bool? pinned, bool? archived, bool? muted}) {
+  void _mark(
+    int threadId, {
+    bool? pinned,
+    bool? archived,
+    bool? muted,
+    bool? spam,
+  }) {
     threads = <Conversation>[
       for (final Conversation c in threads)
         c.threadId == threadId
-            ? _marked(c, pinned: pinned, archived: archived, muted: muted)
+            ? _marked(
+                c,
+                pinned: pinned,
+                archived: archived,
+                muted: muted,
+                spam: spam,
+              )
             : c,
     ];
   }

@@ -1368,6 +1368,252 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Open ZT Messages to see it.'**
   String get nativePrivateOpen;
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @blockQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String blockQuestion(String name);
+
+  /// No description provided for @blockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Their texts will arrive without a notification, under Spam and blocked. Android keeps one list of blocked numbers for the whole phone, so their calls are blocked too.'**
+  String get blockBody;
+
+  /// No description provided for @blockDeleteToo.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this conversation too'**
+  String get blockDeleteToo;
+
+  /// No description provided for @blockedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked. Their texts are under Spam and blocked.'**
+  String get blockedNow;
+
+  /// No description provided for @unblockedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblocked.'**
+  String get unblockedNow;
+
+  /// No description provided for @couldntBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Android didn\'t change the list of blocked numbers.'**
+  String get couldntBlock;
+
+  /// No description provided for @needDefaultToBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can block numbers. Set ZT Messages as default first.'**
+  String get needDefaultToBlock;
+
+  /// No description provided for @blockedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked this sender. New texts arrive here without a notification.'**
+  String get blockedBanner;
+
+  /// No description provided for @spamBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your rules caught a text here. New texts arrive without a notification.'**
+  String get spamBanner;
+
+  /// No description provided for @notSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Not spam'**
+  String get notSpam;
+
+  /// No description provided for @spamAndBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam and blocked'**
+  String get spamAndBlocked;
+
+  /// No description provided for @noSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.\nTexts from blocked numbers and texts your rules catch are kept here, without a notification. Nothing is deleted.'**
+  String get noSpam;
+
+  /// No description provided for @spamProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam protection'**
+  String get spamProtection;
+
+  /// No description provided for @spamProtectionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders, your own rules and blocked numbers. All on this phone.'**
+  String get spamProtectionBody;
+
+  /// No description provided for @unknownApart.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep unknown senders apart'**
+  String get unknownApart;
+
+  /// No description provided for @unknownApartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations with people who aren\'t in your contacts get a list of their own. They still notify you.'**
+  String get unknownApartBody;
+
+  /// No description provided for @unknownSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders'**
+  String get unknownSenders;
+
+  /// No description provided for @unknownSendersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders · {count}'**
+  String unknownSendersCount(int count);
+
+  /// No description provided for @noUnknownSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations with unknown senders.'**
+  String get noUnknownSenders;
+
+  /// No description provided for @blockedNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked numbers'**
+  String get blockedNumbers;
+
+  /// No description provided for @blockedNumbersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s own list, shared with the Phone app.'**
+  String get blockedNumbersBody;
+
+  /// No description provided for @spamRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rules'**
+  String get spamRules;
+
+  /// No description provided for @spamRulesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text a rule catches arrives without a notification and is kept under Spam and blocked. Nothing is deleted, and nothing about your texts leaves this phone. A rule never catches your contacts, people you wrote to, or senders you marked as not spam.'**
+  String get spamRulesBody;
+
+  /// No description provided for @ruleNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders that are a name'**
+  String get ruleNames;
+
+  /// No description provided for @ruleNamesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Like \"MyBank\" instead of a number. Banks, couriers and login codes often come this way.'**
+  String get ruleNamesBody;
+
+  /// No description provided for @ruleShortCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Short numbers'**
+  String get ruleShortCodes;
+
+  /// No description provided for @ruleShortCodesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders with up to six digits. Login codes and service notices often come this way.'**
+  String get ruleShortCodesBody;
+
+  /// No description provided for @ruleAbroad.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers from abroad'**
+  String get ruleAbroad;
+
+  /// No description provided for @ruleAbroadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers with another country code than yours ({code}).'**
+  String ruleAbroadBody(String code);
+
+  /// No description provided for @ruleAbroadNeedsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'For this the app needs your own number with its country code. Type it in Settings, under Your number.'**
+  String get ruleAbroadNeedsNumber;
+
+  /// No description provided for @ruleWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get ruleWords;
+
+  /// No description provided for @ruleWordsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text with one of these words in it is caught.'**
+  String get ruleWordsBody;
+
+  /// No description provided for @ruleWordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A word or a phrase'**
+  String get ruleWordHint;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @allowedSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Not spam'**
+  String get allowedSenders;
+
+  /// No description provided for @allowedSendersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders you marked as not spam. No rule catches them.'**
+  String get allowedSendersBody;
+
+  /// No description provided for @linkFromUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Link from an unknown sender'**
+  String get linkFromUnknown;
+
+  /// No description provided for @showLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Show link'**
+  String get showLink;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

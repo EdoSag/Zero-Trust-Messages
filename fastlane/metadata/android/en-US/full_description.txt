@@ -14,6 +14,11 @@ WHAT IT DOES
 • Send later: write a message now and pick when it goes out. It waits encrypted on your phone and goes out at its time, even while the app is locked.
 • Encrypted backup, off until you turn it on: keeps your texts in your account, sealed on your phone with a key only you hold, and brings them back on a new phone.
 • Private conversations: move a person's texts out of the phone's shared message store into your account, sealed with a key only you hold. They show only behind the app's lock, and their notifications hide the name and the words. Your carrier and the other person still have the messages.
+• Block a number: it goes on your phone's own blocked list, shared with your Phone app.
+• Spam rules you choose, all off until you turn them on: senders that are a name, short numbers, numbers from abroad, and words you pick. Caught texts are kept quietly under "Spam and blocked", never deleted. People in your contacts and people you wrote to are never caught.
+• Unknown senders can get a tab of their own.
+• Links from unknown senders stay plain words until you tap "Show link". The app never loads link previews.
+• Everything about spam is decided on your phone. Nothing is looked up or reported anywhere.
 • Your other texts stay in Android's own store. Nothing is uploaded unless you turn the backup on or make a conversation private.
 
 NOT YET

@@ -3,8 +3,8 @@ package dev.sagron.zerotrustmessages
 import android.content.Context
 
 /**
- * What the user marked: conversations pinned to the top, archived or
- * muted, and starred texts. Android's message store has no place for
+ * What the user marked: conversations pinned to the top, archived,
+ * muted or marked as spam, and starred texts. Android's message store has no place for
  * these, so they are kept in the app's own storage on this phone. Only
  * the numbers Android gave the conversations and texts are kept: no
  * names, no phone numbers and no words.
@@ -16,7 +16,14 @@ object Marks {
     const val PINNED = "pinned"
     const val ARCHIVED = "archived"
     const val MUTED = "muted"
-    val THREAD_KINDS = setOf(PINNED, ARCHIVED, MUTED)
+
+    /**
+     * A conversation with unwanted texts: one of the user's rules caught
+     * a text in it, or the user said so. It is shown apart from the
+     * list, and new texts in it arrive read and without a notification.
+     */
+    const val SPAM = "spam"
+    val THREAD_KINDS = setOf(PINNED, ARCHIVED, MUTED, SPAM)
 
     private const val STARRED = "starred"
     private const val FILE = "zt_messages_marks"

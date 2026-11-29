@@ -287,6 +287,52 @@ class MainActivity : FlutterFragmentActivity() {
                         if (on && kind == Marks.MUTED) MessageNotifications.cancel(this, threadId)
                         result.success(null)
                     }
+                    "spamSettings" -> offMain(result) { Spam.settings(applicationContext) }
+                    "setSpamSettings" -> {
+                        val values = call.arguments as? Map<*, *> ?: emptyMap<Any?, Any?>()
+                        Spam.set(
+                            applicationContext,
+                            values.entries.associate { (it.key as? String ?: "") to it.value },
+                        )
+                        result.success(null)
+                    }
+                    "setSpam" -> {
+                        // Marked by the user, or "not spam": the sender is
+                        // then one the rules leave alone from now on.
+                        val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
+                        val address = call.argument<String>("address") ?: ""
+                        val on = call.argument<Boolean>("on") ?: false
+                        Marks.set(this, Marks.SPAM, threadId, on)
+                        if (address.isNotEmpty()) Spam.allow(applicationContext, address, !on)
+                        if (on) MessageNotifications.cancel(this, threadId)
+                        result.success(null)
+                    }
+                    "canBlock" -> offMain(result) { Blocking.can(applicationContext) }
+                    "setBlocked" -> {
+                        val address = call.argument<String>("address") ?: ""
+                        val on = call.argument<Boolean>("on") ?: false
+                        offMain(result) {
+                            val done = if (on) {
+                                Blocking.block(applicationContext, address)
+                            } else {
+                                Blocking.unblock(applicationContext, address)
+                            }
+                            // The list of conversations reads again.
+                            if (done) main.post(changed)
+                            done
+                        }
+                    }
+                    "openBlockedNumbers" -> {
+                        val intent = Blocking.settings(this)
+                        result.success(
+                            intent != null && try {
+                                startActivity(intent)
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
+                        )
+                    }
                     "setStarred" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
                         val date = (call.argument<Number>("date") ?: 0).toLong()

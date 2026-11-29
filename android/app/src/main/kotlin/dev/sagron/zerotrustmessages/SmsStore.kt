@@ -29,6 +29,8 @@ object SmsStore {
         val pinned = Marks.threads(context, Marks.PINNED)
         val archived = Marks.threads(context, Marks.ARCHIVED)
         val muted = Marks.threads(context, Marks.MUTED)
+        val spam = Marks.threads(context, Marks.SPAM)
+        val blocked = Blocking.keys(context)
         return rows.map { row ->
             val id = row["threadId"] as Long
             // A text that came in or went out after the conversation was
@@ -41,6 +43,10 @@ object SmsStore {
                 "pinned" to pinned.containsKey(id),
                 "archived" to (archivedAt != null && !back),
                 "muted" to muted.containsKey(id),
+                "spam" to spam.containsKey(id),
+                // A group is never blocked as a whole.
+                "blocked" to ((row["addresses"] as? List<*>)?.singleOrNull()
+                    ?.let { Spam.senderKey(it as? String ?: "") in blocked } ?: false),
             )
         }
     }
