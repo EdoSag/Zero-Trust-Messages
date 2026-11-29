@@ -213,6 +213,11 @@ abstract final class ChatTables {
   static const String preKeys = 'zt_chat_prekeys';
   static const String identityOf = 'zt_chat_identity';
   static const String fetchKeys = 'zt_chat_fetch_keys';
+
+  // The relay (chat_relay.dart).
+  static const String queue = 'zt_chat_queue';
+  static const String bells = 'zt_chat_bells';
+  static const String send = 'zt_chat_send';
 }
 
 class SupabaseChatDirectory implements ChatDirectory {

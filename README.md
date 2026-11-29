@@ -267,6 +267,30 @@ Texting (SMS), nothing else yet.
   - Turning it off takes the phone off the list and deletes its keys.
     Signing out keeps them for the same account; another account on the
     phone starts without.
+- **Private chat, second step: the relay (not used by the app yet).**
+  The server part that carries sealed messages from one phone to another
+  (`supabase/migrations/20261129200000_chat_relay.sql`,
+  `lib/chat/chat_relay.dart`, `lib/chat/chat_inbox.dart`):
+  - A message is sealed on the sender's phone once for each phone of the
+    recipient, and sent to all of them in one call, or to none: when the
+    sender's picture of those phones is out of date (one left out, one
+    gone, one set up again) nothing is stored and the answer says which
+    phones to fix, so a phone is never silently skipped.
+  - It waits until the phone it is for takes it, and is then deleted.
+    Only the recipient's account reads it; nobody, the sender included,
+    can change it. A phone that leaves the list takes its waiting
+    messages with it; what nobody took is deleted after 30 days.
+  - A phone with the app open hears at once that something new waits:
+    the server rings the account's "bell" (one row with a time, read
+    only by that account, over Supabase Realtime), and the phone then
+    fetches. The messages themselves are announced to nobody.
+  - The inbox hands messages to the app one at a time, in the order they
+    were sent, and has the relay delete each one only once the app has
+    it safely; one the app can't take now stays, with the ones after it.
+  - Limits: 2000 sealed messages an hour per account, and at most 1000
+    waiting from one account for one phone.
+  - What the server sees: which account and phone a message is from and
+    for, when it was sent and how long it is. Never what it says.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -287,10 +311,10 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** can't send or read a message yet: only its keys are
-  there (above). Next come the relay that passes sealed messages on, the
-  conversations themselves, comparing keys with a person, and finding
-  each other.
+- **Private chat** can't send or read a message yet: its keys and the
+  relay are there (above). Next come waking a closed app when a message
+  waits (without Google's push service), the conversations themselves,
+  comparing keys with a person, and finding each other.
 - The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
   Signal's library inside the built app haven't run on a phone yet. The
   keys themselves are tested with the real library on the build machine.
@@ -315,7 +339,8 @@ Texting (SMS), nothing else yet.
 - `lib/contacts/`: the read-only copy of ZT Contacts.
 - Private chat is a module of its own, so it can move into
   Zero-Trust-Core when a second app needs it: `lib/chat/` (the keys'
-  controller, the list on the server, the settings page),
+  controller, the list on the server, the relay and the inbox, the
+  settings page),
   `android/…/chat/` (Signal's library, behind the `zt_messages/chat`
   channel) and `supabase/` (its tables and their tests). The tables are
   not in the core yet, so the shared release checks don't build them;
