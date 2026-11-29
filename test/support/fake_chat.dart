@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
+import 'package:zerotrust_messages/chat/chat_relay.dart';
 
 /// A phone's chat keys without Signal's library: the same calls and the
 /// same shapes, with made-up keys. (The real keys are tested where the
@@ -186,6 +189,19 @@ class FakeChatServer {
   bool loseNextUploadAnswer = false;
   int calls = 0;
 
+  /// The relay: sealed messages waiting, and who listens for the bell.
+  final List<FakeQueued> queue = <FakeQueued>[];
+  final Map<String, List<void Function()>> listeners =
+      <String, List<void Function()>>{};
+  int _nextMessage = 0;
+
+  /// What the relay's calls fail with, when set (the key list goes on).
+  ChatRelayProblem? relayFailing;
+
+  /// The next "taken" is lost on the way: the messages stay.
+  bool loseNextTaken = false;
+  DateTime now = DateTime.utc(2026, 11, 29, 12);
+
   void use() {
     calls++;
     final ChatDirectoryProblem? problem = failing;
@@ -328,4 +344,144 @@ class FakeChatDirectory implements ChatDirectory {
   @override
   Future<ChatPeerKeys?> fetchKeys(String userId) async =>
       _peer(userId, take: true);
+}
+
+/// One sealed message waiting on the fake relay.
+class FakeQueued {
+  FakeQueued(this.toUser, this.toDevice, this.message);
+
+  final String toUser;
+  final int toDevice;
+  final ChatIncoming message;
+}
+
+/// The relay, on the same [FakeChatServer] as the key list. It follows
+/// the rules of the real one (supabase/migrations/): only a listed phone
+/// sends, every phone of the recipient gets its message or none does,
+/// only the recipient reads and takes.
+class FakeChatRelay implements ChatRelay {
+  FakeChatRelay(this.server, this.userId);
+
+  final FakeChatServer server;
+
+  @override
+  String? userId;
+
+  void _use() {
+    final ChatRelayProblem? problem = server.relayFailing;
+    if (problem != null) throw ChatRelayException(problem);
+  }
+
+  @override
+  Future<ChatSendResult> send({
+    required String to,
+    required int fromDevice,
+    required List<ChatOutgoing> messages,
+  }) async {
+    _use();
+    final String me = userId!;
+    if (!(server.devices[me]?.containsKey(fromDevice) ?? false)) {
+      throw const ChatRelayException(ChatRelayProblem.noDevice);
+    }
+    final Map<int, FakeChatRow> theirs = <int, FakeChatRow>{
+      ...?server.devices[to],
+    };
+    if (to == me) theirs.remove(fromDevice);
+    final Set<int> given = <int>{
+      for (final ChatOutgoing m in messages) m.deviceId,
+    };
+    final List<int> missing = <int>[
+      for (final int id in theirs.keys)
+        if (!given.contains(id)) id,
+    ]..sort();
+    final List<int> extra = <int>[
+      for (final int id in given)
+        if (!theirs.containsKey(id)) id,
+    ]..sort();
+    final List<int> stale = <int>[
+      for (final ChatOutgoing m in messages)
+        if (theirs[m.deviceId] case final FakeChatRow row
+            when row.device.registrationId != m.registrationId)
+          m.deviceId,
+    ]..sort();
+    if (missing.isNotEmpty || extra.isNotEmpty || stale.isNotEmpty) {
+      return ChatSendResult(
+        ok: false,
+        missing: missing,
+        extra: extra,
+        stale: stale,
+        gone: !server.accounts.containsKey(to),
+      );
+    }
+    for (final ChatOutgoing m in messages) {
+      server.queue.add(
+        FakeQueued(
+          to,
+          m.deviceId,
+          ChatIncoming(
+            id: ++server._nextMessage,
+            fromUser: me,
+            fromDevice: fromDevice,
+            body: m.body,
+            at: server.now,
+          ),
+        ),
+      );
+    }
+    if (messages.isNotEmpty) {
+      for (final void Function() ring in <void Function()>[
+        ...?server.listeners[to],
+      ]) {
+        ring();
+      }
+    }
+    return ChatSendResult(ok: true, sent: messages.length, at: server.now);
+  }
+
+  @override
+  Future<List<ChatIncoming>> waiting(int deviceId, {int limit = 100}) async {
+    _use();
+    return <ChatIncoming>[
+      for (final FakeQueued q in server.queue)
+        if (q.toUser == userId && q.toDevice == deviceId) q.message,
+    ].take(limit).toList();
+  }
+
+  @override
+  Future<void> taken(List<int> ids) async {
+    _use();
+    if (server.loseNextTaken) {
+      server.loseNextTaken = false;
+      throw const ChatRelayException(ChatRelayProblem.failed);
+    }
+    server.queue.removeWhere(
+      (FakeQueued q) => q.toUser == userId && ids.contains(q.message.id),
+    );
+  }
+
+  @override
+  Future<void> Function() listen(void Function() onBell) {
+    final List<void Function()> mine = server.listeners.putIfAbsent(
+      userId!,
+      () => <void Function()>[],
+    );
+    mine.add(onBell);
+    // Connected: the real relay rings once when listening starts.
+    scheduleMicrotask(() {
+      if (mine.contains(onBell)) onBell();
+    });
+    return () async {
+      mine.remove(onBell);
+    };
+  }
+
+  /// The connection dropped and came back: like the real relay, the
+  /// listeners are rung once.
+  void reconnect() {
+    for (final void Function() ring in <void Function()>[
+      ...?server.listeners[userId],
+    ]) {
+      ring();
+    }
+  }
 }
