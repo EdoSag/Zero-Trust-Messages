@@ -104,6 +104,11 @@ object Spam {
     private const val SHORT_CODES = "shortCodes"
     private const val ABROAD = "abroad"
     private const val UNKNOWN_APART = "unknownApart"
+
+    // Two choices that aren't about spam and are kept with it: both are
+    // about what the list of conversations shows.
+    private const val CATEGORIES = "categories"
+    private const val DELETE_CODES = "deleteCodes"
     private const val ALLOWED = "allowed"
 
     /** The most digits a short code has. */
@@ -154,6 +159,8 @@ object Spam {
             "shortCodes" to p.getBoolean(SHORT_CODES, false),
             "abroad" to p.getBoolean(ABROAD, false),
             "unknownApart" to p.getBoolean(UNKNOWN_APART, false),
+            "categories" to p.getBoolean(CATEGORIES, false),
+            "deleteCodes" to p.getBoolean(DELETE_CODES, false),
             "allowed" to allowed(context),
             // "" when the phone's own country isn't known: the rule for
             // numbers from abroad can't tell then, and the app says so.
@@ -166,8 +173,13 @@ object Spam {
         val edit = prefs(context).edit()
         for ((key, value) in values) {
             when (key) {
-                NAMES, SHORT_CODES, ABROAD, UNKNOWN_APART ->
+                NAMES, SHORT_CODES, ABROAD, UNKNOWN_APART, CATEGORIES ->
                     edit.putBoolean(key, value == true)
+                DELETE_CODES -> {
+                    edit.putBoolean(key, value == true)
+                    // Off: the texts that waited to be deleted stay.
+                    if (value != true) Codes.forget(context)
+                }
                 KEYWORDS -> {
                     val words = (value as? List<*>).orEmpty()
                         .mapNotNull { (it as? String)?.trim()?.takeIf { w -> w.isNotEmpty() } }
@@ -184,6 +196,9 @@ object Spam {
         }
         edit.apply()
     }
+
+    /** Whether texts with a one-time code are deleted a day later. Off by default. */
+    fun deleteCodes(context: Context): Boolean = prefs(context).getBoolean(DELETE_CODES, false)
 
     /** The user said [address] is fine ([on]) or took that back. */
     fun allow(context: Context, address: String, on: Boolean) {
@@ -247,14 +262,24 @@ object Spam {
         return null
     }
 
-    /** Whether the user ever wrote in this conversation. */
+    /**
+     * Whether the user ever wrote in this conversation: a text, or a
+     * picture message, which Android keeps in a store of its own.
+     */
     private fun wroteIn(context: Context, threadId: Long): Boolean = try {
-        context.contentResolver.query(
+        val text = context.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms._ID),
             "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.TYPE} = ?",
             arrayOf(threadId.toString(), Telephony.Sms.MESSAGE_TYPE_SENT.toString()),
             "${Telephony.Sms._ID} DESC LIMIT 1"
+        )?.use { it.moveToFirst() } ?: false
+        text || context.contentResolver.query(
+            Telephony.Mms.CONTENT_URI,
+            arrayOf(Telephony.Mms._ID),
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.MESSAGE_BOX} = ?",
+            arrayOf(threadId.toString(), Telephony.Mms.MESSAGE_BOX_SENT.toString()),
+            "${Telephony.Mms._ID} DESC LIMIT 1"
         )?.use { it.moveToFirst() } ?: false
     } catch (_: Exception) {
         // Not known: the sender is taken for one the user wrote to, so a

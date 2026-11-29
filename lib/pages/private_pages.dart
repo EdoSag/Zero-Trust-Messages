@@ -663,6 +663,7 @@ class _PrivateThreadPageState extends ConsumerState<PrivateThreadPage> {
                 date: date,
                 box: SmsBox.fromAndroid(type),
               ),
+              onCopyCode: (String code) => copyCode(context, ref, code),
               onLongPress: () => _copy(t),
             ),
           ],

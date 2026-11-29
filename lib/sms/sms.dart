@@ -89,6 +89,8 @@ class SpamSettings {
     this.shortCodes = false,
     this.abroad = false,
     this.unknownApart = false,
+    this.categories = false,
+    this.deleteCodes = false,
     this.allowed = const <String>[],
     this.homeCode = '',
   });
@@ -102,6 +104,8 @@ class SpamSettings {
     shortCodes: m['shortCodes'] == true,
     abroad: m['abroad'] == true,
     unknownApart: m['unknownApart'] == true,
+    categories: m['categories'] == true,
+    deleteCodes: m['deleteCodes'] == true,
     allowed: <String>[
       for (final Object? k in (m['allowed'] as List<Object?>?) ?? <Object?>[])
         if (k is String) k,
@@ -124,6 +128,13 @@ class SpamSettings {
   /// People who aren't in the contacts get a list of their own.
   final bool unknownApart;
 
+  /// The list gets tabs by kind (personal, transactions, codes, offers).
+  /// Not about spam; kept here with the list's other choices.
+  final bool categories;
+
+  /// Texts with a one-time code are deleted a day after they arrive.
+  final bool deleteCodes;
+
   /// Senders the user said are fine: no rule catches them.
   final List<String> allowed;
 
@@ -139,6 +150,8 @@ class SpamSettings {
     bool? shortCodes,
     bool? abroad,
     bool? unknownApart,
+    bool? categories,
+    bool? deleteCodes,
     List<String>? allowed,
   }) => SpamSettings(
     keywords: keywords ?? this.keywords,
@@ -146,6 +159,8 @@ class SpamSettings {
     shortCodes: shortCodes ?? this.shortCodes,
     abroad: abroad ?? this.abroad,
     unknownApart: unknownApart ?? this.unknownApart,
+    categories: categories ?? this.categories,
+    deleteCodes: deleteCodes ?? this.deleteCodes,
     allowed: allowed ?? this.allowed,
     homeCode: homeCode,
   );
@@ -157,6 +172,8 @@ class SpamSettings {
     'shortCodes': shortCodes,
     'abroad': abroad,
     'unknownApart': unknownApart,
+    'categories': categories,
+    'deleteCodes': deleteCodes,
     'allowed': allowed,
   };
 }
@@ -1127,6 +1144,18 @@ class SmsPlatform {
   /// Opens Android's own list of blocked numbers.
   Future<bool> openBlockedNumbers() async =>
       await _call<bool>('openBlockedNumbers') ?? false;
+
+  /// Puts a one-time code on the clipboard, marked as sensitive so
+  /// Android doesn't show it in its "copied" preview. `copied` is false
+  /// when Android refused; `said` is true when Android says "copied"
+  /// itself (13 and later), so the app needn't.
+  Future<({bool copied, bool said})> copyCode(String code) async {
+    final Map<Object?, Object?>? answer = await _call<Map<Object?, Object?>>(
+      'copyCode',
+      <String, Object?>{'code': code},
+    );
+    return (copied: answer?['copied'] == true, said: answer?['said'] == true);
+  }
 
   Future<void> setStarred(SmsMessage message, bool on) =>
       _call<void>('setStarred', <String, Object?>{

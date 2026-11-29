@@ -18,6 +18,8 @@ WHAT IT DOES
 • Spam rules you choose, all off until you turn them on: senders that are a name, short numbers, numbers from abroad, and words you pick. Caught texts are kept quietly under "Spam and blocked", never deleted. People in your contacts and people you wrote to are never caught.
 • Unknown senders can get a tab of their own.
 • Links from unknown senders stay plain words until you tap "Show link". The app never loads link previews.
+• One-time codes: copy the code with one tap, from the notification or the conversation. If you like, texts with a code are deleted a day later.
+• Tabs by kind, if you turn them on: Personal, Transactions, Codes and Offers.
 • Everything about spam is decided on your phone. Nothing is looked up or reported anywhere.
 • Your other texts stay in Android's own store. Nothing is uploaded unless you turn the backup on or make a conversation private.
 

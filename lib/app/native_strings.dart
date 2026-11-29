@@ -24,6 +24,8 @@ Map<String, String> nativeStrings(AppL10n l) => <String, String>{
   'nativePrivateMessage': l.nativePrivateMessage,
   'nativePrivateNotSent': l.nativePrivateNotSent,
   'nativePrivateOpen': l.nativePrivateOpen,
+  'nativeCopyCode': l.nativeCopyCode,
+  'nativeCodeCopied': l.codeCopied,
 };
 
 /// Sends [nativeStrings] to Android whenever the app's language changes.

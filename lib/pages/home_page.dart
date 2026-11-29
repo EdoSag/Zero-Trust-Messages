@@ -10,6 +10,7 @@ import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/kinds.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
@@ -122,6 +123,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// The list of unknown senders is on show, not the main one.
   bool _unknown = false;
 
+  /// The kind picked in the tabs by kind; null shows all.
+  TextKind? _kind;
+
   @override
   void initState() {
     super.initState();
@@ -153,6 +157,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     final bool searching = _query.isNotEmpty;
     final bool apart = ref.watch(
       spamSettingsProvider.select((SpamSettings s) => s.unknownApart),
+    );
+    final bool sorted = ref.watch(
+      spamSettingsProvider.select((SpamSettings s) => s.categories),
     );
     return Scaffold(
       appBar: AppBar(
@@ -228,9 +235,15 @@ class _HomePageState extends ConsumerState<HomePage> {
               unknown: _unknown,
               onPicked: (bool unknown) => setState(() => _unknown = unknown),
             ),
+          if (sorted && !searching)
+            _KindPicker(
+              kind: _kind,
+              onPicked: (TextKind? kind) => setState(() => _kind = kind),
+            ),
           Expanded(
             child: ConversationList(
               query: _query,
+              kind: sorted ? _kind : null,
               folder: apart && _unknown
                   ? ConversationFolder.unknown
                   : ConversationFolder.inbox,
@@ -351,13 +364,53 @@ class _FolderPicker extends ConsumerWidget {
   }
 }
 
+/// The tabs by kind above the list: all, and one for each [TextKind].
+/// They scroll sideways on a narrow phone.
+class _KindPicker extends StatelessWidget {
+  const _KindPicker({required this.kind, required this.onPicked});
+
+  final TextKind? kind;
+  final ValueChanged<TextKind?> onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppL10n l = context.l10n;
+    Widget chip(TextKind? k, String label) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ChoiceChip(
+        key: ValueKey<String>('kind-${k?.name ?? 'all'}'),
+        label: Text(label),
+        selected: kind == k,
+        onSelected: (_) => onPicked(k),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 0),
+      child: Row(
+        children: <Widget>[
+          chip(null, l.kindAll),
+          chip(TextKind.personal, l.kindPersonal),
+          chip(TextKind.transactions, l.kindTransactions),
+          chip(TextKind.codes, l.kindCodes),
+          chip(TextKind.offers, l.kindOffers),
+        ],
+      ),
+    );
+  }
+}
+
 class ConversationList extends ConsumerWidget {
   const ConversationList({
     super.key,
     this.query = '',
     this.archived = false,
     this.folder,
+    this.kind,
   });
+
+  /// Only conversations of this kind are listed; null lists all.
+  final TextKind? kind;
 
   /// What is searched for. With it, every conversation is looked
   /// through, whatever its folder, and so are the words of every text.
@@ -396,11 +449,30 @@ class ConversationList extends ConsumerWidget {
     final bool apart = ref.watch(
       spamSettingsProvider.select((SpamSettings s) => s.unknownApart),
     );
-    final List<Conversation> shown = listedConversations(
+    final List<Conversation> inFolder = listedConversations(
       all,
       folder: f,
       known: apart ? (Conversation c) => isKnown(c, names) : null,
     );
+    final List<Conversation> shown = kind == null
+        ? inFolder
+        : <Conversation>[
+            for (final Conversation c in inFolder)
+              if (Kinds.of(
+                    c,
+                    known: c.addresses.any(
+                      (String a) => names.nameOf(a) != null,
+                    ),
+                  ) ==
+                  kind)
+                c,
+          ];
+    if (shown.isEmpty && inFolder.isNotEmpty) {
+      return EmptyNote(
+        icon: Icons.label_outline,
+        text: context.l10n.nothingOfKind,
+      );
+    }
     if (shown.isEmpty) {
       return switch (f) {
         ConversationFolder.archived => EmptyNote(

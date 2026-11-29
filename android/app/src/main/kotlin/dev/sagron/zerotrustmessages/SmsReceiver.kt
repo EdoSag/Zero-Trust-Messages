@@ -63,10 +63,18 @@ class SmsReceiver : BroadcastReceiver() {
                 val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
                     ?: SmsStore.threadIdFor(app, address)
                 if (spam && threadId != null) Marks.set(app, Marks.SPAM, threadId, true)
+                // A one-time code: copied from the notification with a
+                // tap, and deleted a day later if the user asked for it.
+                val code = Codes.find(body)
+                if (code != null) {
+                    saved?.lastPathSegment?.toLongOrNull()?.let { Codes.note(app, it) }
+                }
+                // Codes whose day has passed go now: there is no timer.
+                Codes.sweep(app)
                 if (!quiet) {
                     // A muted conversation gets the text without a notification.
                     if (threadId == null || !Marks.has(app, Marks.MUTED, threadId)) {
-                        MessageNotifications.showReceived(app, threadId, address, body)
+                        MessageNotifications.showReceived(app, threadId, address, body, code = code)
                     }
                 }
             } finally {

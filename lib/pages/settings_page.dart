@@ -200,6 +200,45 @@ class BackupTile extends ConsumerWidget {
   );
 }
 
+/// Two choices about what the list holds: tabs by kind, and deleting
+/// one-time codes a day after they arrive. Both are off by default.
+class KindAndCodeTiles extends ConsumerWidget {
+  const KindAndCodeTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      SwitchListTile(
+        key: const ValueKey<String>('sort-by-kind'),
+        secondary: const Icon(Icons.label_outline),
+        title: Text(context.l10n.sortByKind),
+        subtitle: Text(context.l10n.sortByKindBody),
+        isThreeLine: true,
+        value: ref.watch(
+          spamSettingsProvider.select((SpamSettings s) => s.categories),
+        ),
+        onChanged: (bool on) => ref
+            .read(spamSettingsProvider.notifier)
+            .set(ref.read(spamSettingsProvider).copyWith(categories: on)),
+      ),
+      SwitchListTile(
+        key: const ValueKey<String>('delete-codes'),
+        secondary: const Icon(Icons.auto_delete_outlined),
+        title: Text(context.l10n.deleteCodes),
+        subtitle: Text(context.l10n.deleteCodesBody),
+        isThreeLine: true,
+        value: ref.watch(
+          spamSettingsProvider.select((SpamSettings s) => s.deleteCodes),
+        ),
+        onChanged: (bool on) => ref
+            .read(spamSettingsProvider.notifier)
+            .set(ref.read(spamSettingsProvider).copyWith(deleteCodes: on)),
+      ),
+    ],
+  );
+}
+
 /// The shared Zero-Trust settings screen, with Messages' own rows.
 class MessagesSettingsPage extends ConsumerWidget {
   const MessagesSettingsPage({super.key});
@@ -269,6 +308,7 @@ class MessagesSettingsPage extends ConsumerWidget {
             MaterialPageRoute<void>(builder: (_) => const SpamSettingsPage()),
           ),
         ),
+        const KindAndCodeTiles(),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),

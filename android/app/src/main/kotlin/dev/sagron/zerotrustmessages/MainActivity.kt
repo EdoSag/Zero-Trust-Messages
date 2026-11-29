@@ -144,6 +144,10 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onResume() {
         super.onResume()
         observe()
+        // One-time codes whose day has passed, if the user asked for
+        // them to be deleted. The list hears of it by itself.
+        val app = applicationContext
+        Thread { Codes.sweep(app) }.start()
     }
 
     override fun onDestroy() {
@@ -308,6 +312,16 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "canBlock" -> offMain(result) { Blocking.can(applicationContext) }
+                    "copyCode" -> {
+                        val code = call.argument<String>("code") ?: ""
+                        result.success(
+                            mapOf(
+                                "copied" to (code.isNotEmpty() && Codes.copy(applicationContext, code)),
+                                // Android 13 and later say so themselves.
+                                "said" to Codes.saysCopied,
+                            )
+                        )
+                    }
                     "setBlocked" -> {
                         val address = call.argument<String>("address") ?: ""
                         val on = call.argument<Boolean>("on") ?: false

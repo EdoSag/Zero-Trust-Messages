@@ -931,4 +931,47 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get showLink => 'Show link';
+
+  @override
+  String copyCode(String code) {
+    return 'Copy $code';
+  }
+
+  @override
+  String get codeCopied => 'Code copied';
+
+  @override
+  String get nativeCopyCode => 'Copy %s';
+
+  @override
+  String get kindAll => 'All';
+
+  @override
+  String get kindPersonal => 'Personal';
+
+  @override
+  String get kindTransactions => 'Transactions';
+
+  @override
+  String get kindCodes => 'Codes';
+
+  @override
+  String get kindOffers => 'Offers';
+
+  @override
+  String get nothingOfKind => 'No conversations of this kind.';
+
+  @override
+  String get sortByKind => 'Sort conversations by kind';
+
+  @override
+  String get sortByKindBody =>
+      'Adds tabs above the list: Personal, Transactions, Codes and Offers. Decided on this phone, by the newest text of each conversation.';
+
+  @override
+  String get deleteCodes => 'Delete one-time codes after a day';
+
+  @override
+  String get deleteCodesBody =>
+      'A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.';
 }

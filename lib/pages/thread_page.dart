@@ -14,6 +14,7 @@ import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/codes.dart';
 import 'package:zerotrust_messages/util/links.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
@@ -1019,6 +1020,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                   names.nameOf(m.address) == null &&
                   !_linksShown.contains(m.id),
               onShowLinks: () => setState(() => _linksShown.add(m.id)),
+              onCopyCode: (String code) => copyCode(context, ref, code),
               onLongPress: () => _messageActions(m),
               onDownload: m.notDownloaded && !m.downloading
                   ? () => _download(m)
@@ -1041,6 +1043,25 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
+/// Puts a one-time code on the clipboard, and says so unless Android
+/// does. The code is marked as sensitive there, so Android doesn't show
+/// it in its own "copied" preview.
+Future<void> copyCode(BuildContext context, WidgetRef ref, String code) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final String words = context.l10n.codeCopied;
+  ({bool copied, bool said}) done = (copied: false, said: false);
+  try {
+    done = await ref.read(smsPlatformProvider).copyCode(code);
+  } on Object {
+    // Copied the plain way below.
+  }
+  if (!done.copied) await Clipboard.setData(ClipboardData(text: code));
+  if (done.copied && done.said) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(words)));
+}
+
 /// One text: on the far side when written here, on the near side when
 /// received, with its time and, for a text written here, how it's doing.
 class MessageBubble extends StatelessWidget {
@@ -1052,12 +1073,18 @@ class MessageBubble extends StatelessWidget {
     this.sender,
     this.linksHidden = false,
     this.onShowLinks,
+    this.onCopyCode,
     this.onLongPress,
     this.onRetry,
     this.onDownload,
   });
 
   final SmsMessage message;
+
+  /// Set where a one-time code can be copied: a received text with one
+  /// ("Your code is 482913") gets a button under it that hands the code
+  /// here.
+  final void Function(String code)? onCopyCode;
 
   /// The web links in its words are shown as words, with a note and a
   /// "Show link" button ([onShowLinks]): the text is from a sender the
@@ -1113,6 +1140,9 @@ class MessageBubble extends StatelessWidget {
         l.delivered,
       if (notDelivered) l.notDelivered,
     ].join(' · ');
+    final String? code = !mine && onCopyCode != null
+        ? Codes.find(message.body)
+        : null;
     const Radius round = Radius.circular(18);
     const Radius tail = Radius.circular(4);
     return Align(
@@ -1165,6 +1195,16 @@ class MessageBubble extends StatelessWidget {
                   child: _content(context, foreground),
                 ),
               ),
+              if (code != null)
+                TextButton.icon(
+                  key: ValueKey<String>('copy-code-${message.id}'),
+                  onPressed: () => onCopyCode!(code),
+                  icon: const Icon(Icons.copy_outlined, size: 16),
+                  label: Text(l.copyCode(code)),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
                 child: Row(

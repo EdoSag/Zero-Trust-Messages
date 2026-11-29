@@ -436,6 +436,15 @@ class FakeSmsPlatform extends SmsPlatform {
     return true;
   }
 
+  /// The one-time codes that were copied, in order.
+  final List<String> copiedCodes = <String>[];
+
+  @override
+  Future<({bool copied, bool said})> copyCode(String code) async {
+    copiedCodes.add(code);
+    return (copied: true, said: false);
+  }
+
   @override
   Future<bool> openBlockedNumbers() async {
     if (!isDefault) return false;
