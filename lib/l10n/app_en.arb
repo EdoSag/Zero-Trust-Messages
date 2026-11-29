@@ -453,5 +453,25 @@
   "allowedSenders": "Not spam",
   "allowedSendersBody": "Senders you marked as not spam. No rule catches them.",
   "linkFromUnknown": "Link from an unknown sender",
-  "showLink": "Show link"
+  "showLink": "Show link",
+  "copyCode": "Copy {code}",
+  "@copyCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "codeCopied": "Code copied",
+  "nativeCopyCode": "Copy %s",
+  "kindAll": "All",
+  "kindPersonal": "Personal",
+  "kindTransactions": "Transactions",
+  "kindCodes": "Codes",
+  "kindOffers": "Offers",
+  "nothingOfKind": "No conversations of this kind.",
+  "sortByKind": "Sort conversations by kind",
+  "sortByKindBody": "Adds tabs above the list: Personal, Transactions, Codes and Offers. Decided on this phone, by the newest text of each conversation.",
+  "deleteCodes": "Delete one-time codes after a day",
+  "deleteCodesBody": "A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app."
 }

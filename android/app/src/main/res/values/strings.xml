@@ -18,5 +18,7 @@
     <string name="scheduled_missed_to">To %s. The phone was off at its time. Tap to send it now or delete it.</string>
     <string name="private_message">New private message</string>
     <string name="private_not_sent">A private message wasn\'t sent</string>
+    <string name="copy_code">Copy %s</string>
+    <string name="code_copied">Code copied</string>
     <string name="private_open">Open ZT Messages to see it.</string>
 </resources>

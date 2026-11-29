@@ -294,5 +294,18 @@
   "allowedSenders": "לא ספאם",
   "allowedSendersBody": "שולחים שסימנת כלא ספאם. אף כלל לא תופס אותם.",
   "linkFromUnknown": "קישור משולח לא מוכר",
-  "showLink": "הצגת הקישור"
+  "showLink": "הצגת הקישור",
+  "copyCode": "העתקת {code}",
+  "codeCopied": "הקוד הועתק",
+  "nativeCopyCode": "העתקת %s",
+  "kindAll": "הכול",
+  "kindPersonal": "אישי",
+  "kindTransactions": "עסקאות",
+  "kindCodes": "קודים",
+  "kindOffers": "מבצעים",
+  "nothingOfKind": "אין שיחות מהסוג הזה.",
+  "sortByKind": "מיון שיחות לפי סוג",
+  "sortByKindBody": "מוסיף לשוניות מעל הרשימה: אישי, עסקאות, קודים ומבצעים. נקבע בטלפון הזה, לפי ההודעה האחרונה בכל שיחה.",
+  "deleteCodes": "מחיקת קודים חד-פעמיים אחרי יום",
+  "deleteCodesBody": "הודעה עם קוד חד-פעמי נמחקת 24 שעות אחרי שהגיעה, אלא אם סימנת אותה בכוכב. רק קודים שיגיעו מעכשיו, ורק כש-ZT Messages היא אפליקציית ברירת המחדל."
 }

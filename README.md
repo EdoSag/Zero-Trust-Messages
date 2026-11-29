@@ -213,6 +213,28 @@ Texting (SMS), nothing else yet.
   the contacts and whom the user never wrote to, links stay plain words
   under the line "Link from an unknown sender" until "Show link" is
   tapped.
+- **One-time codes.** A text that says it carries a code ("Your code is
+  482913", "קוד האימות שלך") gets a "Copy 482913" button: on its
+  notification, which works while the app is locked, and under the text
+  in the conversation. The code goes to the clipboard marked as
+  sensitive, so Android doesn't show it in its "copied" preview.
+  - The code is found on the phone by the words of the text alone
+    (`Codes.kt` for the notification, `lib/util/codes.dart` for the
+    conversation; the two hold the same rules). A number that is part of
+    a date, a time, a price or a phone number isn't taken, and of
+    several the one nearest to the word "code" is.
+  - "Delete one-time codes after a day" in Settings (off by default)
+    deletes such a text 24 hours after it arrived, unless it is starred.
+    Only codes that arrive after it was turned on, and only while ZT
+    Messages is the default Messages app. There is no timer: they go
+    when the next text arrives or the app is opened.
+- **Tabs by kind (off by default).** "Sort conversations by kind" in
+  Settings adds tabs above the list: All, Personal, Transactions, Codes
+  and Offers (`lib/util/kinds.dart`). A conversation with someone in the
+  contacts, or with several people, is personal. For the others the
+  newest text decides, by its words: a one-time code, an offer, or a
+  payment or a delivery. Decided on the phone, with what the list holds
+  anyway; a conversation that fits no kind shows under All.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -227,11 +249,12 @@ Texting (SMS), nothing else yet.
   the backup doesn't run while the app is locked or closed.
 - Picture and group messages can't be made private yet, and a private
   conversation can't schedule a text, pick the SIM or send a picture.
-- One-time codes (copy with a tap, delete after a while) and sorting
-  conversations by kind are the next part of the spam work.
-- The spam rules work on the Android side, which the tests on GitHub
-  don't run: the rules were checked by hand on sample senders, and the
-  app's pages by the tests.
+- The spam rules, the notification's Copy button and the deleting of
+  one-time codes work on the Android side, which the tests on GitHub
+  don't run: they were checked by hand on sample senders and texts, and
+  the app's pages by the tests.
+- A one-time code made of letters ("SAVE20") isn't found, and the kind
+  of a conversation follows its newest text only.
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 

@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
@@ -25,6 +26,8 @@ object MessageNotifications {
     private const val PRIVATE_NOT_SENT_ID = 7003
     const val ACTION_REPLY = "dev.sagron.zerotrustmessages.REPLY"
     const val ACTION_MARK_READ = "dev.sagron.zerotrustmessages.MARK_READ"
+    const val ACTION_COPY_CODE = "dev.sagron.zerotrustmessages.COPY_CODE"
+    const val EXTRA_CODE = "code"
     const val EXTRA_THREAD = "threadId"
     const val EXTRA_ADDRESS = "address"
     const val KEY_REPLY = "reply"
@@ -64,7 +67,8 @@ object MessageNotifications {
      * Shows every unread message of the conversation, texts and picture
      * messages, each under who wrote it. [extra] is for a picture message
      * that just came in: should the store not list it, [body] is added
-     * after the others.
+     * after the others. [code] is the one-time code in a text that just
+     * came in: the notification then offers to copy it.
      */
     fun showReceived(
         context: Context,
@@ -72,6 +76,7 @@ object MessageNotifications {
         address: String,
         body: String,
         extra: Boolean = false,
+        code: String? = null,
     ) {
         if (threadId != null && threadId == visibleThread) return
         // A picture message from a private conversation: no name either.
@@ -128,6 +133,19 @@ object MessageNotifications {
                     .build()
             )
         if (threadId != null) {
+            if (code != null) {
+                // First, where a tap finds it. The code is in the text
+                // above anyway; the button says which number is taken.
+                builder.addAction(
+                    NotificationCompat.Action.Builder(
+                        0,
+                        NativeStrings.format(context, "nativeCopyCode", R.string.copy_code, code),
+                        action(context, ACTION_COPY_CODE, id, threadId, address, mutable = false, code = code)
+                    )
+                        .setShowsUserInterface(false)
+                        .build()
+                )
+            }
             // A name like "MyBank" can't be texted back.
             if (address.any { it.isDigit() } && address.none { it.isLetter() }) {
                 val input = RemoteInput.Builder(KEY_REPLY)
@@ -323,6 +341,7 @@ object MessageNotifications {
         threadId: Long,
         address: String,
         mutable: Boolean,
+        code: String? = null,
     ): PendingIntent {
         // The typed reply is added to the intent by Android, which needs a
         // changeable intent. It names this app's own receiver, so no other
@@ -335,14 +354,15 @@ object MessageNotifications {
             Intent(context, NotificationActionReceiver::class.java)
                 .setAction(action)
                 .putExtra(EXTRA_THREAD, threadId)
-                .putExtra(EXTRA_ADDRESS, address),
+                .putExtra(EXTRA_ADDRESS, address)
+                .apply { if (code != null) putExtra(EXTRA_CODE, code) },
             PendingIntent.FLAG_UPDATE_CURRENT or flag
         )
     }
 }
 
 /**
- * Reply and Mark as read on a message notification. Not exported, so only
+ * Reply, Mark as read and Copy code on a message notification. Not exported, so only
  * ZT Messages' own notifications reach it. Runs without opening the app,
  * so both work while it is locked.
  */
@@ -351,6 +371,18 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val threadId = intent.getLongExtra(MessageNotifications.EXTRA_THREAD, -1L)
         if (threadId < 0) return
         val address = intent.getStringExtra(MessageNotifications.EXTRA_ADDRESS) ?: ""
+        if (intent.action == MessageNotifications.ACTION_COPY_CODE) {
+            val code = intent.getStringExtra(MessageNotifications.EXTRA_CODE) ?: return
+            // Here, not on the other thread: the clipboard and the toast
+            // belong to the main one.
+            if (Codes.copy(context, code) && !Codes.saysCopied) {
+                Toast.makeText(
+                    context.applicationContext,
+                    NativeStrings.get(context, "nativeCodeCopied", R.string.code_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
         val reply = if (intent.action == MessageNotifications.ACTION_REPLY) {
             RemoteInput.getResultsFromIntent(intent)
                 ?.getCharSequence(MessageNotifications.KEY_REPLY)?.toString()?.trim()

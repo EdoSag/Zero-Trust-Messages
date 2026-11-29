@@ -919,4 +919,47 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get showLink => 'הצגת הקישור';
+
+  @override
+  String copyCode(String code) {
+    return 'העתקת $code';
+  }
+
+  @override
+  String get codeCopied => 'הקוד הועתק';
+
+  @override
+  String get nativeCopyCode => 'העתקת %s';
+
+  @override
+  String get kindAll => 'הכול';
+
+  @override
+  String get kindPersonal => 'אישי';
+
+  @override
+  String get kindTransactions => 'עסקאות';
+
+  @override
+  String get kindCodes => 'קודים';
+
+  @override
+  String get kindOffers => 'מבצעים';
+
+  @override
+  String get nothingOfKind => 'אין שיחות מהסוג הזה.';
+
+  @override
+  String get sortByKind => 'מיון שיחות לפי סוג';
+
+  @override
+  String get sortByKindBody =>
+      'מוסיף לשוניות מעל הרשימה: אישי, עסקאות, קודים ומבצעים. נקבע בטלפון הזה, לפי ההודעה האחרונה בכל שיחה.';
+
+  @override
+  String get deleteCodes => 'מחיקת קודים חד-פעמיים אחרי יום';
+
+  @override
+  String get deleteCodesBody =>
+      'הודעה עם קוד חד-פעמי נמחקת 24 שעות אחרי שהגיעה, אלא אם סימנת אותה בכוכב. רק קודים שיגיעו מעכשיו, ורק כש-ZT Messages היא אפליקציית ברירת המחדל.';
 }

@@ -1614,6 +1614,84 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Show link'**
   String get showLink;
+
+  /// No description provided for @copyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {code}'**
+  String copyCode(String code);
+
+  /// No description provided for @codeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied'**
+  String get codeCopied;
+
+  /// No description provided for @nativeCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy %s'**
+  String get nativeCopyCode;
+
+  /// No description provided for @kindAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get kindAll;
+
+  /// No description provided for @kindPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get kindPersonal;
+
+  /// No description provided for @kindTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get kindTransactions;
+
+  /// No description provided for @kindCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes'**
+  String get kindCodes;
+
+  /// No description provided for @kindOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get kindOffers;
+
+  /// No description provided for @nothingOfKind.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations of this kind.'**
+  String get nothingOfKind;
+
+  /// No description provided for @sortByKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort conversations by kind'**
+  String get sortByKind;
+
+  /// No description provided for @sortByKindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds tabs above the list: Personal, Transactions, Codes and Offers. Decided on this phone, by the newest text of each conversation.'**
+  String get sortByKindBody;
+
+  /// No description provided for @deleteCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete one-time codes after a day'**
+  String get deleteCodes;
+
+  /// No description provided for @deleteCodesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.'**
+  String get deleteCodesBody;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
