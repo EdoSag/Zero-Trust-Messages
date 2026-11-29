@@ -24,20 +24,24 @@ import dev.sagron.zerotrustmessages.mms.pdu.PduHeaders
 import dev.sagron.zerotrustmessages.mms.pdu.PduParser
 import dev.sagron.zerotrustmessages.mms.pdu.PduPart
 import dev.sagron.zerotrustmessages.mms.pdu.RetrieveConf
+import dev.sagron.zerotrustmessages.mms.pdu.SendReq
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
 /**
- * The folder a picture message passes through on its way in. Android's
- * phone service writes the message it fetched into one file there, through
- * a link that gives it that file only. Nothing stays: a file is removed as
- * soon as it has been read.
+ * The folder a picture message passes through on its way in or out.
+ * Android's phone service writes the message it fetched into one file
+ * there, or reads the one to send, through a link that gives it that file
+ * only. Nothing stays: a file is removed as soon as it has been used.
  */
 object MmsFiles {
     private const val FOLDER = "mms"
     private const val KEEP_MS = 60 * 60 * 1000L
+
+    /** How the file of a picture picked to send starts. */
+    const val PICKED = "picked"
 
     private fun folder(context: Context): File =
         File(context.cacheDir, FOLDER).apply { mkdirs() }
@@ -53,10 +57,16 @@ object MmsFiles {
     fun link(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
-    /** Removes what was left behind more than an hour ago. */
+    /**
+     * Removes what was left behind more than an hour ago. A picture picked
+     * to send may wait longer for its words: those go after a day.
+     */
     fun sweep(context: Context) {
-        val old = System.currentTimeMillis() - KEEP_MS
-        folder(context).listFiles()?.forEach { if (it.lastModified() < old) it.delete() }
+        val now = System.currentTimeMillis()
+        folder(context).listFiles()?.forEach {
+            val keep = if (it.name.startsWith(PICKED)) 24 * KEEP_MS else KEEP_MS
+            if (it.lastModified() < now - keep) it.delete()
+        }
     }
 }
 
@@ -320,6 +330,7 @@ object MmsSaver {
     const val STATE_DOWNLOADING = 129
     const val STATE_FAILED = 130
 
+    private const val TYPE_SENT_BY_ME = 128
     private const val TYPE_WAITING = 130
     private const val TYPE_RECEIVED = 132
 
@@ -516,6 +527,83 @@ object MmsSaver {
             if (half != null) MmsStore.delete(context, half)
             return null
         }
+    }
+
+    /**
+     * Saves a message that is about to go out, as "on its way": its row,
+     * who it goes to and its parts. Gives back Android's id of it, or null
+     * when it couldn't be written (nothing is left behind then).
+     */
+    fun saveSending(
+        context: Context,
+        request: SendReq,
+        to: String,
+        threadId: Long,
+        subscription: Int,
+        size: Long,
+    ): Long? {
+        var rowId: Long? = null
+        try {
+            val body = request.body
+            val parts = ArrayList<PduPart>()
+            if (body != null) {
+                for (i in 0 until body.partsNum) body.getPart(i)?.let { parts.add(it) }
+            }
+            val values = ContentValues()
+            values.put(Telephony.Mms.MESSAGE_TYPE, TYPE_SENT_BY_ME)
+            values.put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_OUTBOX)
+            values.put(Telephony.Mms.THREAD_ID, threadId)
+            values.put(Telephony.Mms.DATE, System.currentTimeMillis() / 1000)
+            values.put(Telephony.Mms.MMS_VERSION, request.mmsVersion)
+            raw(request.transactionId)?.let { values.put(Telephony.Mms.TRANSACTION_ID, it) }
+            raw(request.contentType)?.let { values.put(Telephony.Mms.CONTENT_TYPE, it) }
+            raw(request.messageClass)?.let { values.put(Telephony.Mms.MESSAGE_CLASS, it) }
+            if (request.expiry > 0) values.put(Telephony.Mms.EXPIRY, request.expiry)
+            values.put(Telephony.Mms.MESSAGE_SIZE, size)
+            values.put(Telephony.Mms.TEXT_ONLY, 0)
+            values.put(Telephony.Mms.READ, 1)
+            values.put(Telephony.Mms.SEEN, 1)
+            if (subscription != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                values.put(Telephony.Mms.SUBSCRIPTION_ID, subscription)
+            }
+            val id = context.contentResolver.insert(Telephony.Mms.Outbox.CONTENT_URI, values)
+                ?.let { ContentUris.parseId(it) } ?: return null
+            rowId = id
+            address(context, id, OWN_NUMBER, FROM)
+            address(context, id, to, TO)
+            for (part in parts) savePart(context, id, part, kind(part))
+            return id
+        } catch (_: Exception) {
+            val half = rowId
+            if (half != null) MmsStore.delete(context, half)
+            return null
+        }
+    }
+
+    /**
+     * Moves a message ZT Messages sent to another box: sent, or not sent.
+     * [messageId] is the id the network gave it.
+     */
+    fun setBox(context: Context, rowId: Long, box: Int, messageId: ByteArray? = null) {
+        try {
+            val values = ContentValues()
+            values.put(Telephony.Mms.MESSAGE_BOX, box)
+            raw(messageId)?.let { values.put(Telephony.Mms.MESSAGE_ID, it) }
+            context.contentResolver.update(
+                ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, rowId), values, null, null
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The conversation of a message, by Android's id of the message. */
+    fun threadOf(context: Context, rowId: Long): Long? = try {
+        context.contentResolver.query(
+            ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, rowId),
+            arrayOf(Telephony.Mms.THREAD_ID), null, null, null
+        )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    } catch (_: Exception) {
+        null
     }
 
     private fun kind(part: PduPart): String =

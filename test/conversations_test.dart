@@ -159,7 +159,7 @@ void main() {
     expect(find.text('Your texts, in a private app'), findsOneWidget);
     expect(find.text('Ada Lovelace'), findsNothing);
     // Told up front what doesn't work yet.
-    expect(find.textContaining("can't send them"), findsOneWidget);
+    expect(find.textContaining("can't write to a group yet"), findsOneWidget);
 
     // Both buttons are on screen, wide enough to read, one under the other.
     final Rect makeDefault = tester.getRect(

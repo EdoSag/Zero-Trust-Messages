@@ -172,7 +172,7 @@ abstract class AppL10n {
   /// No description provided for @makeDefaultNote.
   ///
   /// In en, this message translates to:
-  /// **'Good to know: ZT Messages receives picture messages but can\'t send them or write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.'**
+  /// **'Good to know: ZT Messages can\'t write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.'**
   String get makeDefaultNote;
 
   /// No description provided for @notificationsOff.
@@ -636,6 +636,36 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'A picture message is waiting to be downloaded.'**
   String get notDownloaded;
+
+  /// No description provided for @attachPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a picture'**
+  String get attachPicture;
+
+  /// No description provided for @removePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the picture'**
+  String get removePicture;
+
+  /// No description provided for @pictureUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be read as a picture.'**
+  String get pictureUnreadable;
+
+  /// No description provided for @pictureNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To send a picture, make ZT Messages your default Messages app.'**
+  String get pictureNeedsDefault;
+
+  /// No description provided for @couldntSendPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the picture. Check that mobile data is on, then try again.'**
+  String get couldntSendPicture;
 
   /// No description provided for @download.
   ///

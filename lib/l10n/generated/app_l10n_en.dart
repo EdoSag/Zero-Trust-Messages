@@ -47,7 +47,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'Good to know: ZT Messages receives picture messages but can\'t send them or write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.';
+      'Good to know: ZT Messages can\'t write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -324,6 +324,23 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get notDownloaded => 'A picture message is waiting to be downloaded.';
+
+  @override
+  String get attachPicture => 'Attach a picture';
+
+  @override
+  String get removePicture => 'Remove the picture';
+
+  @override
+  String get pictureUnreadable => 'This file can\'t be read as a picture.';
+
+  @override
+  String get pictureNeedsDefault =>
+      'To send a picture, make ZT Messages your default Messages app.';
+
+  @override
+  String get couldntSendPicture =>
+      'Couldn\'t send the picture. Check that mobile data is on, then try again.';
 
   @override
   String get download => 'Download';

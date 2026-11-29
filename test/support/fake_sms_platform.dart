@@ -139,6 +139,67 @@ class FakeSmsPlatform extends SmsPlatform {
     return brokenPictures.contains(partId) ? null : onePixelPng;
   }
 
+  /// What the picture picker gives next: a picture, or null when the user
+  /// backs out.
+  PickedPicture? nextPicture;
+
+  /// The picked file can't be read as a picture.
+  bool pictureUnreadable = false;
+  int pickRequests = 0;
+  final List<int?> pickedFor = <int?>[];
+  final List<String> discarded = <String>[];
+
+  /// Pictures sent: (address, words, the picture's name).
+  final List<(String, String, String)> sentPictures =
+      <(String, String, String)>[];
+
+  @override
+  Future<PickedPicture?> pickPicture({int? sim}) async {
+    pickRequests++;
+    pickedFor.add(sim);
+    if (pictureUnreadable) throw const UnreadablePicture();
+    return nextPicture;
+  }
+
+  @override
+  Future<void> discardPicture(PickedPicture picture) async {
+    discarded.add(picture.token);
+  }
+
+  @override
+  Future<bool> sendPicture(
+    String address,
+    String body,
+    PickedPicture picture, {
+    int? sim,
+  }) async {
+    sentPictures.add((address, body, picture.token));
+    sentFrom.add(sim);
+    if (!sendWorks) return false;
+    final int threadId = (await threadIdFor(address))!;
+    texts[threadId] = <SmsMessage>[
+      SmsMessage(
+        id: -(_nextId++),
+        threadId: threadId,
+        address: address,
+        body: body,
+        date: DateTime(2026, 11, 29, 12, 31),
+        box: SmsBox.sending,
+        simId: sim,
+        mms: true,
+        attachments: const <MmsAttachment>[
+          MmsAttachment(
+            partId: 900,
+            contentType: 'image/jpeg',
+            name: 'image.jpg',
+          ),
+        ],
+      ),
+      ...?texts[threadId],
+    ];
+    return true;
+  }
+
   /// Waiting picture messages the app asked to download.
   final List<int> downloads = <int>[];
 

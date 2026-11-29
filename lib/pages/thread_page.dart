@@ -69,6 +69,10 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   bool _again = false;
   bool _sending = false;
 
+  /// The picture attached to the message being written.
+  PickedPicture? _picture;
+  bool _picking = false;
+
   /// The SIM picked for this conversation, on a phone with more than one
   /// ([Sim.id]). Null until the user picks: the conversation's own SIM
   /// is used.
@@ -134,6 +138,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   void dispose() {
     _platform.changes.removeListener(_load);
     _platform.setVisibleThread(null).ignore();
+    // A picture attached but never sent isn't kept.
+    final PickedPicture? left = _picture;
+    if (left != null) _platform.discardPicture(left).ignore();
     _lifecycle.dispose();
     _scroll.dispose();
     _text.dispose();
@@ -263,9 +270,59 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     return sims.first;
   }
 
+  void _say(String words) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(words)));
+  }
+
+  /// Lets the user pick a picture to send with the next message. It takes
+  /// the place of one picked before.
+  Future<void> _attach() async {
+    if (_picking || _sending) return;
+    // Only the default Messages app can save a picture message.
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) _say(context.l10n.pictureNeedsDefault);
+      return;
+    }
+    if (!mounted) return;
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    setState(() => _picking = true);
+    PickedPicture? picked;
+    bool unreadable = false;
+    try {
+      picked = await _platform.pickPicture(sim: sim?.id);
+    } on UnreadablePicture {
+      unreadable = true;
+    } on Object {
+      unreadable = true;
+    }
+    if (!mounted) {
+      if (picked != null) _platform.discardPicture(picked).ignore();
+      return;
+    }
+    final PickedPicture? before = _picture;
+    setState(() {
+      _picking = false;
+      if (picked != null) _picture = picked;
+    });
+    if (picked != null && before != null) {
+      _platform.discardPicture(before).ignore();
+    }
+    if (unreadable) _say(context.l10n.pictureUnreadable);
+  }
+
+  void _removePicture() {
+    final PickedPicture? picture = _picture;
+    if (picture == null) return;
+    setState(() => _picture = null);
+    _platform.discardPicture(picture).ignore();
+  }
+
   Future<void> _send() async {
     final String body = _text.text.trim();
-    if (body.isEmpty || _sending || !_canSend) return;
+    final PickedPicture? picture = _picture;
+    if ((body.isEmpty && picture == null) || _sending || !_canSend) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
     setState(() {
       _sending = true;
@@ -274,15 +331,24 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     });
     _tellVisible();
     _text.clear();
-    final bool ok = await _platform.send(_address, body, sim: sim?.id);
+    final bool ok = picture == null
+        ? await _platform.send(_address, body, sim: sim?.id)
+        : await _platform.sendPicture(_address, body, picture, sim: sim?.id);
     if (!mounted) return;
-    setState(() => _sending = false);
+    setState(() {
+      _sending = false;
+      // Handed to the phone: the picture is on its way with the words.
+      if (ok && identical(_picture, picture)) _picture = null;
+    });
     if (!ok) {
-      // Not handed to the phone at all: the words go back in the box.
+      // Not handed to the phone at all: the words go back in the box, and
+      // the picture stays attached.
       if (_text.text.isEmpty) _text.text = body;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(context.l10n.couldntSend)));
+      _say(
+        picture == null
+            ? context.l10n.couldntSend
+            : context.l10n.couldntSendPicture,
+      );
     }
     if (_threadId == null) {
       _threadId = await _platform.threadIdFor(_address);
@@ -516,8 +582,11 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
           if (_canSend)
             _Composer(
               controller: _text,
-              sending: _sending,
+              sending: _sending || _picking,
               onSend: _send,
+              picture: _picture,
+              onAttach: _attach,
+              onRemovePicture: _removePicture,
               sims: sims,
               sim: _simToUse(sims),
               onPickSim: (Sim s) => setState(() => _pickedSim = s.id),
@@ -865,11 +934,19 @@ class _Composer extends StatelessWidget {
     this.sims = const <Sim>[],
     this.sim,
     this.onPickSim,
+    this.picture,
+    this.onAttach,
+    this.onRemovePicture,
   });
 
   final TextEditingController controller;
   final bool sending;
   final VoidCallback onSend;
+
+  /// The picture that goes out with the next message, shown above the box.
+  final PickedPicture? picture;
+  final VoidCallback? onAttach;
+  final VoidCallback? onRemovePicture;
 
   /// The phone's SIMs, and the one the next text goes out from. The
   /// picker shows only when there is more than one.
@@ -879,52 +956,119 @@ class _Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Widget row = _row(context);
+    final PickedPicture? attached = picture;
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            if (sims.length > 1 && sim != null) ...<Widget>[
-              _SimPicker(sims: sims, sim: sim!, onPick: onPickSim),
-              const SizedBox(width: 4),
-            ],
-            Expanded(
-              child: TextField(
-                key: const ValueKey<String>('message-box'),
-                controller: controller,
-                minLines: 1,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                keyboardType: TextInputType.multiline,
-                decoration: InputDecoration(
-                  hintText: context.l10n.textMessage,
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 8),
+        child: attached == null
+            ? row
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 0, 8),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.memory(
+                            attached.preview,
+                            key: const ValueKey<String>('attached-picture'),
+                            width: 96,
+                            height: 96,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            semanticLabel: context.l10n.picture,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 96,
+                              height: 96,
+                              color: scheme.surfaceContainerHigh,
+                              child: Icon(
+                                Icons.image_outlined,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          top: -8,
+                          end: -8,
+                          child: IconButton.filledTonal(
+                            key: const ValueKey<String>('remove-picture'),
+                            tooltip: context.l10n.removePicture,
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: sending ? null : onRemovePicture,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
+                  row,
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        if (onAttach != null)
+          IconButton(
+            key: const ValueKey<String>('attach-picture'),
+            tooltip: context.l10n.attachPicture,
+            onPressed: sending ? null : onAttach,
+            icon: const Icon(Icons.image_outlined),
+          )
+        else
+          const SizedBox(width: 8),
+        if (sims.length > 1 && sim != null) ...<Widget>[
+          _SimPicker(sims: sims, sim: sim!, onPick: onPickSim),
+          const SizedBox(width: 4),
+        ],
+        Expanded(
+          child: TextField(
+            key: const ValueKey<String>('message-box'),
+            controller: controller,
+            minLines: 1,
+            maxLines: 5,
+            textCapitalization: TextCapitalization.sentences,
+            keyboardType: TextInputType.multiline,
+            decoration: InputDecoration(
+              hintText: context.l10n.textMessage,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
               ),
             ),
-            const SizedBox(width: 4),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (BuildContext context, TextEditingValue v, _) =>
-                  IconButton.filled(
-                    key: const ValueKey<String>('send'),
-                    tooltip: context.l10n.send,
-                    onPressed: v.text.trim().isEmpty || sending ? null : onSend,
-                    icon: const Icon(Icons.send),
-                  ),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(width: 4),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (BuildContext context, TextEditingValue v, _) =>
+              IconButton.filled(
+                key: const ValueKey<String>('send'),
+                tooltip: context.l10n.send,
+                onPressed: (v.text.trim().isEmpty && picture == null) || sending
+                    ? null
+                    : onSend,
+                icon: const Icon(Icons.send),
+              ),
+        ),
+      ],
     );
   }
 }

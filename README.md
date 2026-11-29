@@ -73,6 +73,13 @@ Texting (SMS), nothing else yet.
   sender for now. (`MmsIncoming.kt`; the format code under
   `android/app/src/main/java/…/mms` comes from the Android Open Source
   Project, Apache-2.0, see the README there.)
+- **Sending a picture.** The picture button beside the message box
+  opens Android's own picture picker (it hands over the one picked
+  picture, so no storage permission is needed). The picture is made
+  small enough for the mobile network, shown above the box, and goes
+  out with or without words as a picture message; it is saved in
+  Android's message store as on its way, then sent or not sent.
+  (`MmsOutgoing.kt`.) Only while ZT Messages is the default app.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification. A picture message from one is not
   fetched.
@@ -80,9 +87,10 @@ Texting (SMS), nothing else yet.
 
 ## Not yet
 
-- **Sending a picture, and group conversations.** Picture messages are
-  received and shown, but none can be sent yet, and a group can be read
-  but not written to. Next step.
+- **Group conversations.** A group can be read but not written to, and a
+  new group message goes into the conversation with its sender. Next
+  step. A picture message that wasn't sent can't be sent again with a
+  tap yet; videos and other files can't be sent.
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
 - Scheduled texts, and encrypted backup of texts to the account (off by
@@ -98,7 +106,8 @@ Texting (SMS), nothing else yet.
 - `android/app/src/main/kotlin/…`: `SmsStore` (reading and writing
   Android's message store), `SmsSender`, `SmsReceiver` (incoming texts,
   the MMS notice and the "reply to a call with a text" service),
-  `MmsStore` and `MmsIncoming` (showing and receiving picture messages),
+  `MmsStore`, `MmsIncoming` and `MmsOutgoing` (showing, receiving and
+  sending picture messages),
   `MessageNotifications`, `Names` and `LocalSealer`. `Marks` keeps
   pins, archive, mute and stars in the app's own storage on the phone:
   only the ids Android gave the conversations and texts, no names, no
