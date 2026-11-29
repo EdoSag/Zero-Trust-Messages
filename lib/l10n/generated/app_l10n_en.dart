@@ -441,4 +441,105 @@ class AppL10nEn extends AppL10n {
   @override
   String get nativeMmsWaiting =>
       'A picture message is waiting. Open the conversation to download it.';
+
+  @override
+  String get scheduleSend => 'Send later';
+
+  @override
+  String get scheduleTitle => 'When should it go out?';
+
+  @override
+  String get in1Hour => 'In 1 hour';
+
+  @override
+  String get tonight => 'Tonight';
+
+  @override
+  String get tomorrowMorning => 'Tomorrow morning';
+
+  @override
+  String get pickDateAndTime => 'Pick date and time';
+
+  @override
+  String get scheduleNote =>
+      'It waits on this phone and goes out at its time, also while ZT Messages is locked.';
+
+  @override
+  String get scheduleMayBeLate => 'May be a few minutes late';
+
+  @override
+  String get scheduleMayBeLateBody =>
+      'Tap to allow \"Alarms & reminders\" for exact times';
+
+  @override
+  String get scheduleWriteFirst =>
+      'Write the message first, then pick when it goes out.';
+
+  @override
+  String get scheduleNoPictures =>
+      'A picture can\'t be sent later yet. Remove it, or send it now.';
+
+  @override
+  String get scheduleInFuture => 'Pick a time that hasn\'t passed yet.';
+
+  @override
+  String get couldntSchedule => 'Couldn\'t keep the message for later.';
+
+  @override
+  String whenToday(String time) {
+    return 'today at $time';
+  }
+
+  @override
+  String whenTomorrow(String time) {
+    return 'tomorrow at $time';
+  }
+
+  @override
+  String whenDay(String day, String time) {
+    return '$day at $time';
+  }
+
+  @override
+  String scheduledFor(String when) {
+    return 'Goes out $when';
+  }
+
+  @override
+  String get scheduledMissed =>
+      'Not sent: the phone was off at its time. Tap to send or delete.';
+
+  @override
+  String get scheduledFailed =>
+      'Couldn\'t be sent at its time. Tap to try again.';
+
+  @override
+  String get sendNow => 'Send now';
+
+  @override
+  String get changeTime => 'Change time';
+
+  @override
+  String get editText => 'Edit text';
+
+  @override
+  String get scheduled => 'Scheduled';
+
+  @override
+  String get noScheduled =>
+      'No messages waiting to go out. To send one later, write it and tap the clock.';
+
+  @override
+  String get exactSchedulingTitle => 'Scheduled messages on the minute';
+
+  @override
+  String get exactSchedulingBody =>
+      'Android can send a scheduled message a few minutes late. Tap to allow \"Alarms & reminders\" for ZT Messages.';
+
+  @override
+  String get nativeScheduledMissed => 'Scheduled message not sent';
+
+  @override
+  String get nativeScheduledMissedTo =>
+      'To %s. The phone was off at its time. Tap to send it now or delete it.';
 }

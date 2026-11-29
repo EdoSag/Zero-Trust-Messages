@@ -131,6 +131,51 @@ class OwnNumberTiles extends ConsumerWidget {
   }
 }
 
+/// Shown while Android won't let scheduled messages go out on the minute:
+/// opens its "Alarms & reminders" page for ZT Messages. Gone once that is
+/// allowed.
+class ExactSchedulingTile extends ConsumerStatefulWidget {
+  const ExactSchedulingTile({super.key});
+
+  @override
+  ConsumerState<ExactSchedulingTile> createState() =>
+      _ExactSchedulingTileState();
+}
+
+class _ExactSchedulingTileState extends ConsumerState<ExactSchedulingTile> {
+  // Back from Android's settings: it may be allowed now.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(exactSchedulingProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ref.watch(exactSchedulingProvider).value ?? true) {
+      return const SizedBox.shrink();
+    }
+    return ListTile(
+      key: const ValueKey<String>('exact-scheduling'),
+      leading: const Icon(Icons.schedule_outlined),
+      title: Text(context.l10n.exactSchedulingTitle),
+      subtitle: Text(context.l10n.exactSchedulingBody),
+      isThreeLine: true,
+      onTap: () => ref.read(smsPlatformProvider).openExactAlarmSettings(),
+    );
+  }
+}
+
 /// The shared Zero-Trust settings screen, with Messages' own rows.
 class MessagesSettingsPage extends ConsumerWidget {
   const MessagesSettingsPage({super.key});
@@ -189,6 +234,7 @@ class MessagesSettingsPage extends ConsumerWidget {
               ref.read(deliveryReportsProvider.notifier).set(on),
         ),
         const OwnNumberTiles(),
+        const ExactSchedulingTile(),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),

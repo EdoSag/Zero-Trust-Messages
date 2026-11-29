@@ -436,4 +436,105 @@ class AppL10nHe extends AppL10n {
   @override
   String get nativeMmsWaiting =>
       'הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה.';
+
+  @override
+  String get scheduleSend => 'שליחה מאוחר יותר';
+
+  @override
+  String get scheduleTitle => 'מתי לשלוח?';
+
+  @override
+  String get in1Hour => 'בעוד שעה';
+
+  @override
+  String get tonight => 'הערב';
+
+  @override
+  String get tomorrowMorning => 'מחר בבוקר';
+
+  @override
+  String get pickDateAndTime => 'בחירת תאריך ושעה';
+
+  @override
+  String get scheduleNote =>
+      'ההודעה ממתינה בטלפון הזה ונשלחת בזמן שנקבע, גם כש-ZT Messages נעולה.';
+
+  @override
+  String get scheduleMayBeLate => 'ייתכן איחור של כמה דקות';
+
+  @override
+  String get scheduleMayBeLateBody =>
+      'אפשר להקיש כדי לאשר \"התראות ותזכורות\" לשליחה בזמן המדויק';
+
+  @override
+  String get scheduleWriteFirst =>
+      'קודם כותבים את ההודעה, ואז בוחרים מתי היא תישלח.';
+
+  @override
+  String get scheduleNoPictures =>
+      'עדיין אי אפשר לשלוח תמונה מאוחר יותר. אפשר להסיר אותה או לשלוח עכשיו.';
+
+  @override
+  String get scheduleInFuture => 'צריך לבחור זמן שעדיין לא עבר.';
+
+  @override
+  String get couldntSchedule => 'לא הצלחנו לשמור את ההודעה לשליחה מאוחרת.';
+
+  @override
+  String whenToday(String time) {
+    return 'היום ב-$time';
+  }
+
+  @override
+  String whenTomorrow(String time) {
+    return 'מחר ב-$time';
+  }
+
+  @override
+  String whenDay(String day, String time) {
+    return '$day ב-$time';
+  }
+
+  @override
+  String scheduledFor(String when) {
+    return 'תישלח $when';
+  }
+
+  @override
+  String get scheduledMissed =>
+      'לא נשלחה: הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח או למחוק.';
+
+  @override
+  String get scheduledFailed =>
+      'לא נשלחה בזמן שנקבע. אפשר להקיש כדי לנסות שוב.';
+
+  @override
+  String get sendNow => 'שליחה עכשיו';
+
+  @override
+  String get changeTime => 'שינוי הזמן';
+
+  @override
+  String get editText => 'עריכת הטקסט';
+
+  @override
+  String get scheduled => 'מתוזמנות';
+
+  @override
+  String get noScheduled =>
+      'אין הודעות שממתינות לשליחה. כדי לשלוח הודעה מאוחר יותר, כותבים אותה ומקישים על השעון.';
+
+  @override
+  String get exactSchedulingTitle => 'הודעות מתוזמנות בדיוק בזמן';
+
+  @override
+  String get exactSchedulingBody =>
+      'אנדרואיד עלול לשלוח הודעה מתוזמנת באיחור של כמה דקות. אפשר להקיש כדי לאשר \"התראות ותזכורות\" ל-ZT Messages.';
+
+  @override
+  String get nativeScheduledMissed => 'הודעה מתוזמנת לא נשלחה';
+
+  @override
+  String get nativeScheduledMissedTo =>
+      'אל %s. הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח אותה עכשיו או למחוק אותה.';
 }

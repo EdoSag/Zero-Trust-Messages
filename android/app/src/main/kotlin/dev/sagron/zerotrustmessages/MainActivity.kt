@@ -125,6 +125,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        ScheduledMessages.onChange = null
         if (observing) contentResolver.unregisterContentObserver(observer)
         observing = false
         main.removeCallbacks(changed)
@@ -153,6 +154,11 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_messages/sms")
         channel = ch
+        // A scheduled message went out, or couldn't: the lists read again.
+        ScheduledMessages.onChange = {
+            main.removeCallbacks(changed)
+            main.postDelayed(changed, 250)
+        }
         ch.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -290,6 +296,32 @@ class MainActivity : FlutterFragmentActivity() {
                             MmsOutgoing.send(applicationContext, addresses, body, token, sim)
                         }
                     }
+                    "scheduled" -> offMain(result) { ScheduledMessages.list(applicationContext) }
+                    "schedule" -> {
+                        val addresses = call.argument<List<String>>("addresses") ?: emptyList()
+                        val body = call.argument<String>("body") ?: ""
+                        val at = (call.argument<Number>("at") ?: 0).toLong()
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        offMain(result) {
+                            ScheduledMessages.add(applicationContext, addresses, body, at, sim)
+                        }
+                    }
+                    "setScheduledTime" -> {
+                        val id = call.argument<String>("id") ?: ""
+                        val at = (call.argument<Number>("at") ?: 0).toLong()
+                        offMain(result) { ScheduledMessages.setTime(applicationContext, id, at) }
+                    }
+                    "removeScheduled" -> {
+                        val id = call.argument<String>("id") ?: ""
+                        offMain(result) { ScheduledMessages.remove(applicationContext, id) }
+                    }
+                    "sendScheduledNow" -> {
+                        val id = call.argument<String>("id") ?: ""
+                        offMain(result) { ScheduledMessages.sendNow(applicationContext, id) }
+                    }
+                    "canScheduleExactly" -> result.success(ScheduledMessages.canBeExact(this))
+                    "openExactAlarmSettings" ->
+                        result.success(ScheduledMessages.openExactSettings(this))
                     "openAttachment" -> {
                         val part = (call.argument<Number>("part") ?: 0).toLong()
                         val name = call.argument<String>("name") ?: ""

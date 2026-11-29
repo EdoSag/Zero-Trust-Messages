@@ -153,18 +153,27 @@ object MessageNotifications {
         notify(context, id, builder.build())
     }
 
-    fun showNotSent(context: Context, threadId: Long?, address: String) {
+    /**
+     * A message didn't go out. [missed] is for a scheduled message whose
+     * time passed while the phone was off: it wasn't tried at all.
+     */
+    fun showNotSent(context: Context, threadId: Long?, address: String, missed: Boolean = false) {
         createChannels(context)
         val who = Names.nameFor(context, address) ?: address
         val id = (if (threadId != null) idFor(threadId) else address.hashCode()) + 1000000
+        val title =
+            if (missed) NativeStrings.get(context, "nativeScheduledMissed", R.string.scheduled_missed)
+            else NativeStrings.get(context, "nativeNotSent", R.string.not_sent)
+        val text =
+            if (missed) NativeStrings.format(context, "nativeScheduledMissedTo", R.string.scheduled_missed_to, who)
+            else NativeStrings.format(context, "nativeNotSentTo", R.string.not_sent_to, who)
         notify(
             context, id,
             NotificationCompat.Builder(context, FAILED_CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_message)
-                .setContentTitle(NativeStrings.get(context, "nativeNotSent", R.string.not_sent))
-                .setContentText(
-                    NativeStrings.format(context, "nativeNotSentTo", R.string.not_sent_to, who)
-                )
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
                 .setAutoCancel(true)
                 .setContentIntent(openIntent(context, id, threadId, address))

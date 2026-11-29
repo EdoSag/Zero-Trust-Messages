@@ -14,4 +14,6 @@
     <string name="mms_waiting">A picture message is waiting. Open the conversation to download it.</string>
     <string name="picture_message">Picture message</string>
     <string name="unknown_sender">Unknown sender</string>
+    <string name="scheduled_missed">Scheduled message not sent</string>
+    <string name="scheduled_missed_to">To %s. The phone was off at its time. Tap to send it now or delete it.</string>
 </resources>

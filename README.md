@@ -94,6 +94,25 @@ Texting (SMS), nothing else yet.
   is not uploaded, synced or shown to anyone. Without it, a group
   message stays in the conversation with its sender, and a group says
   so above the message box.
+- **Send later.** The clock in the message box keeps what is written to
+  go out at a time picked: in an hour, tonight, tomorrow morning, or any
+  date and time. Until then the message waits in its conversation, after
+  the newest text, where a tap sends it now, changes its time, puts it
+  back in the box to edit, or deletes it; "Scheduled" in the menu lists
+  all of them. Android's message store has no place for a message that
+  isn't sent yet, so it waits in the app's own storage on the phone,
+  encrypted with a key that never leaves Android's Keystore, and is not
+  uploaded or synced. An alarm sends it from Android code
+  (`ScheduledMessages.kt`), so it goes out while ZT Messages is locked or
+  closed, and alarms are set again after a restart. Going out on the
+  minute needs Android's "Alarms & reminders" access
+  (`SCHEDULE_EXACT_ALARM`), which the time sheet and Settings offer;
+  without it a message can be a few minutes late. A message whose time
+  passed more than an hour ago, because the phone was off, is not sent
+  by itself: it stays in the conversation as not sent, with a
+  notification, to send or delete. Deleting a conversation deletes the
+  messages waiting to go out in it. Texts and group messages can be sent
+  later; a picture can't yet.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification. A picture message from one is not
   fetched.
@@ -107,8 +126,8 @@ Texting (SMS), nothing else yet.
   has no such thing: a different set of people is a different group).
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
-- Scheduled texts, and encrypted backup of texts to the account (off by
-  default when it comes).
+- Encrypted backup of texts to the account (off by default when it
+  comes).
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 
@@ -122,6 +141,7 @@ Texting (SMS), nothing else yet.
   the MMS notice and the "reply to a call with a text" service),
   `MmsStore`, `MmsIncoming` and `MmsOutgoing` (showing, receiving and
   sending picture messages),
+  `ScheduledMessages` (messages kept to go out later, and their alarms),
   `MessageNotifications`, `Names` and `LocalSealer`. `Marks` keeps
   pins, archive, mute and stars in the app's own storage on the phone:
   only the ids Android gave the conversations and texts, no names, no

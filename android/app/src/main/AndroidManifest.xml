@@ -25,6 +25,13 @@
          phone from the others, so the message lands in the group's
          conversation. It stays on the phone (see OwnNumbers). -->
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS"/>
+    <!-- Scheduled messages wait for their time again after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Scheduled messages go out on the minute, once the user allows
+         "Alarms & reminders"; a few minutes late at most without it. Not
+         USE_EXACT_ALARM, which Play keeps for alarm clock and calendar
+         apps. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
 
@@ -140,6 +147,18 @@
         <receiver
             android:name=".SmsStatusReceiver"
             android:exported="false"/>
+        <!-- Scheduled messages: the alarm that sends one at its time, and
+             setting the alarms again after a restart or an app update.
+             They go out while ZT Messages is locked or closed. -->
+        <receiver
+            android:name=".ScheduledSendReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <!-- Reply and Mark as read on a message notification. They work
              while ZT Messages is locked. -->
         <receiver

@@ -561,10 +561,13 @@ object SmsStore {
     }
 
     fun deleteThread(context: Context, threadId: Long): Boolean = try {
+        val people = addressesOf(context, threadId)
         context.contentResolver.delete(
             ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, threadId), null, null
         )
         Marks.forgetThread(context, threadId)
+        // Messages still waiting to go out to them go with it.
+        ScheduledMessages.removeFor(context, people)
         true
     } catch (_: Exception) {
         false

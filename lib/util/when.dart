@@ -29,3 +29,23 @@ String rowLabel(BuildContext context, DateTime date, DateTime now) {
       date.year == now.year && date.month == now.month && date.day == now.day;
   return sameDay ? timeLabel(context, date) : dayLabel(date, now);
 }
+
+/// When a scheduled message goes out, inside a sentence: "today at 21:00",
+/// "tomorrow at 08:00", "Dec 3 at 08:00".
+String sendTimeLabel(BuildContext context, DateTime at, DateTime now) {
+  final AppL10n l = context.l10n;
+  final String time = timeLabel(context, at);
+  final int days = DateTime(
+    at.year,
+    at.month,
+    at.day,
+  ).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days == 0) return l.whenToday(time);
+  if (days == 1) return l.whenTomorrow(time);
+  return l.whenDay(
+    at.year == now.year
+        ? DateFormat.MMMd().format(at)
+        : DateFormat.yMMMd().format(at),
+    time,
+  );
+}
