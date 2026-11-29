@@ -372,34 +372,9 @@ object MmsStore {
      * has see-through parts). Null when it can't be read as a picture.
      */
     fun picture(context: Context, partId: Long, maxSide: Int): ByteArray? {
-        val uri = ContentUris.withAppendedId(PARTS, partId)
-        val side = maxSide.coerceIn(64, 4096)
         return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= side || bounds.outHeight / (sample * 2) >= side) {
-                sample *= 2
-            }
-            var bitmap = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: return null
-            val longest = maxOf(bitmap.width, bitmap.height)
-            val matrix = Matrix()
-            if (longest > side) {
-                val scale = side.toFloat() / longest
-                matrix.postScale(scale, scale)
-            }
-            val turn = turnOf(context, uri)
-            if (turn != 0) matrix.postRotate(turn.toFloat())
-            if (!matrix.isIdentity) {
-                val changed = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-                if (changed != bitmap) bitmap.recycle()
-                bitmap = changed
-            }
+            val bitmap = bitmap(context, ContentUris.withAppendedId(PARTS, partId), maxSide)
+                ?: return null
             val out = ByteArrayOutputStream()
             if (bitmap.hasAlpha()) {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -413,6 +388,41 @@ object MmsStore {
         } catch (_: OutOfMemoryError) {
             null
         }
+    }
+
+    /**
+     * The picture at [uri], with no side longer than [maxSide] and turned
+     * the way it was taken. Null when it isn't a picture. Throws when it
+     * can't be read or is too big for the phone's memory.
+     */
+    fun bitmap(context: Context, uri: Uri, maxSide: Int): Bitmap? {
+        val side = maxSide.coerceIn(64, 4096)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= side || bounds.outHeight / (sample * 2) >= side) {
+            sample *= 2
+        }
+        var bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return null
+        val longest = maxOf(bitmap.width, bitmap.height)
+        val matrix = Matrix()
+        if (longest > side) {
+            val scale = side.toFloat() / longest
+            matrix.postScale(scale, scale)
+        }
+        val turn = turnOf(context, uri)
+        if (turn != 0) matrix.postRotate(turn.toFloat())
+        if (!matrix.isIdentity) {
+            val changed = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (changed != bitmap) bitmap.recycle()
+            bitmap = changed
+        }
+        return bitmap
     }
 
     /** How far a photo must be turned to stand upright, in degrees. */

@@ -259,6 +259,31 @@ class SmsMessage {
   bool get mine => box != SmsBox.received;
 }
 
+/// A picture the user picked to send, made small enough for the mobile
+/// network on the Android side.
+@immutable
+class PickedPicture {
+  const PickedPicture({
+    required this.token,
+    required this.preview,
+    this.bytes = 0,
+  });
+
+  /// Names the ready copy on the Android side.
+  final String token;
+
+  /// A small version to show above the message box.
+  final Uint8List preview;
+
+  /// How big the copy to send is.
+  final int bytes;
+}
+
+/// The file the user picked can't be read as a picture.
+class UnreadablePicture implements Exception {
+  const UnreadablePicture();
+}
+
 /// What another app asked ZT Messages to write ("Message" in ZT Phone, an
 /// sms: link, shared text).
 @immutable
@@ -395,6 +420,49 @@ class SmsPlatform {
       await _call<bool>('send', <String, Object?>{
         'address': address,
         'body': body,
+        'sim': sim ?? -1,
+      }) ??
+      false;
+
+  /// Opens Android's own picture picker and makes the picked picture
+  /// ready to send from [sim]. Null when nothing was picked. Throws
+  /// [UnreadablePicture] when the file can't be read as a picture.
+  Future<PickedPicture?> pickPicture({int? sim}) async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickPicture',
+      <String, Object?>{'sim': sim ?? -1},
+    );
+    if (m == null) return null;
+    final Object? token = m['token'];
+    final Object? preview = m['preview'];
+    if (token is! String || preview is! Uint8List) {
+      throw const UnreadablePicture();
+    }
+    return PickedPicture(
+      token: token,
+      preview: preview,
+      bytes: (m['bytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Removes a picked picture that won't be sent.
+  Future<void> discardPicture(PickedPicture picture) =>
+      _call<void>('discardPicture', <String, Object?>{'token': picture.token});
+
+  /// Sends [picture] to [address] as a picture message (MMS), with [body]
+  /// as its words (may be empty). False when it couldn't be handed to the
+  /// phone; the picture is kept then. Only works while ZT Messages is the
+  /// default Messages app.
+  Future<bool> sendPicture(
+    String address,
+    String body,
+    PickedPicture picture, {
+    int? sim,
+  }) async =>
+      await _call<bool>('sendPicture', <String, Object?>{
+        'address': address,
+        'body': body,
+        'token': picture.token,
         'sim': sim ?? -1,
       }) ??
       false;

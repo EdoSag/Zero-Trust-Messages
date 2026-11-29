@@ -106,6 +106,13 @@
             android:name=".MmsDownloadedReceiver"
             android:exported="false"/>
 
+        <!-- Android's answer when it sent a picture message for ZT
+             Messages. Not exported: only ZT Messages' own sends report
+             here. -->
+        <receiver
+            android:name=".MmsSentReceiver"
+            android:exported="false"/>
+
         <!-- "Reply with a message" when declining a call: the Phone app
              asks the default Messages app to send the text. Required for
              the role. -->

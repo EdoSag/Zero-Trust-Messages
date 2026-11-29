@@ -47,7 +47,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'כדאי לדעת: ZT Messages מקבלת הודעות תמונה, אבל עדיין לא יכולה לשלוח אותן או לכתוב לקבוצה, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
+      'כדאי לדעת: ZT Messages עדיין לא יכולה לכתוב לקבוצה, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -319,6 +319,23 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get notDownloaded => 'הודעת תמונה ממתינה להורדה.';
+
+  @override
+  String get attachPicture => 'צירוף תמונה';
+
+  @override
+  String get removePicture => 'הסרת התמונה';
+
+  @override
+  String get pictureUnreadable => 'אי אפשר לקרוא את הקובץ הזה כתמונה.';
+
+  @override
+  String get pictureNeedsDefault =>
+      'כדי לשלוח תמונה צריך להגדיר את ZT Messages כאפליקציית ההודעות המוגדרת.';
+
+  @override
+  String get couldntSendPicture =>
+      'לא ניתן היה לשלוח את התמונה. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
 
   @override
   String get download => 'הורדה';

@@ -1,6 +1,7 @@
 package dev.sagron.zerotrustmessages
 
 import android.Manifest
+import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -26,6 +28,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
     private var pendingRole: MethodChannel.Result? = null
     private var pendingPermissions: MethodChannel.Result? = null
+
+    /** The answer owed for a picture being picked, and the SIM it will go out from. */
+    private var pendingPicture: MethodChannel.Result? = null
+    private var pendingPictureSim = -1
 
     /** A number and text another app asked to write to, until the unlocked app takes them. */
     private var pendingCompose: Map<String, String>? = null
@@ -257,6 +263,22 @@ class MainActivity : FlutterFragmentActivity() {
                                 MmsIncoming.download(applicationContext, MmsStore.rowId(id), auto = false)
                         }
                     }
+                    "pickPicture" -> {
+                        pickPicture(result, (call.argument<Number>("sim") ?: -1).toInt())
+                    }
+                    "discardPicture" -> {
+                        MmsOutgoing.discard(this, call.argument<String>("token") ?: "")
+                        result.success(null)
+                    }
+                    "sendPicture" -> {
+                        val address = call.argument<String>("address") ?: ""
+                        val body = call.argument<String>("body") ?: ""
+                        val token = call.argument<String>("token") ?: ""
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        offMain(result) {
+                            MmsOutgoing.send(applicationContext, address, body, token, sim)
+                        }
+                    }
                     "openAttachment" -> {
                         val part = (call.argument<Number>("part") ?: 0).toLong()
                         val name = call.argument<String>("name") ?: ""
@@ -341,6 +363,37 @@ class MainActivity : FlutterFragmentActivity() {
         startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_SMS), REQUEST_ROLE)
     }
 
+    /**
+     * Opens Android's own picture picker. It hands over the one picture
+     * the user picks and nothing else, so no storage permission is
+     * needed. The answer (see [onActivityResult]) is the picture made
+     * ready to send, null when nothing was picked, or `failed` when the
+     * picked file can't be read as a picture.
+     */
+    private fun pickPicture(result: MethodChannel.Result, sim: Int) {
+        pendingPicture?.success(null)
+        pendingPicture = result
+        pendingPictureSim = sim
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/*")
+        val picker =
+            if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+            else files
+        @Suppress("DEPRECATION")
+        try {
+            startActivityForResult(picker, REQUEST_PICTURE)
+        } catch (_: Exception) {
+            // A phone without the picture picker: the file picker instead.
+            try {
+                startActivityForResult(files, REQUEST_PICTURE)
+            } catch (_: Exception) {
+                pendingPicture = null
+                result.success(null)
+            }
+        }
+    }
+
     private val smsPermissions = arrayOf(
         Manifest.permission.READ_SMS,
         Manifest.permission.SEND_SMS,
@@ -402,6 +455,20 @@ class MainActivity : FlutterFragmentActivity() {
             pendingRole = null
             observe()
         }
+        if (requestCode == REQUEST_PICTURE) {
+            val waiting = pendingPicture ?: return
+            pendingPicture = null
+            val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (picked == null) {
+                waiting.success(null)
+            } else {
+                val sim = pendingPictureSim
+                offMain(waiting) {
+                    MmsOutgoing.prepare(applicationContext, picked, sim)
+                        ?: mapOf<String, Any?>("failed" to true)
+                }
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -419,5 +486,6 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
+        private const val REQUEST_PICTURE = 4203
     }
 }
