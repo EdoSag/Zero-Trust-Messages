@@ -62,16 +62,27 @@ Texting (SMS), nothing else yet.
   found by search like texts. (`MmsStore.kt`; to the app, a picture
   message has a negative id, since Android numbers texts and picture
   messages separately.)
+- **New picture messages.** The network pushes a short notice that a
+  message waits; ZT Messages saves the notice in the conversation, has
+  Android fetch the message, saves it in Android's message store and
+  shows the notification. It works while the app is locked or closed.
+  A message that couldn't be fetched (no mobile data, a network error)
+  stays in the conversation as waiting, with a Download button. Abroad
+  (roaming), nothing is fetched until the user taps Download, since it
+  can cost money. A group message goes into the conversation with its
+  sender for now. (`MmsIncoming.kt`; the format code under
+  `android/app/src/main/java/…/mms` comes from the Android Open Source
+  Project, Apache-2.0, see the README there.)
 - **Blocked numbers.** A text from a number on Android's blocked list is
-  saved as read, with no notification.
+  saved as read, with no notification. A picture message from one is not
+  fetched.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
 
-- **New picture and group messages (MMS).** The ones already on the
-  phone are shown (see below). While ZT Messages is the default app, new
-  ones are not downloaded yet, and none can be sent; a notification says
-  one arrived. Next step.
+- **Sending a picture, and group conversations.** Picture messages are
+  received and shown, but none can be sent yet, and a group can be read
+  but not written to. Next step.
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
 - Scheduled texts, and encrypted backup of texts to the account (off by
@@ -87,6 +98,7 @@ Texting (SMS), nothing else yet.
 - `android/app/src/main/kotlin/…`: `SmsStore` (reading and writing
   Android's message store), `SmsSender`, `SmsReceiver` (incoming texts,
   the MMS notice and the "reply to a call with a text" service),
+  `MmsStore` and `MmsIncoming` (showing and receiving picture messages),
   `MessageNotifications`, `Names` and `LocalSealer`. `Marks` keeps
   pins, archive, mute and stars in the app's own storage on the phone:
   only the ids Android gave the conversations and texts, no names, no

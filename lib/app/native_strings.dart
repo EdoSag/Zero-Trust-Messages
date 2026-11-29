@@ -16,8 +16,8 @@ Map<String, String> nativeStrings(AppL10n l) => <String, String>{
   'nativeYou': l.you,
   'nativeNotSent': l.nativeNotSent,
   'nativeNotSentTo': l.nativeNotSentTo,
-  'nativeMmsArrived': l.nativeMmsArrived,
-  'nativeMmsArrivedBody': l.nativeMmsArrivedBody,
+  'nativeMmsWaiting': l.nativeMmsWaiting,
+  'nativePictureMessage': l.pictureMessage,
   'nativeUnknownSender': l.unknownSender,
 };
 

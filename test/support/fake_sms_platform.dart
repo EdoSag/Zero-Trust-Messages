@@ -139,6 +139,18 @@ class FakeSmsPlatform extends SmsPlatform {
     return brokenPictures.contains(partId) ? null : onePixelPng;
   }
 
+  /// Waiting picture messages the app asked to download.
+  final List<int> downloads = <int>[];
+
+  /// Whether a download can be started (false: no mobile network).
+  bool canDownload = true;
+
+  @override
+  Future<bool> downloadMms(SmsMessage message) async {
+    downloads.add(message.id);
+    return canDownload;
+  }
+
   @override
   Future<bool> openAttachment(MmsAttachment file) async {
     opened.add(file);
@@ -360,6 +372,8 @@ SmsMessage pictureMessage(
   DateTime? date,
   List<MmsAttachment> attachments = const <MmsAttachment>[],
   bool notDownloaded = false,
+  bool downloading = false,
+  bool downloadFailed = false,
 }) => SmsMessage(
   id: -id,
   threadId: threadId,
@@ -372,6 +386,8 @@ SmsMessage pictureMessage(
   subject: subject,
   attachments: attachments,
   notDownloaded: notDownloaded,
+  downloading: downloading,
+  downloadFailed: downloadFailed,
 );
 
 SmsMessage text(

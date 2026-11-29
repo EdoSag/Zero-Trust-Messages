@@ -292,6 +292,19 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     await _load();
   }
 
+  /// Fetches a picture message the network still holds. The list changes
+  /// by itself when it arrives, or when it couldn't be fetched.
+  Future<void> _download(SmsMessage m) async {
+    final bool started = await _platform.downloadMms(m);
+    if (!mounted) return;
+    if (!started) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.downloadFailed)));
+    }
+    await _load();
+  }
+
   Future<void> _messageActions(SmsMessage m) async {
     final String? picked = await showModalBottomSheet<String>(
       context: context,
@@ -567,6 +580,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                             : ltr(m.address))
                   : null,
               onLongPress: () => _messageActions(m),
+              onDownload: m.notDownloaded && !m.downloading
+                  ? () => _download(m)
+                  : null,
               // A picture message can't be sent again from here yet.
               onRetry: m.box == SmsBox.failed && !m.mms
                   ? () async {
@@ -596,6 +612,7 @@ class MessageBubble extends StatelessWidget {
     this.sender,
     this.onLongPress,
     this.onRetry,
+    this.onDownload,
   });
 
   final SmsMessage message;
@@ -613,6 +630,10 @@ class MessageBubble extends StatelessWidget {
 
   /// Set for a text that didn't go out: tapping it sends it again.
   final VoidCallback? onRetry;
+
+  /// Set for a picture message the network still holds: its Download
+  /// button fetches it.
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -742,13 +763,58 @@ extension on MessageBubble {
     final TextStyle? style = theme.textTheme.bodyLarge?.copyWith(
       color: foreground,
     );
+    if (message.notDownloaded) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 14, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              message.downloadFailed && !message.downloading
+                  ? l.downloadFailed
+                  : l.notDownloaded,
+              style: style?.copyWith(fontStyle: FontStyle.italic),
+            ),
+            if (message.downloading)
+              Padding(
+                key: ValueKey<String>('downloading-${message.id}'),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(child: Text(l.downloading, style: style)),
+                  ],
+                ),
+              )
+            else if (onDownload != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: ValueKey<String>('download-${message.id}'),
+                  onPressed: onDownload,
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(l.download),
+                ),
+              )
+            else
+              const SizedBox(height: 5),
+          ],
+        ),
+      );
+    }
     final bool empty =
         message.body.isEmpty &&
         message.subject.isEmpty &&
         message.attachments.isEmpty;
     final Widget? words = message.mms && empty
         ? Text(
-            message.notDownloaded ? l.notDownloaded : l.pictureOrGroupMessage,
+            l.pictureOrGroupMessage,
             style: style?.copyWith(fontStyle: FontStyle.italic),
           )
         : message.subject.isNotEmpty

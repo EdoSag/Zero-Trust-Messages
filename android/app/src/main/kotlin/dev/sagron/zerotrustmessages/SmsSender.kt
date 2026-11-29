@@ -103,7 +103,8 @@ object SmsSender {
         }
     }
 
-    private fun manager(context: Context, subscription: Int): SmsManager {
+    /** Android's sender for one SIM, or for the SIM it uses for texts. */
+    fun manager(context: Context, subscription: Int): SmsManager {
         val valid = subscription != SubscriptionManager.INVALID_SUBSCRIPTION_ID
         if (Build.VERSION.SDK_INT >= 31) {
             val base = context.getSystemService(SmsManager::class.java)

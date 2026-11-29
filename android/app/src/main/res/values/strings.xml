@@ -11,7 +11,7 @@
     <string name="you">You</string>
     <string name="not_sent">Message not sent</string>
     <string name="not_sent_to">To %s. Tap to try again.</string>
-    <string name="mms_arrived">A picture or group message arrived</string>
-    <string name="mms_arrived_body">ZT Messages can\'t download these yet.</string>
+    <string name="mms_waiting">A picture message is waiting. Open the conversation to download it.</string>
+    <string name="picture_message">Picture message</string>
     <string name="unknown_sender">Unknown sender</string>
 </resources>

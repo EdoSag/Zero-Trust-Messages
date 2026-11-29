@@ -12,7 +12,7 @@
   "searchMessages": "חיפוש בהודעות",
   "newMessage": "הודעה חדשה",
   "makeDefault": "אפשר להגדיר את ZT Messages כאפליקציית ההודעות כדי לקבל ולשלוח הודעות כאן.",
-  "makeDefaultNote": "כדאי לדעת: ZT Messages עדיין לא יכולה להוריד הודעות תמונה והודעות קבוצתיות (MMS) חדשות, ותכונות הצ'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.",
+  "makeDefaultNote": "כדאי לדעת: ZT Messages מקבלת הודעות תמונה, אבל עדיין לא יכולה לשלוח אותן או לכתוב לקבוצה, ותכונות הצ'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.",
   "notificationsOff": "ההתראות של ZT Messages כבויות, ולכן הודעות חדשות מגיעות בלי צליל ובלי התראה.",
   "showMyMessagesOnly": "רק להציג את ההודעות שלי",
   "welcomeTitle": "ההודעות שלך, באפליקציה פרטית",
@@ -89,7 +89,11 @@
   "contactCard": "כרטיס איש קשר",
   "file": "קובץ",
   "noAppToOpen": "אין בטלפון אפליקציה שיכולה לפתוח את הקובץ הזה.",
-  "notDownloaded": "הודעת התמונה או ההודעה הקבוצתית הזו לא הורדה.",
+  "notDownloaded": "הודעת תמונה ממתינה להורדה.",
+  "download": "הורדה",
+  "downloading": "בהורדה…",
+  "downloadFailed": "לא ניתן היה להוריד את הודעת התמונה. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.",
+  "pictureMessage": "הודעת תמונה",
   "notSent": "לא נשלחה",
   "nativeMessagesChannel": "הודעות",
   "nativeNotSentChannel": "הודעות שלא נשלחו",
@@ -97,6 +101,5 @@
   "nativeReply": "תשובה",
   "nativeNotSent": "ההודעה לא נשלחה",
   "nativeNotSentTo": "אל %s. אפשר להקיש כדי לנסות שוב.",
-  "nativeMmsArrived": "התקבלה הודעת תמונה או הודעה קבוצתית",
-  "nativeMmsArrivedBody": "ZT Messages עדיין לא יכולה להוריד אותן."
+  "nativeMmsWaiting": "הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה."
 }

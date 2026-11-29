@@ -32,6 +32,7 @@ Future<FakeSmsPlatform> _open(
   List<SmsMessage> messages, {
   List<String> addresses = const <String>['+447700900123'],
   Locale locale = const Locale('en'),
+  bool settle = true,
 }) async {
   final FakeSmsPlatform platform = FakeSmsPlatform(
     messages: <int, List<SmsMessage>>{1: messages},
@@ -44,7 +45,13 @@ Future<FakeSmsPlatform> _open(
       locale: locale,
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // A spinner on screen never settles.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   return platform;
 }
 
@@ -258,8 +265,7 @@ void main() {
     expect(find.textContaining("can't be sent"), findsOneWidget);
   });
 
-  testWidgets('a message that was never downloaded says so, and a failed '
-      'picture message is not offered to be sent again', (
+  testWidgets('a failed picture message is not offered to be sent again', (
     WidgetTester tester,
   ) async {
     final FakeSmsPlatform platform = await _open(tester, <SmsMessage>[
@@ -269,12 +275,7 @@ void main() {
         box: SmsBox.failed,
         attachments: <MmsAttachment>[_photo],
       ),
-      pictureMessage(2, notDownloaded: true),
     ]);
-    expect(
-      find.text('This picture or group message was never downloaded.'),
-      findsOneWidget,
-    );
     expect(find.text('Not sent'), findsOneWidget);
     expect(find.textContaining('Tap to try again'), findsNothing);
     await tester.tap(find.text('Photo for you'));
@@ -356,8 +357,111 @@ void main() {
       pictureMessage(2, notDownloaded: true),
     ], locale: const Locale('he'));
     expect(find.text('סרטון · clip.mp4'), findsOneWidget);
+    expect(find.text('הודעת תמונה ממתינה להורדה.'), findsOneWidget);
+    expect(find.text('הורדה'), findsOneWidget);
+  });
+
+  test('a waiting picture message says how its download stands', () {
+    Map<Object?, Object?> row(Map<Object?, Object?> more) => <Object?, Object?>{
+      'id': -4,
+      'date': 1795000000000,
+      'type': 1,
+      'mms': true,
+      'notDownloaded': true,
+      ...more,
+    };
+    final SmsMessage waiting = SmsMessage.fromMap(row(<Object?, Object?>{}));
+    expect(waiting.notDownloaded, isTrue);
+    expect(waiting.downloading, isFalse);
+    expect(waiting.downloadFailed, isFalse);
     expect(
-      find.text('הודעת התמונה או ההודעה הקבוצתית הזו לא הורדה.'),
+      SmsMessage.fromMap(
+        row(<Object?, Object?>{'downloading': true}),
+      ).downloading,
+      isTrue,
+    );
+    expect(
+      SmsMessage.fromMap(
+        row(<Object?, Object?>{'downloadFailed': true}),
+      ).downloadFailed,
+      isTrue,
+    );
+  });
+
+  testWidgets('a waiting picture message has a Download button that fetches '
+      'it', (WidgetTester tester) async {
+    final FakeSmsPlatform platform = await _open(tester, <SmsMessage>[
+      pictureMessage(2, notDownloaded: true),
+    ]);
+    final Rect bubble = tester.getRect(
+      find.byKey(const ValueKey<String>('bubble--2')),
+    );
+    final Rect note = tester.getRect(
+      find.text('A picture message is waiting to be downloaded.'),
+    );
+    final Finder button = find.byKey(const ValueKey<String>('download--2'));
+    final Rect download = tester.getRect(button);
+    // The button sits under the note, inside the bubble, wide enough to
+    // read and to hit.
+    expect(download.top, greaterThanOrEqualTo(note.bottom));
+    expect(download.bottom, lessThanOrEqualTo(bubble.bottom));
+    expect(download.left, greaterThanOrEqualTo(bubble.left));
+    expect(download.right, lessThanOrEqualTo(bubble.right));
+    expect(download.width, greaterThan(90));
+    expect(download.height, greaterThanOrEqualTo(40));
+    expect(
+      find.descendant(of: button, matching: find.text('Download')),
+      findsOneWidget,
+    );
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(platform.downloads, <int>[-2]);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('while a picture message downloads, a spinner replaces the '
+      'button', (WidgetTester tester) async {
+    await _open(tester, <SmsMessage>[
+      pictureMessage(2, notDownloaded: true, downloading: true),
+    ], settle: false);
+    expect(find.byKey(const ValueKey<String>('download--2')), findsNothing);
+    final Rect bubble = tester.getRect(
+      find.byKey(const ValueKey<String>('bubble--2')),
+    );
+    final Rect spinner = tester.getRect(find.byType(CircularProgressIndicator));
+    final Rect words = tester.getRect(find.text('Downloading…'));
+    expect(spinner.left, greaterThanOrEqualTo(bubble.left));
+    expect(words.left, greaterThan(spinner.right));
+    expect(words.right, lessThanOrEqualTo(bubble.right));
+    expect(spinner.bottom, lessThanOrEqualTo(bubble.bottom));
+  });
+
+  testWidgets('a download that failed says so and can be tried again', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = await _open(tester, <SmsMessage>[
+      pictureMessage(2, notDownloaded: true, downloadFailed: true),
+    ]);
+    expect(
+      find.textContaining("Couldn't download this picture message"),
+      findsOneWidget,
+    );
+    expect(
+      find.text('A picture message is waiting to be downloaded.'),
+      findsNothing,
+    );
+    // The phone can't even start: the user is told at once.
+    platform.canDownload = false;
+    await tester.tap(find.byKey(const ValueKey<String>('download--2')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(platform.downloads, <int>[-2]);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.textContaining("Couldn't download"),
+      ),
       findsOneWidget,
     );
   });

@@ -40,7 +40,7 @@ class SmsReceiver : BroadcastReceiver() {
             try {
                 // A number blocked on this phone (in ZT Phone or Android's
                 // settings): the text is kept, marked read, and stays quiet.
-                val blocked = isBlocked(app, address)
+                val blocked = isBlockedNumber(app, address)
                 val saved = SmsStore.insertReceived(app, address, body, sentAt, subscription, read = blocked)
                 if (!blocked) {
                     val threadId = saved?.let { SmsStore.threadIdOf(app, it) }
@@ -55,26 +55,39 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }.start()
     }
+}
 
-    private fun isBlocked(context: Context, address: String): Boolean = try {
-        address.isNotBlank() &&
-            BlockedNumberContract.canCurrentUserBlockNumbers(context) &&
-            BlockedNumberContract.isBlocked(context, address)
-    } catch (_: Exception) {
-        false
-    }
+/** A number blocked on this phone, in ZT Phone or in Android's settings. */
+internal fun isBlockedNumber(context: Context, address: String): Boolean = try {
+    address.isNotBlank() &&
+        BlockedNumberContract.canCurrentUserBlockNumbers(context) &&
+        BlockedNumberContract.isBlocked(context, address)
+} catch (_: Exception) {
+    false
 }
 
 /**
- * A picture or group message (MMS) arrived. ZT Messages can't download
- * and show these yet, so it says one arrived instead of dropping it in
- * silence. The receiver itself is required for the default Messages app
- * role.
+ * The network's notice that a picture or group message (MMS) waits for
+ * this phone. Android hands it to the default Messages app only, which
+ * must fetch the message and save it ([MmsIncoming]).
  */
 class MmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
-        MessageNotifications.showMmsArrived(context.applicationContext)
+        val data = intent.getByteArrayExtra("data") ?: return
+        val subscription = intent.getIntExtra(
+            SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+            intent.getIntExtra("subscription", -1)
+        )
+        val pending = goAsync()
+        val app = context.applicationContext
+        Thread {
+            try {
+                MmsIncoming.arrived(app, data, subscription)
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 }
 

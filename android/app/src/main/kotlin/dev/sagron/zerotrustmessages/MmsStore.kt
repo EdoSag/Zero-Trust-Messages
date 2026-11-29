@@ -46,6 +46,7 @@ object MmsStore {
         Telephony.Mms._ID, Telephony.Mms.THREAD_ID, Telephony.Mms.DATE,
         Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.MESSAGE_TYPE,
         Telephony.Mms.SUBJECT, Telephony.Mms.SUBJECT_CHARSET, Telephony.Mms.SUBSCRIPTION_ID,
+        Telephony.Mms.STATUS,
     )
 
     fun isMms(id: Long): Boolean = id < 0
@@ -127,6 +128,12 @@ object MmsStore {
                 while (c.moveToNext()) {
                     val id = -c.getLong(0)
                     val date = c.getLong(2) * 1000
+                    val waiting = c.getInt(5) == TYPE_NOT_DOWNLOADED
+                    // A message still at the network: being fetched right
+                    // now, or the last try failed.
+                    val fetching = waiting && MmsIncoming.isDownloading(-id)
+                    val failed = waiting && !fetching &&
+                        !c.isNull(9) && c.getInt(9) == MmsSaver.STATE_FAILED
                     out.add(
                         hashMapOf(
                             "id" to id,
@@ -142,7 +149,9 @@ object MmsStore {
                             "status" to -1,
                             "starred" to (stars[id] == date),
                             "mms" to true,
-                            "notDownloaded" to (c.getInt(5) == TYPE_NOT_DOWNLOADED),
+                            "notDownloaded" to waiting,
+                            "downloading" to fetching,
+                            "downloadFailed" to failed,
                             "subject" to subject(c.getString(6), if (c.isNull(7)) 0 else c.getInt(7)),
                             "attachments" to emptyList<Map<String, Any?>>(),
                         )
@@ -440,12 +449,35 @@ object MmsStore {
             type.startsWith("audio/") -> ".m4a"
             type == "image/png" -> ".png"
             type.startsWith("image/") -> ".jpg"
+            type == "text/html" -> ".html"
             else -> ""
         }
         val file = File(folder, "$partId-${safe.ifEmpty { "file" }}$ending")
-        val copied = context.contentResolver.openInputStream(ContentUris.withAppendedId(PARTS, partId))
-            ?.use { input -> file.outputStream().use { input.copyTo(it) } }
-        if (copied == null) null else file
+        val part = ContentUris.withAppendedId(PARTS, partId)
+        val copied = try {
+            context.contentResolver.openInputStream(part)
+                ?.use { input -> file.outputStream().use { input.copyTo(it) } }
+        } catch (_: Exception) {
+            null
+        }
+        when {
+            copied != null -> file
+            // A web page or other text is kept as words in the store, not
+            // as a file of its own (ZT Messages and Android's own Messages
+            // app both save it so).
+            else -> wordsOf(context, part)?.let {
+                file.writeText(it, Charsets.UTF_8)
+                file
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun wordsOf(context: Context, part: Uri): String? = try {
+        context.contentResolver.query(
+            part, arrayOf(Telephony.Mms.Part.TEXT), null, null, null
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
     } catch (_: Exception) {
         null
     }
