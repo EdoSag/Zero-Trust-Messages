@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/l10n/l10n.dart';
+
+/// The Settings row that opens [ChatSettingsPage]. Nothing where private
+/// chat can't run.
+class ChatTile extends ConsumerWidget {
+  const ChatTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ChatKeysState chat = ref.watch(chatKeysProvider);
+    if (!chat.supported) return const SizedBox.shrink();
+    final AppL10n l = context.l10n;
+    return ListTile(
+      key: const ValueKey<String>('chat-row'),
+      leading: const Icon(Icons.lock_outline),
+      title: Text(l.privateChat),
+      subtitle: Text(chat.on ? l.privateChatOn : l.privateChatOff),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const ChatSettingsPage())),
+    );
+  }
+}
+
+/// Private chat on this phone: on or off, and how its keys stand.
+class ChatSettingsPage extends ConsumerWidget {
+  const ChatSettingsPage({super.key});
+
+  Future<void> _turnOff(BuildContext context, WidgetRef ref) async {
+    final AppL10n l = context.l10n;
+    final bool? sure = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l.chatTurnOffTitle),
+        content: Text(l.chatTurnOffBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.cancel),
+          ),
+          TextButton(
+            key: const ValueKey<String>('chat-turn-off'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.chatTurnOff),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await ref.read(chatKeysProvider.notifier).turnOff();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppL10n l = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    final ChatKeysState chat = ref.watch(chatKeysProvider);
+    final ChatKeysController controller = ref.read(chatKeysProvider.notifier);
+    Widget note(String text, {Color? color, Key? key}) => Padding(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: color ?? theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    final String? problem = switch (chat.problem) {
+      ChatKeysProblem.none => null,
+      ChatKeysProblem.offline => l.chatProblemOffline,
+      ChatKeysProblem.notSetUp => l.chatProblemNotSetUp,
+      ChatKeysProblem.tooManyDevices => l.chatProblemTooManyDevices,
+      ChatKeysProblem.phone => l.chatProblemPhone,
+    };
+    return Scaffold(
+      appBar: AppBar(title: Text(l.privateChat)),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: <Widget>[
+          note(l.privateChatIntro),
+          SwitchListTile(
+            key: const ValueKey<String>('chat-on'),
+            secondary: const Icon(Icons.lock_outline),
+            title: Text(l.privateChatSwitch),
+            subtitle: Text(l.privateChatSwitchBody),
+            value: chat.on,
+            onChanged: chat.busy
+                ? null
+                : (bool on) =>
+                      on ? controller.turnOn() : _turnOff(context, ref),
+          ),
+          if (chat.busy) const LinearProgressIndicator(),
+          if (problem != null)
+            note(
+              problem,
+              color: theme.colorScheme.error,
+              key: const ValueKey<String>('chat-problem'),
+            ),
+          if (chat.on && chat.listed)
+            note(
+              l.chatKeysListed(chat.oneTimeKeys),
+              key: const ValueKey<String>('chat-listed'),
+            ),
+          if (chat.on && !chat.listed && !chat.busy)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l.chatKeysNotListed,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey<String>('chat-try-again'),
+                    onPressed: controller.check,
+                    child: Text(l.chatTryAgain),
+                  ),
+                ],
+              ),
+            ),
+          const Divider(height: 32),
+          note(l.chatWhatServerKeeps),
+        ],
+      ),
+    );
+  }
+}

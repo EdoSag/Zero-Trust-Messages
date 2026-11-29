@@ -962,4 +962,72 @@ class AppL10nHe extends AppL10n {
   @override
   String get deleteCodesBody =>
       'הודעה עם קוד חד-פעמי נמחקת 24 שעות אחרי שהגיעה, אלא אם סימנת אותה בכוכב. רק קודים שיגיעו מעכשיו, ורק כש-ZT Messages היא אפליקציית ברירת המחדל.';
+
+  @override
+  String get privateChat => 'צ\'אט פרטי';
+
+  @override
+  String get privateChatOn => 'פועל בטלפון הזה';
+
+  @override
+  String get privateChatOff => 'כבוי';
+
+  @override
+  String get privateChatIntro =>
+      'הצ\'אט הפרטי יעביר הודעות בין משתמשי Zero-Trust בהצפנה מקצה לקצה, דרך האינטרנט ולא כהודעות SMS, בפרוטוקול Signal. הוא נבנה בשלבים. הגרסה הזו מכינה את המפתחות של הטלפון; שליחה וקריאה של הודעות יגיעו בהמשך.';
+
+  @override
+  String get privateChatSwitch => 'צ\'אט פרטי בטלפון הזה';
+
+  @override
+  String get privateChatSwitchBody =>
+      'יוצר את מפתחות הצ\'אט של הטלפון ורושם את החצי הציבורי שלהם תחת החשבון שלך, כדי שאפשר יהיה לפתוח איתך שיחה פרטית. החצי הפרטי לא יוצא מהטלפון.';
+
+  @override
+  String chatKeysListed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'המפתחות של הטלפון רשומים. $count מפתחות חד-פעמיים ממתינים לשימוש.',
+      one: 'המפתחות של הטלפון רשומים. מפתח חד-פעמי אחד ממתין לשימוש.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatKeysNotListed =>
+      'המפתחות נמצאים בטלפון אבל עדיין לא רשומים תחת החשבון שלך.';
+
+  @override
+  String get chatTryAgain => 'ניסיון נוסף';
+
+  @override
+  String get chatProblemOffline =>
+      'לא הצלחנו להגיע לחשבון שלך. כדאי לבדוק את החיבור ולנסות שוב.';
+
+  @override
+  String get chatProblemNotSetUp =>
+      'הצ\'אט הפרטי עדיין לא פתוח לחשבונות. אפשר לנסות שוב אחרי העדכון הבא.';
+
+  @override
+  String get chatProblemTooManyDevices =>
+      'הצ\'אט הפרטי כבר פועל בחמישה טלפונים של החשבון הזה. צריך לכבות אותו באחד מהם קודם.';
+
+  @override
+  String get chatProblemPhone => 'הצ\'אט הפרטי לא הצליח לעלות בטלפון הזה.';
+
+  @override
+  String get chatTurnOffTitle => 'לכבות את הצ\'אט הפרטי?';
+
+  @override
+  String get chatTurnOffBody =>
+      'מפתחות הצ\'אט של הטלפון יימחקו ויוסרו מהרשימה של החשבון. אי אפשר יהיה לפתוח שיחה פרטית עם הטלפון הזה עד שהצ\'אט יופעל שוב, ואז הוא יקבל מפתחות חדשים.';
+
+  @override
+  String get chatTurnOff => 'כיבוי';
+
+  @override
+  String get chatWhatServerKeeps =>
+      'מה נשמר בשרת לשם כך: המפתחות הציבוריים, לאיזה חשבון וטלפון הם שייכים, ומתי הטלפון התחבר לאחרונה. אי אפשר לקרוא איתם הודעה.';
 }

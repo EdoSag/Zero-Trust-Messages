@@ -974,4 +974,73 @@ class AppL10nEn extends AppL10n {
   @override
   String get deleteCodesBody =>
       'A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.';
+
+  @override
+  String get privateChat => 'Private chat';
+
+  @override
+  String get privateChatOn => 'On for this phone';
+
+  @override
+  String get privateChatOff => 'Off';
+
+  @override
+  String get privateChatIntro =>
+      'Private chat will carry messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps. This version gets this phone\'s keys ready; sending and reading messages comes next.';
+
+  @override
+  String get privateChatSwitch => 'Private chat on this phone';
+
+  @override
+  String get privateChatSwitchBody =>
+      'Makes this phone\'s chat keys and lists their public halves under your account, so people can start a private conversation with you. The private halves never leave this phone.';
+
+  @override
+  String chatKeysListed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This phone\'s keys are listed. $count one-time keys are waiting to be used.',
+      one:
+          'This phone\'s keys are listed. 1 one-time key is waiting to be used.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatKeysNotListed =>
+      'The keys are on this phone but not listed under your account yet.';
+
+  @override
+  String get chatTryAgain => 'Try again';
+
+  @override
+  String get chatProblemOffline =>
+      'Couldn\'t reach your account. Check the connection and try again.';
+
+  @override
+  String get chatProblemNotSetUp =>
+      'Private chat isn\'t open for accounts yet. Try again after the next update.';
+
+  @override
+  String get chatProblemTooManyDevices =>
+      'Private chat is on five phones of this account already. Turn it off on one of them first.';
+
+  @override
+  String get chatProblemPhone => 'Private chat couldn\'t start on this phone.';
+
+  @override
+  String get chatTurnOffTitle => 'Turn private chat off?';
+
+  @override
+  String get chatTurnOffBody =>
+      'This phone\'s chat keys are deleted and taken off your account\'s list. Nobody can start a private conversation with this phone until you turn it on again, and it gets new keys then.';
+
+  @override
+  String get chatTurnOff => 'Turn off';
+
+  @override
+  String get chatWhatServerKeeps =>
+      'What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can\'t read a message with them.';
 }

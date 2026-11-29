@@ -47,7 +47,12 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          # The app is built with 17 (the last one listed is the default).
+          # 21 is only for the chat key tests below: Signal's library is
+          # built for Java 21, and those tests run it on this machine.
+          java-version: |
+            21
+            17
 
       - uses: subosito/flutter-action@v2
         with:
@@ -140,6 +145,15 @@ jobs:
         env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
         run: dart run zt_release_checks --app messages --database
 
+      - name: Chat database
+        # The tables of private chat are this repository's own
+        # (supabase/migrations/), not the core's yet, so the release checks
+        # above don't build them. This does the same for them: on top of
+        # the pinned core's database every migration applies (twice), and
+        # the rules in supabase/tests/ hold.
+        env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
+        run: dart run tool/chat_database_check.dart
+
       - name: Analyze and test
         run: |
           flutter analyze
@@ -160,6 +174,30 @@ jobs:
             echo "BUILD=$BUILD"
             echo "APK=$APK"
           } >> "$GITHUB_ENV"
+
+      - name: Chat key tests
+        # The phone's chat keys, run through Signal's real library on this
+        # machine (android/app/src/test): the keys are made, and a first
+        # message built on their published halves is read. After the build,
+        # which writes android/gradlew.
+        run: |
+          cd android
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon :app:testReleaseUnitTest
+
+      - name: Check what Signal's library added to the APK
+        # Its Android build belongs in the APK; its computer builds and
+        # its testing build (hundreds of MB) must not be.
+        run: |
+          APK_FILE=build/app/outputs/flutter-apk/app-release.apk
+          if unzip -l "$APK_FILE" | grep -E '\.dylib|\.dll|libsignal_jni_(amd64|aarch64|testing)'; then
+            echo "::error::A computer or testing build of Signal's library is inside the APK."
+            exit 1
+          fi
+          unzip -l "$APK_FILE" | grep 'libsignal_jni\.so' || {
+            echo "::error::Signal's library is missing from the APK."
+            exit 1
+          }
+          echo "APK size: $(du -h "$APK_FILE" | cut -f1)"
 
       - name: Check the APK for trackers
         # Reads the built APK and fails when it holds an advertising or

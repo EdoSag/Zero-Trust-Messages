@@ -2,6 +2,13 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Signal's own library for the Signal protocol (private chat). Signal
+        // publishes it here, not on Maven Central; nothing else comes from it.
+        maven {
+            name = "SignalBuildArtifacts"
+            url = uri("https://build-artifacts.signal.org/libraries/maven/")
+            content { includeGroup("org.signal") }
+        }
     }
 }
 

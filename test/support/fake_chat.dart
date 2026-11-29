@@ -1,0 +1,321 @@
+import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zerotrust_messages/chat/chat_directory.dart';
+import 'package:zerotrust_messages/chat/chat_platform.dart';
+
+/// A phone's chat keys without Signal's library: the same calls and the
+/// same shapes, with made-up keys. (The real keys are tested where the
+/// library runs: android/app/src/test.)
+class FakeChatPlatform implements ChatPlatform {
+  FakeChatPlatform({this.name = 'p', this.firstDeviceId = 7, DateTime? now})
+    : now = now ?? DateTime(2026, 11, 29, 12);
+
+  /// Tells this phone's keys from another's.
+  final String name;
+  final int firstDeviceId;
+  DateTime now;
+
+  @override
+  bool isSupported = true;
+
+  /// Signal's library fails to load.
+  bool broken = false;
+
+  ChatDevice? _device;
+  int _nextSigned = 0;
+  int _nextKyber = 0;
+  int _nextEc = 0;
+  int _identities = 0;
+  int _deviceIds = 0;
+
+  /// One-time keys made, by id, and whether the server has them.
+  final Map<int, bool> ec = <int, bool>{};
+  final Map<int, bool> kyber = <int, bool>{};
+  int resets = 0;
+
+  static String key(String seed, int length) => seed.padRight(length, 'A');
+
+  ChatSignedKey _signed(int id) => ChatSignedKey(
+    id: id,
+    key: key('${name}spk$id', 44),
+    sig: key('${name}spksig$id', 86),
+    at: now,
+  );
+
+  ChatSignedKey _last(int id) => ChatSignedKey(
+    id: id,
+    key: key('${name}pq$id', 2092),
+    sig: key('${name}pqsig$id', 86),
+    at: now,
+  );
+
+  void _check() {
+    if (broken) throw StateError('no library');
+  }
+
+  @override
+  Future<ChatDevice?> device() async {
+    _check();
+    return _device;
+  }
+
+  @override
+  Future<ChatDevice> create(String account) async {
+    _check();
+    final ChatDevice? have = _device;
+    if (have != null && have.account == account) return have;
+    ec.clear();
+    kyber.clear();
+    _nextEc = 0;
+    _nextSigned = 1;
+    _nextKyber = 1;
+    _deviceIds = 0;
+    return _device = ChatDevice(
+      account: account,
+      deviceId: firstDeviceId,
+      registrationId: 1234,
+      identityKey: key('${name}id${++_identities}', 44),
+      signedPreKey: _signed(1),
+      kyberPreKey: _last(1),
+    );
+  }
+
+  ChatDevice _with({
+    int? deviceId,
+    ChatSignedKey? signed,
+    ChatSignedKey? last,
+  }) {
+    final ChatDevice d = _device!;
+    return _device = ChatDevice(
+      account: d.account,
+      deviceId: deviceId ?? d.deviceId,
+      registrationId: d.registrationId,
+      identityKey: d.identityKey,
+      signedPreKey: signed ?? d.signedPreKey,
+      kyberPreKey: last ?? d.kyberPreKey,
+    );
+  }
+
+  @override
+  Future<ChatDevice> newDeviceId() async {
+    _check();
+    return _with(deviceId: firstDeviceId + 10 * ++_deviceIds);
+  }
+
+  @override
+  Future<ChatDevice> rotate() async {
+    _check();
+    return _with(signed: _signed(++_nextSigned), last: _last(++_nextKyber));
+  }
+
+  @override
+  Future<({List<ChatOneTimeKey> ec, List<ChatOneTimeKey> kyber})> newPreKeys({
+    required int ec,
+    required int kyber,
+  }) async {
+    _check();
+    this.ec.removeWhere((int _, bool uploaded) => !uploaded);
+    this.kyber.removeWhere((int _, bool uploaded) => !uploaded);
+    final List<ChatOneTimeKey> a = <ChatOneTimeKey>[
+      for (int i = 0; i < ec; i++)
+        ChatOneTimeKey(id: ++_nextEc, key: key('${name}ec$_nextEc', 44)),
+    ];
+    final List<ChatOneTimeKey> b = <ChatOneTimeKey>[
+      for (int i = 0; i < kyber; i++)
+        ChatOneTimeKey(
+          id: ++_nextKyber,
+          key: key('${name}pq$_nextKyber', 2092),
+          sig: key('${name}pqsig$_nextKyber', 86),
+        ),
+    ];
+    for (final ChatOneTimeKey k in a) {
+      this.ec[k.id] = false;
+    }
+    for (final ChatOneTimeKey k in b) {
+      this.kyber[k.id] = false;
+    }
+    return (ec: a, kyber: b);
+  }
+
+  @override
+  Future<void> markUploaded({
+    required List<int> ec,
+    required List<int> kyber,
+  }) async {
+    for (final int id in ec) {
+      this.ec[id] = true;
+    }
+    for (final int id in kyber) {
+      this.kyber[id] = true;
+    }
+  }
+
+  @override
+  Future<void> reset() async {
+    _check();
+    resets++;
+    _device = null;
+    ec.clear();
+    kyber.clear();
+  }
+}
+
+/// One phone's row on the fake server.
+class FakeChatRow {
+  FakeChatRow(this.device, this.identitySig);
+
+  ChatDevice device;
+  final String identitySig;
+  int checkIns = 0;
+  final List<ChatOneTimeKey> ec = <ChatOneTimeKey>[];
+  final List<ChatOneTimeKey> kyber = <ChatOneTimeKey>[];
+}
+
+/// The server's list of chat keys, shared by every [FakeChatDirectory]
+/// (one per signed-in phone). It follows the rules of the real one
+/// (supabase/migrations/): a phone needs its account, a device number is
+/// one phone's, five phones an account, a one-time key is handed out once.
+class FakeChatServer {
+  final Map<String, ZtPublicIdentity> accounts = <String, ZtPublicIdentity>{};
+  final Map<String, Map<int, FakeChatRow>> devices =
+      <String, Map<int, FakeChatRow>>{};
+
+  /// What every call fails with, when set.
+  ChatDirectoryProblem? failing;
+  int calls = 0;
+
+  void use() {
+    calls++;
+    final ChatDirectoryProblem? problem = failing;
+    if (problem != null) throw ChatDirectoryException(problem);
+  }
+}
+
+class FakeChatDirectory implements ChatDirectory {
+  FakeChatDirectory(this.server, this.userId);
+
+  final FakeChatServer server;
+
+  @override
+  String? userId;
+
+  Map<int, FakeChatRow> get _mine =>
+      server.devices.putIfAbsent(userId!, () => <int, FakeChatRow>{});
+
+  @override
+  Future<void> publishAccount(ZtPublicIdentity identity) async {
+    server.use();
+    if (server.accounts[userId!] != identity) server.devices.remove(userId!);
+    server.accounts[userId!] = identity;
+  }
+
+  @override
+  Future<ChatPublishedDevice?> device(int deviceId) async {
+    server.use();
+    final ChatDevice? d = _mine[deviceId]?.device;
+    if (d == null) return null;
+    return ChatPublishedDevice(
+      identityKey: d.identityKey,
+      signedPreKeyId: d.signedPreKey.id,
+      kyberPreKeyId: d.kyberPreKey.id,
+    );
+  }
+
+  @override
+  Future<void> addDevice(ChatDevice device, String identitySig) async {
+    server.use();
+    if (!server.accounts.containsKey(userId)) {
+      throw const ChatDirectoryException(ChatDirectoryProblem.failed);
+    }
+    if (_mine.length >= 5) {
+      throw const ChatDirectoryException(ChatDirectoryProblem.tooManyDevices);
+    }
+    if (_mine.containsKey(device.deviceId)) {
+      throw const ChatDirectoryException(ChatDirectoryProblem.deviceIdTaken);
+    }
+    _mine[device.deviceId] = FakeChatRow(device, identitySig);
+  }
+
+  @override
+  Future<void> updateKeys(ChatDevice device) async {
+    server.use();
+    _mine[device.deviceId]!.device = device;
+  }
+
+  @override
+  Future<void> checkIn(int deviceId) async {
+    server.use();
+    _mine[deviceId]!.checkIns++;
+  }
+
+  @override
+  Future<({int ec, int kyber})> keyCounts(int deviceId) async {
+    server.use();
+    final FakeChatRow row = _mine[deviceId]!;
+    return (ec: row.ec.length, kyber: row.kyber.length);
+  }
+
+  @override
+  Future<void> addPreKeys(
+    int deviceId, {
+    required List<ChatOneTimeKey> ec,
+    required List<ChatOneTimeKey> kyber,
+  }) async {
+    server.use();
+    final FakeChatRow row = _mine[deviceId]!;
+    row.ec.addAll(ec);
+    row.kyber.addAll(kyber);
+  }
+
+  @override
+  Future<void> removeDevice(int deviceId) async {
+    server.use();
+    _mine.remove(deviceId);
+    if (_mine.isEmpty) {
+      server.accounts.remove(userId);
+      server.devices.remove(userId);
+    }
+  }
+
+  ChatPeerKeys? _peer(String user, {required bool take}) {
+    server.use();
+    final ZtPublicIdentity? identity = server.accounts[user];
+    if (identity == null) return null;
+    final List<FakeChatRow> rows =
+        (server.devices[user] ?? <int, FakeChatRow>{}).values.toList()..sort(
+          (FakeChatRow a, FakeChatRow b) =>
+              a.device.deviceId.compareTo(b.device.deviceId),
+        );
+    return ChatPeerKeys(
+      userId: user,
+      identity: identity,
+      devices: <ChatPeerDevice>[
+        for (final FakeChatRow r in rows)
+          ChatPeerDevice(
+            deviceId: r.device.deviceId,
+            registrationId: r.device.registrationId,
+            identityKey: r.device.identityKey,
+            identitySig: r.identitySig,
+            signedPreKey: take ? r.device.signedPreKey : null,
+            kyberPreKey: !take
+                ? null
+                : r.kyber.isEmpty
+                ? r.device.kyberPreKey
+                : ChatSignedKey(
+                    id: r.kyber.first.id,
+                    key: r.kyber.first.key,
+                    sig: r.kyber.removeAt(0).sig!,
+                  ),
+            preKey: take && r.ec.isNotEmpty ? r.ec.removeAt(0) : null,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<ChatPeerKeys?> identityOf(String userId) async =>
+      _peer(userId, take: false);
+
+  @override
+  Future<ChatPeerKeys?> fetchKeys(String userId) async =>
+      _peer(userId, take: true);
+}
