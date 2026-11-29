@@ -65,8 +65,8 @@ object SmsSender {
      * (no signal, flight mode). As the default Messages app ZT Messages
      * hears of that through the text it saved. When it isn't, nothing is
      * saved here, and [unsaved] gives the intent Android answers each
-     * part of the text with (the part's number, and whether it is the
-     * last one), for a caller that has to know.
+     * part of the text with (the part's number, and how many parts
+     * there are), for a caller that has to know.
      */
     fun hand(
         context: Context,
@@ -128,7 +128,7 @@ object SmsSender {
                 }
             } else if (unsaved != null) {
                 sent = ArrayList(parts.size)
-                for (i in parts.indices) sent.add(unsaved(i, i == parts.size - 1))
+                for (i in parts.indices) sent.add(unsaved(i, parts.size))
             }
             manager.sendMultipartTextMessage(to, null, parts, sent, delivered)
             Handed.YES

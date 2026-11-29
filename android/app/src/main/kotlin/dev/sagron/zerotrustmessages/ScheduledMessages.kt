@@ -30,7 +30,7 @@ object ScheduledMessages {
     const val ACTION_DUE = "dev.sagron.zerotrustmessages.SCHEDULED_DUE"
     const val ACTION_ANSWER = "dev.sagron.zerotrustmessages.SCHEDULED_ANSWER"
     const val EXTRA_ID = "id"
-    const val EXTRA_LAST_PART = "lastPart"
+    const val EXTRA_PARTS = "parts"
 
     /** Waiting for its time. */
     const val WAITING = "waiting"
@@ -229,9 +229,9 @@ object ScheduledMessages {
                 synchronized(lock) { sending(context).edit().putString(entry.id, LocalSealer.seal(entry.toJson())).commit() }
                 val handed = SmsSender.hand(
                     context, entry.addresses.first(), entry.body, entry.sim
-                ) { part, last ->
+                ) { part, parts ->
                     watched = true
-                    answerIntent(context, entry.id, part, last)
+                    answerIntent(context, entry.id, part, parts)
                 }
                 kept = handed == SmsSender.Handed.NO_BUT_KEPT
                 handed == SmsSender.Handed.YES
@@ -239,7 +239,9 @@ object ScheduledMessages {
         } catch (_: Exception) {
             false
         }
-        if (!ok || !watched) synchronized(lock) { sending(context).edit().remove(entry.id).apply() }
+        if (!ok || !watched) {
+            synchronized(lock) { sending(context).edit().remove(entry.id).remove(goneKey(entry.id)).apply() }
+        }
         if (ok) return true
         if (!kept) synchronized(lock) { write(context, entry.with(state = FAILED)) }
         if (tell) notSent(context, entry, missed = false)
@@ -252,20 +254,29 @@ object ScheduledMessages {
      * then, so a text that didn't go out after all (no signal, flight
      * mode) comes back into the list as not sent, with a notification.
      */
-    fun answered(context: Context, id: String, sent: Boolean, last: Boolean) {
+    fun answered(context: Context, id: String, sent: Boolean, parts: Int) {
         val failed = synchronized(lock) {
-            val entry = parse(id, sending(context).getString(id, null))
-            if (!sent || last) sending(context).edit().remove(id).commit()
-            if (sent || entry == null) {
-                null
-            } else {
-                write(context, entry.with(state = FAILED))
-                entry
+            val file = sending(context)
+            val entry = parse(id, file.getString(id, null)) ?: return
+            // A long text goes out in parts, each with its own answer, and
+            // the answers can be handled in any order. So the text is only
+            // let go once every part is known to have gone out.
+            val gone = file.getInt(goneKey(id), 0) + 1
+            if (sent && gone < parts) {
+                file.edit().putInt(goneKey(id), gone).commit()
+                return
             }
-        } ?: return
+            file.edit().remove(id).remove(goneKey(id)).commit()
+            if (sent) return
+            write(context, entry.with(state = FAILED))
+            entry
+        }
         notSent(context, failed, missed = false)
         onChange?.invoke()
     }
+
+    /** Where the number of parts that went out is kept, beside the text itself. */
+    private fun goneKey(id: String) = "$id#gone"
 
     /** After a restart no answer is coming any more for texts handed over before it. */
     fun forgetSending(context: Context) {
@@ -276,7 +287,7 @@ object ScheduledMessages {
     private fun sending(context: Context) =
         context.applicationContext.getSharedPreferences(SENDING_FILE, Context.MODE_PRIVATE)
 
-    private fun answerIntent(context: Context, id: String, part: Int, last: Boolean): PendingIntent =
+    private fun answerIntent(context: Context, id: String, part: Int, parts: Int): PendingIntent =
         PendingIntent.getBroadcast(
             context, part,
             Intent(context, ScheduledSendReceiver::class.java)
@@ -286,7 +297,7 @@ object ScheduledMessages {
                         .appendPath(id).appendPath(part.toString()).build()
                 )
                 .putExtra(EXTRA_ID, id)
-                .putExtra(EXTRA_LAST_PART, last),
+                .putExtra(EXTRA_PARTS, parts),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -384,14 +395,14 @@ class ScheduledSendReceiver : BroadcastReceiver() {
         val action = intent.action
         val id = intent.getStringExtra(ScheduledMessages.EXTRA_ID)
         val sent = resultCode == Activity.RESULT_OK
-        val last = intent.getBooleanExtra(ScheduledMessages.EXTRA_LAST_PART, true)
+        val parts = intent.getIntExtra(ScheduledMessages.EXTRA_PARTS, 1)
         val pending = goAsync()
         Thread {
             try {
                 when (action) {
                     ScheduledMessages.ACTION_DUE -> if (id != null) ScheduledMessages.due(app, id)
                     ScheduledMessages.ACTION_ANSWER ->
-                        if (id != null) ScheduledMessages.answered(app, id, sent, last)
+                        if (id != null) ScheduledMessages.answered(app, id, sent, parts)
                     // After a restart, an update, or "Alarms & reminders"
                     // being allowed (waiting messages become exact).
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
