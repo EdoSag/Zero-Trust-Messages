@@ -22,7 +22,7 @@ class ChatSessionsTest {
     private inner class Phone(account: String) {
         val box = MemoryChatKeyBox()
         val keys = ChatKeys(box, now = { time })
-        var sessions = ChatSessions(keys, box)
+        var sessions = ChatSessions(keys, box, now = { time })
         val device: Map<String, Any?> = keys.create(account)
         val published: Map<String, Any?> = keys.newPreKeys(3, 2)
 
@@ -46,7 +46,7 @@ class ChatSessionsTest {
 
         /** The app was closed and opened again: only what is in the store is left. */
         fun restart() {
-            sessions = ChatSessions(keys, box)
+            sessions = ChatSessions(keys, box, now = { time })
         }
     }
 
@@ -253,5 +253,71 @@ class ChatSessionsTest {
         } catch (e: ChatSessions.Problem) {
             assertTrue(e.code in setOf(ChatSessions.INVALID, ChatSessions.UNKNOWN_KEY))
         }
+    }
+
+    @Test
+    fun aMessageOpenedButNotYetStoredComesBackTheSame() {
+        val alice = Phone("alice")
+        val bob = Phone("bob")
+        bob.sessions.start("alice", alice.deviceId, alice.identityKey, alice.bundle(0))
+        val first = bob.sealFor(alice, "hello")
+        fun open(id: Long?) = String(alice.sessions.decrypt("bob", bob.deviceId, bob.identityKey, first, id))
+
+        assertEquals("hello", open(41))
+        // Storing it failed; the relay hands it over again, under its number.
+        assertEquals("hello", open(41))
+        alice.restart()
+        assertEquals("hello", open(41))
+        // The same message under another number, or none, is a replay.
+        problem(ChatSessions.DUPLICATE) { open(42) }
+        problem(ChatSessions.DUPLICATE) { open(null) }
+        // Only from the phone it came from.
+        problem(ChatSessions.INVALID) {
+            alice.sessions.decrypt("mallory", 1, bob.identityKey, first, 41)
+        }
+
+        // Stored: what was kept goes.
+        alice.sessions.forgetOpened(listOf(41L))
+        assertTrue(alice.box.names(ChatKeyBox.OPENED, "").isEmpty())
+        problem(ChatSessions.DUPLICATE) { open(41) }
+    }
+
+    @Test
+    fun keptMessagesNobodyConfirmedGoAfterThirtyDays() {
+        val alice = Phone("alice")
+        val bob = Phone("bob")
+        bob.sessions.start("alice", alice.deviceId, alice.identityKey, alice.bundle(0))
+        val one = bob.sealFor(alice, "one")
+        val two = bob.sealFor(alice, "two")
+        alice.sessions.decrypt("bob", bob.deviceId, bob.identityKey, one, 1)
+        time += ChatSessions.KEEP_OPENED_MS + 1
+        alice.sessions.decrypt("bob", bob.deviceId, bob.identityKey, two, 2)
+        assertEquals(listOf("2"), alice.box.names(ChatKeyBox.OPENED, ""))
+    }
+
+    @Test
+    fun aStoreThatFailsIsNotTheMessagesFault() {
+        val alice = Phone("alice")
+        val bob = Phone("bob")
+        bob.sessions.start("alice", alice.deviceId, alice.identityKey, alice.bundle(0))
+        val first = bob.sealFor(alice, "hello")
+
+        // The conversation can't be saved: the message isn't called
+        // unopenable, and nothing it used up is gone.
+        alice.box.failing = ChatKeyBox.SESSION
+        try {
+            alice.sessions.decrypt("bob", bob.deviceId, bob.identityKey, first, 7)
+            fail("opened without saving the conversation")
+        } catch (e: ChatSessions.Problem) {
+            fail("called ${e.code}, but the store failed")
+        } catch (e: Exception) {
+            // Comes again later.
+        }
+        assertFalse(alice.sessions.hasSession("bob", bob.deviceId))
+        assertNotNull(alice.box.get(ChatKeyBox.EC, 1))
+        assertTrue(alice.box.names(ChatKeyBox.OPENED, "").isEmpty())
+
+        alice.box.failing = null
+        assertEquals("hello", String(alice.sessions.decrypt("bob", bob.deviceId, bob.identityKey, first, 7)))
     }
 }

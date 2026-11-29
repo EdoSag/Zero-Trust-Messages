@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
+import 'package:zerotrust_messages/chat/chat_inbox.dart';
 import 'package:zerotrust_messages/chat/chat_messenger.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
 import 'package:zerotrust_messages/chat/chat_relay.dart';
@@ -38,7 +39,9 @@ class _Phone {
     final List<ChatReceived> opened = <ChatReceived>[
       for (final ChatIncoming m in waiting) ?await messenger.open(m),
     ];
-    await relay.taken(<int>[for (final ChatIncoming m in waiting) m.id]);
+    final List<int> ids = <int>[for (final ChatIncoming m in waiting) m.id];
+    await relay.taken(ids);
+    await messenger.stored(ids);
     return opened;
   }
 
@@ -343,6 +346,9 @@ void main() {
         final ChatIncoming message = (await bob.relay.waiting(3)).single;
         expect(utf8.decode((await bob.messenger.open(message))!.plain), 'once');
 
+        // Until the app stored it, the same message opens again, the same.
+        expect(utf8.decode((await bob.messenger.open(message))!.plain), 'once');
+        await bob.messenger.stored(<int>[message.id]);
         // Opened before.
         expect(await bob.messenger.open(message), isNull);
 
@@ -392,6 +398,47 @@ void main() {
         expect(utf8.decode((await bob.messenger.open(next))!.plain), 'twice');
       },
     );
+  });
+
+  group('storing what arrived', () {
+    test('a message whose storing failed opens again, the same', () async {
+      final FakeChatServer server = FakeChatServer();
+      final _Phone alice = await _phone(server, _alice, name: 'a');
+      final _Phone bob = await _phone(
+        server,
+        _bob,
+        name: 'b',
+        seed: 2,
+        firstDeviceId: 3,
+      );
+      await alice.send(_bob, 'keep me');
+      await alice.send(_bob, 'and me');
+
+      final List<String> stored = <String>[];
+      bool diskFull = true;
+      final ChatInbox inbox = ChatInbox(
+        bob.relay,
+        deviceId: 3,
+        handle: (ChatIncoming m) async {
+          final ChatReceived? r = await bob.messenger.open(m);
+          if (diskFull) throw StateError('disk full');
+          if (r != null) stored.add(utf8.decode(r.plain));
+        },
+        onTaken: bob.messenger.stored,
+      );
+
+      // Opened, then storing failed: it stays on the relay.
+      expect(await inbox.drain(), 0);
+      expect(server.queue, hasLength(2));
+      expect(bob.platform.keptOpened, hasLength(1));
+
+      diskFull = false;
+      expect(await inbox.drain(), 2);
+      expect(stored, <String>['keep me', 'and me']);
+      expect(server.queue, isEmpty);
+      // Gone from the relay: nothing is kept any more.
+      expect(bob.platform.keptOpened, isEmpty);
+    });
   });
 
   group('when sending can\'t work', () {

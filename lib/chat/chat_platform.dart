@@ -224,13 +224,20 @@ abstract class ChatPlatform {
     required Uint8List plain,
   });
 
-  /// Opens a message from that phone.
+  /// Opens a message from that phone. Opening moves the conversation on,
+  /// so a message opens once; with the relay's number for it
+  /// ([messageId]) the text is kept until [forgetOpened], and the same
+  /// message coming again under that number gives it back.
   Future<Uint8List> decrypt(
     String user,
     int device, {
     required String identityKey,
     required String body,
+    int? messageId,
   });
+
+  /// The app stored these messages: what was kept for them goes.
+  Future<void> forgetOpened(List<int> messageIds);
 
   /// Forgets the conversation with that phone.
   Future<void> dropSession(String user, int device);
@@ -362,12 +369,18 @@ class MethodChannelChatPlatform implements ChatPlatform {
     int device, {
     required String identityKey,
     required String body,
+    int? messageId,
   }) async => (await _session<Uint8List?>('decrypt', <String, Object?>{
     'user': user,
     'device': device,
     'identityKey': identityKey,
     'body': body,
+    'messageId': ?messageId,
   }))!;
+
+  @override
+  Future<void> forgetOpened(List<int> messageIds) =>
+      _session<void>('forgetOpened', <String, Object?>{'ids': messageIds});
 
   @override
   Future<void> dropSession(String user, int device) => _session<void>(

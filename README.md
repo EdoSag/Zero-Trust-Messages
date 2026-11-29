@@ -311,7 +311,12 @@ Texting (SMS), nothing else yet.
     relay sees the length only roughly.
   - A message that can never be opened (opened before, from a phone the
     account didn't sign, built on keys that are gone) is let go; one that
-    can't be opened now (the library failed) stays on the relay.
+    can't be opened now (the library or its store failed) stays on the
+    relay.
+  - Opening moves the conversation on, so a message opens only once. The
+    opened text is kept sealed on the phone until the app has stored it
+    and the relay deleted the message (at most 30 days), so a message
+    whose storing failed opens again instead of being lost.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet

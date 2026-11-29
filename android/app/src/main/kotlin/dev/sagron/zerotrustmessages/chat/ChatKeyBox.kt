@@ -9,7 +9,8 @@ package dev.sagron.zerotrustmessages.chat
  * keys every first message is built on; the older ones stay a while for
  * messages on their way), [EC] and [KYBER] (one-time keys). Named
  * records: [SESSION] (the running conversation with one phone of a
- * person, by "account.device").
+ * person, by "account.device") and [OPENED] (a message opened but not
+ * yet stored by the app, by the relay's number for it).
  */
 interface ChatKeyBox {
     /** One record's id, when it was made (ms) and whether the server has its public half. */
@@ -49,5 +50,6 @@ interface ChatKeyBox {
         const val EC = "ec"
         const val KYBER = "kyber"
         const val SESSION = "session"
+        const val OPENED = "opened"
     }
 }

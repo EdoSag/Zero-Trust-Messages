@@ -81,7 +81,12 @@ object ChatChannel {
         )
         "decrypt" -> sessions.decrypt(
             user(call), device(call), identityKey(call), call.argument<String>("body") ?: "",
+            call.argument<Number>("messageId")?.toLong(),
         )
+        "forgetOpened" -> {
+            sessions.forgetOpened(call.argument<List<Number>>("ids").orEmpty().map { it.toLong() })
+            null
+        }
         "dropSession" -> {
             sessions.drop(user(call), device(call))
             null

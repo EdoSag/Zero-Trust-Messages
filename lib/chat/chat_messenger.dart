@@ -342,8 +342,11 @@ class ChatMessenger {
   /// when it can never be opened: not from a phone the sender's account
   /// signed, opened before, or built on keys that are gone; the relay
   /// can then forget it. Throws when it can't be opened now (the phone's
-  /// library failed, no connection to look the sender up): it stays on
-  /// the relay and comes again.
+  /// library or its store failed, no connection to look the sender up):
+  /// it stays on the relay and comes again.
+  ///
+  /// The opened text is kept on the phone until [stored] is called for
+  /// the message, so a message whose storing failed opens again.
   Future<ChatReceived?> open(ChatIncoming message) async {
     for (int attempt = 0; attempt < 2; attempt++) {
       final ChatPeerKeys? peer = await _peer(
@@ -365,6 +368,7 @@ class ChatMessenger {
           message.fromDevice,
           identityKey: device.identityKey,
           body: message.body,
+          messageId: message.id,
         );
         final Uint8List? plain = ChatPadding.unpad(padded);
         if (plain == null) return null;
@@ -393,6 +397,11 @@ class ChatMessenger {
     }
     return null;
   }
+
+  /// The app stored these messages (and the relay deleted them): the
+  /// texts kept for them on the phone go. [ChatInbox.onTaken] calls it.
+  Future<void> stored(List<int> messageIds) =>
+      _platform.forgetOpened(messageIds);
 
   /// Runs a call to the list or the phone, turning failures into
   /// [ChatSendException].

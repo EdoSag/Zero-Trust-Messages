@@ -171,6 +171,7 @@ class FakeChatPlatform implements ChatPlatform {
     kyber.clear();
     sessions.clear();
     _opened.clear();
+    keptOpened.clear();
   }
 
   // Conversations, without Signal's library: a "sealed" message is a
@@ -262,9 +263,17 @@ class FakeChatPlatform implements ChatPlatform {
     int device, {
     required String identityKey,
     required String body,
+    int? messageId,
   }) async {
     _check();
     final ChatDevice me = _own();
+    final ({String from, Uint8List plain})? kept = keptOpened[messageId];
+    if (kept != null) {
+      if (kept.from != '$user.$device') {
+        throw const ChatSessionException(ChatSessionProblem.invalid);
+      }
+      return kept.plain;
+    }
     final Map<String, Object?> note;
     try {
       note =
@@ -292,7 +301,21 @@ class FakeChatPlatform implements ChatPlatform {
     sessions[session] = identityKey;
     _answered.add(session);
     _opened.add(id);
-    return base64Url.decode(note['plain']! as String);
+    final Uint8List plain = base64Url.decode(note['plain']! as String);
+    if (messageId != null) {
+      keptOpened[messageId] = (from: session, plain: plain);
+    }
+    return plain;
+  }
+
+  /// Opened messages the app hasn't confirmed storing, by relay number.
+  final Map<int?, ({String from, Uint8List plain})> keptOpened =
+      <int?, ({String from, Uint8List plain})>{};
+
+  @override
+  Future<void> forgetOpened(List<int> messageIds) async {
+    _check();
+    messageIds.forEach(keptOpened.remove);
   }
 
   @override

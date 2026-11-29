@@ -1,10 +1,21 @@
 package dev.sagron.zerotrustmessages.chat
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.util.Base64
 import org.signal.libsignal.protocol.DuplicateMessageException
 import org.signal.libsignal.protocol.IdentityKey
+import org.signal.libsignal.protocol.InvalidKeyException
 import org.signal.libsignal.protocol.InvalidKeyIdException
+import org.signal.libsignal.protocol.InvalidMacException
+import org.signal.libsignal.protocol.InvalidMessageException
+import org.signal.libsignal.protocol.InvalidSessionException
+import org.signal.libsignal.protocol.InvalidVersionException
+import org.signal.libsignal.protocol.LegacyMessageException
 import org.signal.libsignal.protocol.NoSessionException
+import org.signal.libsignal.protocol.ReusedBaseKeyException
 import org.signal.libsignal.protocol.SessionBuilder
 import org.signal.libsignal.protocol.SessionCipher
 import org.signal.libsignal.protocol.SignalProtocolAddress
@@ -38,7 +49,11 @@ import org.signal.libsignal.protocol.state.impl.InMemorySignalProtocolStore
  *
  * No Android in here, so the same code runs in the tests on a computer.
  */
-class ChatSessions(private val keys: ChatKeys, private val box: ChatKeyBox) {
+class ChatSessions(
+    private val keys: ChatKeys,
+    private val box: ChatKeyBox,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     /** Why a message couldn't be sealed or opened. [code] is what the app sees. */
     class Problem(val code: String, message: String, cause: Throwable? = null) :
         Exception(message, cause)
@@ -128,10 +143,21 @@ class ChatSessions(private val keys: ChatKeys, private val box: ChatKeyBox) {
      * Opens a message from a phone of [user], whose identity key the app
      * checked ([identityKey]). A first message starts the conversation
      * here and uses up the one-time keys it was built on.
+     *
+     * Opening moves the conversation on, so the same message can't be
+     * opened twice. When the relay's number for it is given ([messageId]),
+     * what was opened is kept (sealed, with the conversation's change)
+     * until the app says it stored it ([forgetOpened]): if storing failed,
+     * the message comes again and the kept text is handed back.
      */
-    fun decrypt(user: String, device: Int, identityKey: String, body: String): ByteArray =
+    fun decrypt(user: String, device: Int, identityKey: String, body: String, messageId: Long? = null): ByteArray =
         synchronized(keys) {
             val own = own()
+            val kept = messageId?.let { box.getNamed(ChatKeyBox.OPENED, it.toString()) }?.let(::readOpened)
+            if (kept != null) {
+                if (kept.from != name(user, device)) throw Problem(INVALID, "not from that phone")
+                return@synchronized kept.plain
+            }
             val remote = SignalProtocolAddress(user, device)
             val raw = try {
                 Base64.getUrlDecoder().decode(body)
@@ -144,7 +170,7 @@ class ChatSessions(private val keys: ChatKeys, private val box: ChatKeyBox) {
             val cipher = SessionCipher(store, own.local, remote)
             val rest = raw.copyOfRange(1, raw.size)
             box.write {
-                try {
+                val plain = try {
                     when (raw[0].toInt()) {
                         CiphertextMessage.PREKEY_TYPE -> cipher.decrypt(PreKeySignalMessage(rest))
                         CiphertextMessage.WHISPER_TYPE -> cipher.decrypt(SignalMessage(rest))
@@ -156,16 +182,71 @@ class ChatSessions(private val keys: ChatKeys, private val box: ChatKeyBox) {
                     throw Problem(UNTRUSTED, "not from that phone's key", e)
                 } catch (e: DuplicateMessageException) {
                     throw Problem(DUPLICATE, "opened before", e)
+                } catch (e: ReusedBaseKeyException) {
+                    // The same first message again, on the lasting key.
+                    throw Problem(DUPLICATE, "opened before", e)
                 } catch (e: NoSessionException) {
                     throw Problem(NO_SESSION, "no conversation with that phone", e)
                 } catch (e: InvalidKeyIdException) {
                     // Built on a key this phone doesn't have (any more).
                     throw Problem(UNKNOWN_KEY, "built on a key that is gone", e)
-                } catch (e: Exception) {
+                } catch (e: InvalidMessageException) {
+                    throw Problem(INVALID, "can't be opened", e)
+                } catch (e: InvalidKeyException) {
+                    throw Problem(INVALID, "can't be opened", e)
+                } catch (e: InvalidMacException) {
+                    throw Problem(INVALID, "can't be opened", e)
+                } catch (e: InvalidVersionException) {
+                    throw Problem(INVALID, "can't be opened", e)
+                } catch (e: LegacyMessageException) {
+                    throw Problem(INVALID, "can't be opened", e)
+                } catch (e: InvalidSessionException) {
                     throw Problem(INVALID, "can't be opened", e)
                 }
+                // Anything else (the store failing to read or seal) is not
+                // the message's fault: nothing is kept, and it comes again.
+                if (messageId != null) {
+                    keep(messageId, name(user, device), plain)
+                }
+                plain
             }
         }
+
+    /** The app stored these messages: what was kept for them goes. */
+    fun forgetOpened(messageIds: Collection<Long>) = synchronized(keys) {
+        box.write {
+            for (id in messageIds) box.removeNamed(ChatKeyBox.OPENED, id.toString())
+        }
+    }
+
+    private class Opened(val at: Long, val from: String, val plain: ByteArray)
+
+    private fun keep(messageId: Long, from: String, plain: ByteArray) {
+        val time = now()
+        // What the app never confirmed (the relay deleted the message
+        // another way) doesn't stay for ever.
+        for (other in box.names(ChatKeyBox.OPENED, "")) {
+            val old = box.getNamed(ChatKeyBox.OPENED, other)?.let(::readOpened)
+            if (old == null || old.at < time - KEEP_OPENED_MS) box.removeNamed(ChatKeyBox.OPENED, other)
+        }
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use {
+            it.writeLong(time)
+            it.writeUTF(from)
+            it.write(plain)
+        }
+        box.putNamed(ChatKeyBox.OPENED, messageId.toString(), bytes.toByteArray())
+    }
+
+    private fun readOpened(record: ByteArray): Opened? = try {
+        DataInputStream(ByteArrayInputStream(record)).use {
+            val at = it.readLong()
+            val from = it.readUTF()
+            Opened(at, from, it.readBytes())
+        }
+    } catch (e: Exception) {
+        null
+    }
 
     /** Forgets the conversation with that phone (it is gone, or was set up again). */
     fun drop(user: String, device: Int) = synchronized(keys) {
@@ -239,6 +320,9 @@ class ChatSessions(private val keys: ChatKeys, private val box: ChatKeyBox) {
         const val DUPLICATE = "duplicate"
         const val UNKNOWN_KEY = "unknown_key"
         const val INVALID = "invalid"
+
+        /** How long an opened message waits for the app to store it. */
+        const val KEEP_OPENED_MS = 30L * 24 * 60 * 60 * 1000
 
         private fun name(user: String, device: Int) = "$user.$device"
 
