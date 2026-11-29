@@ -166,7 +166,8 @@ class MainActivity : FlutterFragmentActivity() {
                         val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
                         val limit = (call.argument<Number>("limit") ?: 100).toInt()
                         val before = call.argument<Number>("before")?.toLong()
-                        offMain(result) { SmsStore.messages(this, threadId, limit, before) }
+                        val offset = (call.argument<Number>("offset") ?: 0).toInt()
+                        offMain(result) { SmsStore.messages(this, threadId, limit, before, offset) }
                     }
                     "threadIdFor" -> {
                         val address = call.argument<String>("address") ?: ""

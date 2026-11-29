@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   bool _again = false;
   bool _sending = false;
 
+  /// Whether the app is on screen. A text that arrives while it isn't
+  /// hasn't been seen, so it stays unread and keeps its notification.
+  bool _onScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
+
+  static bool _isOnScreen(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
+
   String get _address =>
       widget.addresses.length == 1 ? widget.addresses.first : '';
 
@@ -70,10 +80,16 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     _scroll.addListener(_onScroll);
     _lifecycle = AppLifecycleListener(
       onResume: () {
+        _onScreen = true;
         _platform.setVisibleThread(_threadId).ignore();
+        // Texts that arrived meanwhile are seen now.
         _load();
       },
-      onPause: () => _platform.setVisibleThread(null).ignore(),
+      onHide: () => _onScreen = false,
+      onPause: () {
+        _onScreen = false;
+        _platform.setVisibleThread(null).ignore();
+      },
     );
     _open();
   }
@@ -115,18 +131,17 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     try {
       do {
         _again = false;
-        final List<SmsMessage> messages = await _platform.messages(
-          threadId,
-          limit: _limit,
-        );
+        final List<SmsMessage> messages = await _read(threadId);
         if (!mounted) return;
         setState(() {
           _messages = messages;
           _hasMore = messages.length >= _limit;
         });
-        // Seeing a text is reading it. Android refuses when ZT Messages
-        // isn't the default app; the texts then stay unread.
-        if (messages.any((SmsMessage m) => !m.mine && !m.read)) {
+        // Seeing a text is reading it, so only while this conversation is
+        // really on screen (checked after the read, which takes a moment).
+        // Android refuses when ZT Messages isn't the default app; the
+        // texts then stay unread.
+        if (_seen && messages.any((SmsMessage m) => !m.mine && !m.read)) {
           await _platform.markThreadRead(threadId);
         }
       } while (_again && mounted);
@@ -137,6 +152,36 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     } finally {
       _loading = false;
     }
+  }
+
+  /// The app is on screen and this conversation is the page on top.
+  bool get _seen =>
+      mounted && _onScreen && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// The newest [_limit] texts. Android hands over a limited number per
+  /// read, so a long conversation is read in parts.
+  Future<List<SmsMessage>> _read(int threadId) async {
+    final List<SmsMessage> out = <SmsMessage>[];
+    final Set<int> ids = <int>{};
+    int offset = 0;
+    while (out.length < _limit) {
+      final int want = math.min(
+        SmsPlatform.maxMessagesPerRead,
+        _limit - out.length,
+      );
+      final List<SmsMessage> part = await _platform.messages(
+        threadId,
+        limit: want,
+        offset: offset,
+      );
+      offset += part.length;
+      // A text that arrives between two parts shifts the rest by one.
+      for (final SmsMessage m in part) {
+        if (ids.add(m.id)) out.add(m);
+      }
+      if (part.length < want) break;
+    }
+    return out;
   }
 
   /// Near the oldest text on show: read further back.

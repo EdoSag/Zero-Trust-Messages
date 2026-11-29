@@ -166,6 +166,92 @@ void main() {
     expect(platform.resent, <int>[4]);
   });
 
+  testWidgets('a text that arrives while the app is off screen stays unread', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = FakeSmsPlatform(messages: _texts());
+    await tester.pumpWidget(
+      inApp(
+        const ThreadPage(threadId: 1, addresses: <String>['+447700900123']),
+        platform: platform,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(platform.markedRead, isEmpty);
+
+    // The user leaves the app with the conversation open, and a text
+    // arrives.
+    for (final AppLifecycleState state in <AppLifecycleState>[
+      AppLifecycleState.resumed,
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    platform.texts[1] = <SmsMessage>[
+      text(5, 'Are you there?', read: false),
+      ...platform.texts[1]!,
+    ];
+    platform.changes.value++;
+    await tester.pumpAndSettle();
+    // Nobody saw it: it stays unread and keeps its notification.
+    expect(platform.markedRead, isEmpty);
+
+    // Back in the app, it is on screen and so read.
+    for (final AppLifecycleState state in <AppLifecycleState>[
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Are you there?'), findsOneWidget);
+    expect(platform.markedRead, <int>[1]);
+  });
+
+  testWidgets('a conversation longer than one read can be scrolled to its '
+      'start', (WidgetTester tester) async {
+    // 620 texts, newest first; Android hands over 500 a read at most.
+    final FakeSmsPlatform platform = FakeSmsPlatform(
+      messages: <int, List<SmsMessage>>{
+        1: <SmsMessage>[
+          for (int i = 620; i >= 1; i--)
+            text(i, 'Text number $i', date: DateTime(2026, 1, 1, 0, i)),
+        ],
+      },
+    );
+    await tester.pumpWidget(
+      inApp(
+        const ThreadPage(threadId: 1, addresses: <String>['+447700900123']),
+        platform: platform,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Text number 620'), findsOneWidget);
+    expect(find.text('Text number 1'), findsNothing);
+
+    // Scroll back until the very first text is there.
+    for (
+      int i = 0;
+      i < 80 && find.text('Text number 1').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.fling(
+        find.byType(Scrollable).first,
+        const Offset(0, 3000),
+        8000,
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Text number 1'), findsOneWidget);
+    // Past 500 the page asked for the rest as a second part.
+    expect(platform.reads.every(((int, int) r) => r.$2 <= 500), isTrue);
+    expect(platform.reads.any(((int, int) r) => r.$1 == 500), isTrue);
+  });
+
   testWidgets('a sender name gets no box to reply in', (
     WidgetTester tester,
   ) async {

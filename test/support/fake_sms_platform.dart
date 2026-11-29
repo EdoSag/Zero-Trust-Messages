@@ -30,6 +30,9 @@ class FakeSmsPlatform extends SmsPlatform {
 
   final List<(String, String)> sent = <(String, String)>[];
   final List<int> resent = <int>[];
+
+  /// Every read of a conversation's texts: (offset, limit).
+  final List<(int, int)> reads = <(int, int)>[];
   final List<int> markedRead = <int>[];
   final List<int> deletedThreads = <int>[];
   final List<int> deletedMessages = <int>[];
@@ -78,8 +81,15 @@ class FakeSmsPlatform extends SmsPlatform {
   Future<List<SmsMessage>> messages(
     int threadId, {
     int limit = 100,
+    int offset = 0,
     DateTime? before,
-  }) async => (texts[threadId] ?? <SmsMessage>[]).take(limit).toList();
+  }) async {
+    reads.add((offset, limit));
+    return (texts[threadId] ?? <SmsMessage>[])
+        .skip(offset)
+        .take(limit.clamp(1, SmsPlatform.maxMessagesPerRead))
+        .toList();
+  }
 
   @override
   Future<int?> threadIdFor(String address) async {

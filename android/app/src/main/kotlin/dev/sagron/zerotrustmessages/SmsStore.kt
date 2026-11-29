@@ -139,11 +139,21 @@ object SmsStore {
         Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ,
     )
 
+    /** The most texts one [messages] call hands over. Longer conversations are read in parts. */
+    const val MAX_MESSAGES = 500
+
     /**
-     * The newest [limit] texts of a conversation, newest first. With
-     * [before], only texts older than that time (for loading further back).
+     * Texts of a conversation, newest first: up to [limit] of them (at
+     * most [MAX_MESSAGES]), after skipping the newest [offset]. With
+     * [before], only texts older than that time.
      */
-    fun messages(context: Context, threadId: Long, limit: Int, before: Long?): List<Map<String, Any?>> {
+    fun messages(
+        context: Context,
+        threadId: Long,
+        limit: Int,
+        before: Long?,
+        offset: Int = 0,
+    ): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
         val where = StringBuilder("${Telephony.Sms.THREAD_ID} = ?")
         val args = arrayListOf(threadId.toString())
@@ -153,7 +163,8 @@ object SmsStore {
         }
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS, where.toString(), args.toTypedArray(),
-            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT ${limit.coerceIn(1, 500)}"
+            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC" +
+                " LIMIT ${limit.coerceIn(1, MAX_MESSAGES)} OFFSET ${offset.coerceAtLeast(0)}"
         )?.use { c ->
             while (c.moveToNext()) {
                 out.add(

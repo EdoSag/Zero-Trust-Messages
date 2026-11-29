@@ -198,17 +198,24 @@ class SmsPlatform {
     ];
   }
 
-  /// The newest [limit] texts of a conversation, newest first; with
+  /// The most texts one [messages] call hands over (the same number as
+  /// `SmsStore.MAX_MESSAGES` on the Android side).
+  static const int maxMessagesPerRead = 500;
+
+  /// Texts of a conversation, newest first: up to [limit] of them (at most
+  /// [maxMessagesPerRead]), after skipping the newest [offset]. With
   /// [before], only older ones.
   Future<List<SmsMessage>> messages(
     int threadId, {
     int limit = 100,
+    int offset = 0,
     DateTime? before,
   }) async {
     final List<Object?>? rows =
         await _call<List<Object?>>('messages', <String, Object?>{
           'threadId': threadId,
           'limit': limit,
+          'offset': offset,
           'before': before?.millisecondsSinceEpoch,
         });
     return <SmsMessage>[
