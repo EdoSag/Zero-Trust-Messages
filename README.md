@@ -31,7 +31,7 @@ This is the first step (S0 in the plan): texting, nothing else.
   `ReadOnlySyncBackend`, so Messages can never change the address book.
   For notifications while locked, the app keeps a number-to-name list on
   the phone, sealed with an Android Keystore key (`LocalSealer.kt`). The
-  "Show names while locked" switch in Settings turns that off; the names
+  "Names on notifications while locked" switch in Settings turns that off; the names
   then come only from the phone's own contacts.
 - **Other apps can hand over a text.** `sms:` and `smsto:` links and
   shared text open a new message with the words waiting in the box.
