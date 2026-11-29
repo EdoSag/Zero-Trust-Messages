@@ -213,6 +213,32 @@ class AppL10nHe extends AppL10n {
   String get notificationsBody => 'צליל, מסך נעילה ועוד, בהגדרות של אנדרואיד';
 
   @override
+  String simNumber(int slot) {
+    return 'SIM $slot';
+  }
+
+  @override
+  String sendFrom(String sim) {
+    return 'שליחה מ-$sim';
+  }
+
+  @override
+  String get sendFromTitle => 'שליחה מ';
+
+  @override
+  String get delivered => 'נמסרה';
+
+  @override
+  String get notDelivered => 'לא נמסרה';
+
+  @override
+  String get deliveryReports => 'אישורי מסירה';
+
+  @override
+  String get deliveryReportsBody =>
+      'מבקש מהרשת לאשר שכל הודעה ששלחת הגיעה לטלפון השני. פועל כש-ZT Messages היא אפליקציית ברירת המחדל. חלק מהמפעילים לא תומכים בזה.';
+
+  @override
   String get nativeMessagesChannel => 'הודעות';
 
   @override

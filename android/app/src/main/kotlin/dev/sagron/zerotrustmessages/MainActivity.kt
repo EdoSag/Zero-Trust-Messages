@@ -176,7 +176,8 @@ class MainActivity : FlutterFragmentActivity() {
                     "send" -> {
                         val address = call.argument<String>("address") ?: ""
                         val body = call.argument<String>("body") ?: ""
-                        offMain(result) { SmsSender.send(applicationContext, address, body) }
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        offMain(result) { SmsSender.send(applicationContext, address, body, sim) }
                     }
                     "resend" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
@@ -186,7 +187,10 @@ class MainActivity : FlutterFragmentActivity() {
                                 false
                             } else {
                                 SmsStore.deleteMessage(this, id)
-                                SmsSender.send(applicationContext, failed.first, failed.second)
+                                // Again from the SIM it was first sent from.
+                                SmsSender.send(
+                                    applicationContext, failed.first, failed.second, failed.third
+                                )
                             }
                         }
                     }
@@ -238,6 +242,12 @@ class MainActivity : FlutterFragmentActivity() {
                             Names.set(applicationContext, names, keep)
                             null
                         }
+                    }
+                    "sims" -> offMain(result) { Sims.list(this) }
+                    "deliveryReports" -> result.success(LocalSettings.deliveryReports(this))
+                    "setDeliveryReports" -> {
+                        LocalSettings.setDeliveryReports(this, call.argument<Boolean>("on") ?: false)
+                        result.success(null)
                     }
                     "lockNames" -> {
                         Names.lock()
@@ -293,6 +303,8 @@ class MainActivity : FlutterFragmentActivity() {
         Manifest.permission.SEND_SMS,
         Manifest.permission.RECEIVE_SMS,
         Manifest.permission.READ_CONTACTS,
+        // Which SIMs are in the phone, to choose the one a text goes out from.
+        Manifest.permission.READ_PHONE_STATE,
     ) + if (Build.VERSION.SDK_INT >= 33) {
         arrayOf(Manifest.permission.POST_NOTIFICATIONS)
     } else {

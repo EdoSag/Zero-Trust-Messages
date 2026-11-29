@@ -98,6 +98,27 @@
   "namesWhileLockedBody": "Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it's from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone's own contacts.",
   "notifications": "Notifications",
   "notificationsBody": "Sound, lock screen and more, in Android's settings",
+  "simNumber": "SIM {slot}",
+  "@simNumber": {
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "sendFrom": "Send from {sim}",
+  "@sendFrom": {
+    "placeholders": {
+      "sim": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFromTitle": "Send from",
+  "delivered": "Delivered",
+  "notDelivered": "Not delivered",
+  "deliveryReports": "Delivery reports",
+  "deliveryReportsBody": "Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don't support it.",
   "nativeMessagesChannel": "Messages",
   "nativeNotSentChannel": "Messages not sent",
   "nativeNewMessage": "New message",

@@ -67,6 +67,61 @@ enum SmsBox {
   };
 }
 
+/// What the network said about a sent text, when a delivery report was
+/// asked for.
+enum Delivery {
+  /// No report was asked for.
+  none,
+
+  /// Asked for, not here yet.
+  waiting,
+  delivered,
+  failed;
+
+  /// Android's `status` column: -1 none, 0 delivered, 32 waiting, 64 failed.
+  static Delivery fromAndroid(int status) => status < 0
+      ? none
+      : status < 32
+      ? delivered
+      : status < 64
+      ? waiting
+      : failed;
+}
+
+/// A SIM in the phone (a card or an eSIM) that can send texts.
+@immutable
+class Sim {
+  const Sim({
+    required this.id,
+    required this.slot,
+    this.name = '',
+    this.carrier = '',
+    this.isDefault = false,
+  });
+
+  factory Sim.fromMap(Map<Object?, Object?> m) => Sim(
+    id: (m['id'] as num).toInt(),
+    slot: (m['slot'] as num?)?.toInt() ?? 1,
+    name: ((m['name'] as String?) ?? '').trim(),
+    carrier: ((m['carrier'] as String?) ?? '').trim(),
+    isDefault: m['isDefault'] == true,
+  );
+
+  /// Android's id for the SIM (its subscription id).
+  final int id;
+
+  /// 1 for the first SIM, 2 for the second.
+  final int slot;
+
+  /// The name the user gave it in Android's settings ("Work"), often the
+  /// carrier's name.
+  final String name;
+  final String carrier;
+
+  /// The SIM Android sends texts from when none is chosen.
+  final bool isDefault;
+}
+
 /// One text.
 @immutable
 class SmsMessage {
@@ -78,6 +133,8 @@ class SmsMessage {
     required this.date,
     required this.box,
     this.read = true,
+    this.simId,
+    this.delivery = Delivery.none,
   });
 
   factory SmsMessage.fromMap(Map<Object?, Object?> m) => SmsMessage(
@@ -90,6 +147,11 @@ class SmsMessage {
     ),
     box: SmsBox.fromAndroid((m['type'] as num?)?.toInt() ?? 1),
     read: m['read'] != false,
+    simId: switch ((m['sim'] as num?)?.toInt()) {
+      final int id when id >= 0 => id,
+      _ => null,
+    },
+    delivery: Delivery.fromAndroid((m['status'] as num?)?.toInt() ?? -1),
   );
 
   final int id;
@@ -99,6 +161,11 @@ class SmsMessage {
   final DateTime date;
   final SmsBox box;
   final bool read;
+
+  /// The SIM it came in on or went out from ([Sim.id]), when Android
+  /// recorded one.
+  final int? simId;
+  final Delivery delivery;
 
   /// Written on this phone, not received.
   bool get mine => box != SmsBox.received;
@@ -230,13 +297,34 @@ class SmsPlatform {
     <String, Object?>{'address': address},
   ))?.toInt();
 
-  /// False when the text couldn't be handed to the phone at all.
-  Future<bool> send(String address, String body) async =>
+  /// False when the text couldn't be handed to the phone at all. [sim]
+  /// is the SIM to send from ([Sim.id]); without it, the one Android uses
+  /// for texts.
+  Future<bool> send(String address, String body, {int? sim}) async =>
       await _call<bool>('send', <String, Object?>{
         'address': address,
         'body': body,
+        'sim': sim ?? -1,
       }) ??
       false;
+
+  /// The SIMs in the phone, first slot first. Empty when the phone
+  /// permission is missing.
+  Future<List<Sim>> sims() async {
+    final List<Object?>? rows = await _call<List<Object?>>('sims');
+    return <Sim>[
+      for (final Object? r in rows ?? const <Object?>[])
+        Sim.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// Whether sent texts ask the network for a delivery report. Kept on
+  /// the Android side, where a reply from a notification is sent too.
+  Future<bool> deliveryReports() async =>
+      await _call<bool>('deliveryReports') ?? false;
+
+  Future<void> setDeliveryReports(bool on) =>
+      _call<void>('setDeliveryReports', <String, Object?>{'on': on});
 
   /// Sends a text that didn't go out once more.
   Future<bool> resend(int messageId) async =>
@@ -361,3 +449,40 @@ final conversationsProvider = FutureProvider<List<Conversation>>((ref) async {
   }
   return ref.watch(smsPlatformProvider).conversations();
 });
+
+/// The SIMs in the phone. More than one means the user chooses which one
+/// a text goes out from.
+final simsProvider = FutureProvider<List<Sim>>((ref) async {
+  try {
+    return await ref.watch(smsPlatformProvider).sims();
+  } on Object {
+    return const <Sim>[];
+  }
+});
+
+/// "Delivery reports" in settings. Off by default. On this phone only.
+final deliveryReportsProvider = NotifierProvider<DeliveryReports, bool>(
+  DeliveryReports.new,
+);
+
+class DeliveryReports extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    try {
+      final bool on = await ref.read(smsPlatformProvider).deliveryReports();
+      if (ref.mounted) state = on;
+    } on Object {
+      // Unreadable: stays off.
+    }
+  }
+
+  Future<void> set(bool on) async {
+    state = on;
+    await ref.read(smsPlatformProvider).setDeliveryReports(on);
+  }
+}

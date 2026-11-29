@@ -16,6 +16,7 @@ class FakeSmsPlatform extends SmsPlatform {
     List<Conversation>? conversations,
     Map<int, List<SmsMessage>>? messages,
     this.phoneNames = const <String, String>{},
+    this.simCards = const <Sim>[],
   }) : threads = conversations ?? <Conversation>[],
        texts = messages ?? <int, List<SmsMessage>>{};
 
@@ -27,6 +28,13 @@ class FakeSmsPlatform extends SmsPlatform {
   /// By conversation, newest first.
   Map<int, List<SmsMessage>> texts;
   Map<String, String> phoneNames;
+
+  /// The SIMs in the phone.
+  List<Sim> simCards;
+  bool reports = false;
+
+  /// The SIM each sent text was asked to go out from.
+  final List<int?> sentFrom = <int?>[];
 
   final List<(String, String)> sent = <(String, String)>[];
   final List<int> resent = <int>[];
@@ -103,8 +111,18 @@ class FakeSmsPlatform extends SmsPlatform {
   }
 
   @override
-  Future<bool> send(String address, String body) async {
+  Future<List<Sim>> sims() async => simCards;
+
+  @override
+  Future<bool> deliveryReports() async => reports;
+
+  @override
+  Future<void> setDeliveryReports(bool on) async => reports = on;
+
+  @override
+  Future<bool> send(String address, String body, {int? sim}) async {
     sent.add((address, body));
+    sentFrom.add(sim);
     if (!sendWorks) return false;
     final int threadId = (await threadIdFor(address))!;
     texts[threadId] = <SmsMessage>[
@@ -115,6 +133,7 @@ class FakeSmsPlatform extends SmsPlatform {
         body: body,
         date: DateTime(2026, 11, 29, 12, 30),
         box: SmsBox.sending,
+        simId: sim,
       ),
       ...?texts[threadId],
     ];
@@ -140,6 +159,8 @@ class FakeSmsPlatform extends SmsPlatform {
           body: m.body,
           date: m.date,
           box: m.box,
+          simId: m.simId,
+          delivery: m.delivery,
         ),
     ];
     return true;
@@ -201,6 +222,8 @@ SmsMessage text(
   SmsBox box = SmsBox.received,
   bool read = true,
   DateTime? date,
+  int? sim,
+  Delivery delivery = Delivery.none,
 }) => SmsMessage(
   id: id,
   threadId: threadId,
@@ -209,6 +232,8 @@ SmsMessage text(
   date: date ?? DateTime(2026, 11, 29, 9, id),
   box: box,
   read: read,
+  simId: sim,
+  delivery: delivery,
 );
 
 /// [child] as the app shows it: the suite's theme, the app's strings, the

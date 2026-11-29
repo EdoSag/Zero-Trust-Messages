@@ -13,7 +13,7 @@ Android only: iOS doesn't let an app replace the Messages app.
 
 ## What this version does
 
-This is the first step (S0 in the plan): texting, nothing else.
+Texting (SMS), nothing else yet.
 
 - **Default Messages app.** ZT Messages asks for Android's SMS role
   (`RoleManager.ROLE_SMS`). It can also be used without the role, to read
@@ -36,6 +36,13 @@ This is the first step (S0 in the plan): texting, nothing else.
 - **Other apps can hand over a text.** `sms:` and `smsto:` links and
   shared text open a new message with the words waiting in the box.
   Nothing is sent until you press send.
+- **Two SIMs.** On a phone with more than one SIM, a small button beside
+  the box picks the SIM a text goes out from. A reply goes out from the
+  SIM the conversation is on (also from the notification), and each text
+  says which SIM it used. Only which SIMs are in the phone is read, not
+  the phone number.
+- **Delivery reports** (Settings, off by default). The network confirms
+  that a text reached the other phone, and "Delivered" shows under it.
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification.
 - **English and Hebrew**, with right-to-left layout.
@@ -46,8 +53,8 @@ This is the first step (S0 in the plan): texting, nothing else.
   app they are not downloaded; a notification says one arrived. Next step.
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
-- Two SIMs, delivery reports, scheduled texts, and encrypted backup of
-  texts to the account (off by default when it comes).
+- Scheduled texts, and encrypted backup of texts to the account (off by
+  default when it comes).
 - **Private chat between ZT Messages users**, end-to-end encrypted, is the
   second track of the plan.
 
@@ -84,6 +91,39 @@ needs the two shared signing secrets, `ANDROID_KEYSTORE_BASE64` and
 
 Launcher icons are drawn from the suite's own artwork:
 `flutter test tool/launcher_icon_test.dart`.
+
+## Google Play
+
+SMS permissions are restricted on Google Play. Being the default Messages
+app is an allowed use, and it needs these steps in the Play Console before
+the first upload (the same playbook as ZT Phone):
+
+1. **Permissions Declaration Form** (App content > Sensitive permissions).
+   Core functionality: **Default SMS handler**. Permissions declared:
+   `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`,
+   `RECEIVE_WAP_PUSH`. Text for the form:
+
+   > ZT Messages is a full replacement for the phone's Messages app. On
+   > first launch it asks to become the default SMS app (RoleManager
+   > ROLE_SMS). As the default app it receives and saves incoming texts,
+   > shows them as conversations, sends texts and shows notifications with
+   > reply. Text messages stay in Android's own message store on the
+   > device. They are never uploaded to a server and are not shared with
+   > anyone.
+
+2. **Demo video** for the review: open the app, tap "Set as default",
+   accept Android's dialog, show the conversation list, open a
+   conversation, send a text and receive one with its notification.
+3. **The app must work as the default app from the first launch.** It
+   does: the welcome screen asks for the role before anything else, and a
+   banner asks again while it isn't the default app.
+4. **Data safety**: messages and contacts are not collected. Account data
+   (email, encrypted items) is as in the other Zero-Trust apps. Contact
+   names are read from the account end-to-end encrypted, and from the
+   phone's contacts on the device only.
+5. `READ_PHONE_STATE` is used only to list the SIMs so a text can go out
+   from the chosen one. `READ_CONTACTS` is used only to show a sender's
+   name on the device.
 
 ## License
 

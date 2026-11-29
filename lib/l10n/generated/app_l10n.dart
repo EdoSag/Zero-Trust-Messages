@@ -433,6 +433,48 @@ abstract class AppL10n {
   /// **'Sound, lock screen and more, in Android\'s settings'**
   String get notificationsBody;
 
+  /// No description provided for @simNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM {slot}'**
+  String simNumber(int slot);
+
+  /// No description provided for @sendFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Send from {sim}'**
+  String sendFrom(String sim);
+
+  /// No description provided for @sendFromTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send from'**
+  String get sendFromTitle;
+
+  /// No description provided for @delivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get delivered;
+
+  /// No description provided for @notDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get notDelivered;
+
+  /// No description provided for @deliveryReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery reports'**
+  String get deliveryReports;
+
+  /// No description provided for @deliveryReportsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.'**
+  String get deliveryReportsBody;
+
   /// No description provided for @nativeMessagesChannel.
   ///
   /// In en, this message translates to:
