@@ -449,12 +449,35 @@ object MmsStore {
             type.startsWith("audio/") -> ".m4a"
             type == "image/png" -> ".png"
             type.startsWith("image/") -> ".jpg"
+            type == "text/html" -> ".html"
             else -> ""
         }
         val file = File(folder, "$partId-${safe.ifEmpty { "file" }}$ending")
-        val copied = context.contentResolver.openInputStream(ContentUris.withAppendedId(PARTS, partId))
-            ?.use { input -> file.outputStream().use { input.copyTo(it) } }
-        if (copied == null) null else file
+        val part = ContentUris.withAppendedId(PARTS, partId)
+        val copied = try {
+            context.contentResolver.openInputStream(part)
+                ?.use { input -> file.outputStream().use { input.copyTo(it) } }
+        } catch (_: Exception) {
+            null
+        }
+        when {
+            copied != null -> file
+            // A web page or other text is kept as words in the store, not
+            // as a file of its own (ZT Messages and Android's own Messages
+            // app both save it so).
+            else -> wordsOf(context, part)?.let {
+                file.writeText(it, Charsets.UTF_8)
+                file
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun wordsOf(context: Context, part: Uri): String? = try {
+        context.contentResolver.query(
+            part, arrayOf(Telephony.Mms.Part.TEXT), null, null, null
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
     } catch (_: Exception) {
         null
     }
