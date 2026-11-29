@@ -327,6 +327,38 @@ object MmsStore {
     }
 
     /** Unread picture messages received, counted by conversation. */
+    /**
+     * The newest [limit] unread picture messages received in a
+     * conversation, each with its words (or [pictureLabel] when it has
+     * none) and who wrote it. Messages still waiting at the network
+     * aren't among them.
+     */
+    fun unreadIn(
+        context: Context,
+        threadId: Long,
+        limit: Int,
+        pictureLabel: String,
+    ): List<SmsStore.Unread> {
+        val rows = heads(
+            context,
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.READ} = 0" +
+                " AND ${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_INBOX}" +
+                " AND ${Telephony.Mms.MESSAGE_TYPE} = $TYPE_RECEIVED",
+            arrayOf(threadId.toString()),
+            "${Telephony.Mms.DATE} DESC, ${Telephony.Mms._ID} DESC LIMIT ${limit.coerceAtLeast(1)}",
+            emptyMap(),
+        )
+        fill(context, rows, withSender = true)
+        return rows.map { row ->
+            val words = (row["body"] as? String).orEmpty()
+                .ifBlank { (row["subject"] as? String).orEmpty() }
+                .ifBlank { pictureLabel }
+            SmsStore.Unread(
+                words, row["date"] as Long, (row["address"] as? String).orEmpty(), true
+            )
+        }
+    }
+
     fun unreadByThread(context: Context, into: HashMap<Long, Int>) {
         try {
             context.contentResolver.query(

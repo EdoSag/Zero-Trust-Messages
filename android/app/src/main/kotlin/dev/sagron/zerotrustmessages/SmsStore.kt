@@ -332,26 +332,72 @@ object SmsStore {
      * out from the SIM the conversation is on.
      */
     fun lastSimOf(context: Context, threadId: Long): Int {
-        val ofTexts = try {
-            context.contentResolver.query(
-                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.SUBSCRIPTION_ID),
-                "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()),
-                "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT 1"
-            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
-        } catch (_: Exception) {
-            -1
+        // Texts and picture messages live in two lists: the newer of the
+        // two newest decides. A picture message's time is in seconds.
+        val text = newestSim(
+            context, Telephony.Sms.CONTENT_URI, Telephony.Sms.SUBSCRIPTION_ID,
+            Telephony.Sms.DATE, Telephony.Sms.THREAD_ID, Telephony.Sms._ID, threadId, 1
+        )
+        val picture = newestSim(
+            context, Telephony.Mms.CONTENT_URI, Telephony.Mms.SUBSCRIPTION_ID,
+            Telephony.Mms.DATE, Telephony.Mms.THREAD_ID, Telephony.Mms._ID, threadId, 1000
+        )
+        return when {
+            text == null -> picture?.first ?: -1
+            picture == null -> text.first
+            picture.second > text.second -> picture.first
+            else -> text.first
         }
-        if (ofTexts >= 0) return ofTexts
-        // A group has picture messages only.
-        return try {
-            context.contentResolver.query(
-                Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms.SUBSCRIPTION_ID),
-                "${Telephony.Mms.THREAD_ID} = ?", arrayOf(threadId.toString()),
-                "${Telephony.Mms.DATE} DESC, ${Telephony.Mms._ID} DESC LIMIT 1"
-            )?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else -1 } ?: -1
-        } catch (_: Exception) {
-            -1
+    }
+
+    /**
+     * The SIM and the time (in milliseconds) of the newest message in one
+     * of Android's two lists that says which SIM it used. Null when the
+     * conversation has none there.
+     */
+    private fun newestSim(
+        context: Context,
+        list: Uri,
+        simColumn: String,
+        dateColumn: String,
+        threadColumn: String,
+        idColumn: String,
+        threadId: Long,
+        toMillis: Long,
+    ): Pair<Int, Long>? = try {
+        context.contentResolver.query(
+            list, arrayOf(simColumn, dateColumn),
+            "$threadColumn = ? AND $simColumn >= 0", arrayOf(threadId.toString()),
+            "$dateColumn DESC, $idColumn DESC LIMIT 1"
+        )?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) Pair(c.getInt(0), c.getLong(1) * toMillis) else null
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** A received message not read yet, as a notification shows it. */
+    class Unread(
+        val text: String,
+        val time: Long,
+        /** Who wrote it; "" for a text, which comes from the conversation's one person. */
+        val from: String,
+        val mms: Boolean,
+    )
+
+    /**
+     * The newest [limit] unread messages received in a conversation,
+     * texts and picture messages together, oldest first. A picture
+     * message without words shows as [pictureLabel].
+     */
+    fun unreadOf(context: Context, threadId: Long, limit: Int, pictureLabel: String): List<Unread> {
+        val all = ArrayList<Unread>()
+        for ((text, time) in unreadIn(context, threadId, limit)) {
+            all.add(Unread(text, time, "", false))
+        }
+        all.addAll(MmsStore.unreadIn(context, threadId, limit, pictureLabel))
+        all.sortBy { it.time }
+        return all.takeLast(limit)
     }
 
     /** Unread texts received in a conversation, oldest first: (body, time). */
