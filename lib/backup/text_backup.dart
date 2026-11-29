@@ -91,8 +91,11 @@ class RestoreRefused implements Exception {
 /// Everything is kept as items of the `messages` app, sealed with the
 /// account's key before it leaves the phone:
 ///
-/// - `backups`, the one item with a fixed id: every phone's backup, with
-///   its name and how much it holds.
+/// - the list of backups: one small item per backup, with its phone's
+///   name and how much it holds, in one of [listPlaces] places with fixed
+///   ids (`backups-00` and so on), so the list can be read without
+///   looking through every item. Each phone only writes its own line, so
+///   two phones backing up at once don't write over each other.
 /// - one item per backup (its id is the backup's id): which item holds
 ///   which conversation.
 /// - one item per conversation: who it is with, its newest texts (up to
@@ -116,6 +119,7 @@ class TextBackup {
     DateTime Function()? clock,
     this.chunkTexts = 200,
     this.chunkChars = 200000,
+    this.places = listPlaces,
   }) : _random = random ?? Random.secure(),
        _clock = clock ?? DateTime.now;
 
@@ -129,12 +133,19 @@ class TextBackup {
   /// The most texts in one item.
   final int chunkTexts;
 
+  /// The places of the list of backups (fewer in tests).
+  final int places;
+
   /// The most letters in one item, far inside the account's limit of
   /// 1 MiB an item even when every letter takes three bytes.
   final int chunkChars;
 
-  /// The one item every phone's backup is listed in.
+  /// What the ids of the list's items begin with (see [placeId]).
   static const String listId = 'backups';
+
+  /// How many backups an account can list: one phone each, so far more
+  /// than anyone has.
+  static const int listPlaces = 32;
 
   static const String _kindList = 'backups';
   static const String _kindSet = 'backup-set';
@@ -159,14 +170,39 @@ class TextBackup {
     return item.json;
   }
 
+  /// Where a backup's line is first looked for a place: spread over the
+  /// places by its id, which is random.
+  static int firstPlace(String setId, [int places = listPlaces]) {
+    int sum = 0;
+    for (final int unit in setId.codeUnits) {
+      sum = (sum * 31 + unit) & 0x7fffffff;
+    }
+    return sum % places;
+  }
+
+  /// The id of the item that holds the line in [place].
+  static String placeId(int place) =>
+      '$listId-${place.toString().padLeft(2, '0')}';
+
+  /// Every line of the list: (place, backup).
+  Future<List<(int, BackupSet)>> _lines() async {
+    final List<(int, BackupSet)> lines = <(int, BackupSet)>[];
+    for (int place = 0; place < places; place++) {
+      final Map<String, Object?>? json = await _json(placeId(place));
+      final Object? id = json?['id'];
+      if (json == null || json['kind'] != _kindList || id is! String) continue;
+      final BackupSet? set = BackupSet.fromJson(id, json);
+      if (set != null) lines.add((place, set));
+    }
+    return lines;
+  }
+
   /// Every backup in the account, this phone's first, then newest first.
   Future<List<BackupSet>> sets() async {
-    final Object? listed = (await _json(listId))?['sets'];
-    final List<BackupSet> sets = <BackupSet>[
-      if (listed is Map)
-        for (final MapEntry<Object?, Object?> e in listed.entries)
-          if (e.key is String) ?BackupSet.fromJson(e.key! as String, e.value),
-    ];
+    final Map<String, BackupSet> byId = <String, BackupSet>{
+      for (final (int, BackupSet) line in await _lines()) line.$2.id: line.$2,
+    };
+    final List<BackupSet> sets = byId.values.toList();
     final DateTime never = DateTime.fromMillisecondsSinceEpoch(0);
     sets.sort((BackupSet a, BackupSet b) {
       final int mine =
@@ -177,21 +213,39 @@ class TextBackup {
     return sets;
   }
 
-  Future<void> _listSet(BackupSet? set, {String? remove}) async {
-    final Map<String, Object?> sets = <String, Object?>{};
-    final Object? listed = (await _json(listId))?['sets'];
-    if (listed is Map) {
-      for (final MapEntry<Object?, Object?> e in listed.entries) {
-        if (e.key is String && e.key != remove) {
-          sets[e.key! as String] = e.value;
-        }
+  /// Writes a backup's line: where it already is, else in the first free
+  /// place counted from [firstPlace].
+  Future<void> _listSet(BackupSet set) async {
+    final List<(int, BackupSet)> lines = await _lines();
+    int? place;
+    for (final (int, BackupSet) line in lines) {
+      if (line.$2.id == set.id) place ??= line.$1;
+    }
+    if (place == null) {
+      final Set<int> taken = <int>{
+        for (final (int, BackupSet) line in lines) line.$1,
+      };
+      final int first = firstPlace(set.id, places);
+      for (int step = 0; step < places && place == null; step++) {
+        final int at = (first + step) % places;
+        if (!taken.contains(at)) place = at;
       }
     }
-    if (set != null) sets[set.id] = set.toJson();
-    await engine.save(listId, <String, Object?>{
+    if (place == null) {
+      throw StateError('The account holds $places backups: delete one first');
+    }
+    await engine.save(placeId(place), <String, Object?>{
       'kind': _kindList,
-      'sets': sets,
+      'id': set.id,
+      ...set.toJson(),
     });
+  }
+
+  /// Takes a backup's line off the list.
+  Future<void> _unlistSet(String setId) async {
+    for (final (int, BackupSet) line in await _lines()) {
+      if (line.$2.id == setId) await engine.delete(placeId(line.$1));
+    }
   }
 
   static Map<String, String> _heads(Map<String, Object?>? index) {
@@ -311,9 +365,8 @@ class TextBackup {
     }
 
     if (finished) {
-      // The list is one item every phone writes to. What the other
-      // phones wrote is fetched just before this one adds its line, so
-      // theirs aren't written over (see [ensureListed] for the rest).
+      // What the other phones listed is fetched just before this one
+      // picks a place for its line (see [ensureListed] for the rest).
       if (changed && saved != null) await saved();
       BackupSet? listed;
       for (final BackupSet s in await sets()) {
@@ -351,12 +404,13 @@ class TextBackup {
   /// Puts this phone's backup back in the list when it isn't there, and
   /// says whether it had to.
   ///
-  /// Every phone's backup is listed in one item, and the newest write of
-  /// an item wins. Two phones that finish a run in the same moment each
-  /// write the list with their own line, and one of the two lines is
-  /// lost: that backup would be in the account, whole, but out of sight.
+  /// Each backup has its own line, in its own item, so phones don't
+  /// write over each other's. One case is left: two phones that list
+  /// their backup for the first time in the same moment and pick the
+  /// same free place. The newer write of that item wins and the other
+  /// line is lost: a backup in the account, whole, but out of sight.
   /// Called after sending, with what the other phones wrote fetched, this
-  /// finds the line gone and writes it again beside theirs.
+  /// finds the line gone and writes it again in another place.
   Future<bool> ensureListed(BackupOutcome outcome, String name) async {
     if (outcome.gone || !outcome.finished) return false;
     for (final BackupSet s in await sets()) {
@@ -665,7 +719,7 @@ class TextBackup {
       }
     }
     if (await _json(setId) != null) await engine.delete(setId);
-    await _listSet(null, remove: setId);
+    await _unlistSet(setId);
   }
 }
 

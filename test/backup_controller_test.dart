@@ -278,7 +278,7 @@ void main() {
     expect(s.setId, isNull);
     expect(s.sets, isEmpty);
     expect(platform.backupChoice, '');
-    expect(server.rows.values.where((RemoteItem r) => !r.deleted).length, 1);
+    expect(server.rows.values.where((RemoteItem r) => !r.deleted), isEmpty);
     // The texts on the phone stay.
     expect(platform.texts[1]!.length, 3);
   });
@@ -306,7 +306,7 @@ void main() {
     expect(s.sets, isEmpty);
     expect(platform.backupChoice, '');
     // Nothing was written back.
-    expect(server.rows.values.where((RemoteItem r) => !r.deleted).length, 1);
+    expect(server.rows.values.where((RemoteItem r) => !r.deleted), isEmpty);
   });
 
   test('locking stops everything; unlocking picks it up again', () async {

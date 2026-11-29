@@ -23,6 +23,7 @@ class _Phone {
     int chunkTexts = 4,
     int chunkChars = 200000,
     int seed = 1,
+    int places = TextBackup.listPlaces,
   }) async {
     final FakeSmsPlatform p = platform ?? FakeSmsPlatform();
     final InMemoryItemStore store = InMemoryItemStore();
@@ -46,6 +47,7 @@ class _Phone {
         clock: () => DateTime.utc(2026, 11, 29, 12),
         chunkTexts: chunkTexts,
         chunkChars: chunkChars,
+        places: places,
       ),
     );
   }
@@ -146,7 +148,7 @@ void main() {
     for (final MapEntry<String, RemoteItem> row in server.rows.entries) {
       final String id = row.key.substring('messages/'.length);
       expect(
-        id == TextBackup.listId || RegExp(r'^[0-9a-f]{32}$').hasMatch(id),
+        RegExp(r'^(backups-\d\d|[0-9a-f]{32})$').hasMatch(id),
         isTrue,
         reason: id,
       );
@@ -262,7 +264,10 @@ void main() {
         if (before[e.key] != e.value.updatedAt) e.key,
     ];
     expect(written.length, 2);
-    expect(written, contains('messages/${TextBackup.listId}'));
+    expect(
+      written.where((String id) => id.startsWith('messages/backups-')).length,
+      1,
+    );
     expect((await phone.backup.sets()).single.texts, 13);
   });
 
@@ -519,7 +524,7 @@ void main() {
     expect((await a.backup.sets()).length, 2);
   });
 
-  test('two phones that finish in the same moment are both listed', () async {
+  test('two phones listing at once keep both lines', () async {
     final FakeSyncBackend server = FakeSyncBackend();
     final _Phone a = await _Phone.make(
       server,
@@ -541,6 +546,56 @@ void main() {
     // Each runs without having seen the other, then both send.
     a.setId = await a.backup.start();
     b.setId = await b.backup.start();
+    expect(
+      TextBackup.firstPlace(a.setId!),
+      isNot(TextBackup.firstPlace(b.setId!)),
+    );
+    await a.backup.run(setId: a.setId!, name: 'Test Phone');
+    await b.backup.run(setId: b.setId!, name: 'Other Phone');
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+
+    // Each wrote its own line, in its own item: nothing was written over.
+    for (final _Phone phone in <_Phone>[a, b]) {
+      expect(
+        <String>{for (final BackupSet s in await phone.backup.sets()) s.name},
+        <String>{'Test Phone', 'Other Phone'},
+      );
+    }
+  });
+
+  test('two phones that pick the same place at once are both listed', () async {
+    final FakeSyncBackend server = FakeSyncBackend();
+    // A list with two places, and two phones whose backups start at the
+    // same one.
+    Future<_Phone> phone(String device, int seed, String name) async {
+      final _Phone p = await _Phone.make(
+        server,
+        device,
+        seed: seed,
+        places: 2,
+        platform: FakeSmsPlatform(
+          conversations: <Conversation>[_conversation(7, _bob)],
+          messages: <int, List<SmsMessage>>{
+            7: <SmsMessage>[text(1, 'Hi', threadId: 7, address: _bob)],
+          },
+        )..phone = name,
+      );
+      p.setId = await p.backup.start();
+      return p;
+    }
+
+    final _Phone a = await phone('phone-a', 1, 'Test Phone');
+    late _Phone b;
+    for (int seed = 2; ; seed++) {
+      b = await phone('phone-b', seed, 'Other Phone');
+      if (TextBackup.firstPlace(b.setId!, 2) ==
+          TextBackup.firstPlace(a.setId!, 2)) {
+        break;
+      }
+    }
+
     final BackupOutcome ranA = await a.backup.run(
       setId: a.setId!,
       name: 'Test Phone',
@@ -553,7 +608,8 @@ void main() {
     await b.engine.sync();
     await a.engine.sync();
 
-    // The list is one item, and the newer write won: one line is gone.
+    // Both wrote the same item, and the newer write won: one line is
+    // gone.
     expect((await a.backup.sets()).length, 1);
 
     // Each phone looks once more after sending, as the app does.
@@ -564,16 +620,22 @@ void main() {
     await b.engine.sync();
     await a.engine.sync();
 
-    for (final _Phone phone in <_Phone>[a, b]) {
+    for (final _Phone p in <_Phone>[a, b]) {
       expect(
-        <String>{for (final BackupSet s in await phone.backup.sets()) s.name},
+        <String>{for (final BackupSet s in await p.backup.sets()) s.name},
         <String>{'Test Phone', 'Other Phone'},
       );
       // Nothing more to put back.
-      expect(await phone.backup.ensureListed(ranA, 'Test Phone'), isFalse);
+      expect(await p.backup.ensureListed(ranA, 'Test Phone'), isFalse);
     }
-    expect((await a.backup.own())!.texts, 12);
-    expect((await b.backup.own())!.texts, 1);
+
+    // A third backup has no place left, and says so.
+    final _Phone c = await phone('phone-c', 50, 'Third Phone');
+    await c.engine.sync();
+    await expectLater(
+      c.backup.run(setId: c.setId!, name: 'Third Phone'),
+      throwsA(isA<StateError>()),
+    );
   });
 
   test("a store that doesn't answer never empties the backup", () async {
@@ -614,9 +676,9 @@ void main() {
     await b.engine.sync();
 
     expect(await b.backup.sets(), isEmpty);
-    expect(await b.kinds(), <String, int>{'backups': 1});
-    // Every row but the list is a tombstone now.
-    expect(server.rows.values.where((RemoteItem r) => !r.deleted).length, 1);
+    expect(await b.kinds(), <String, int>{});
+    // Every row is a tombstone now.
+    expect(server.rows.values.where((RemoteItem r) => !r.deleted), isEmpty);
 
     // The phone it belonged to finds it gone, and writes nothing.
     final BackupOutcome outcome = await a.backUp();

@@ -352,9 +352,9 @@ class BackupController extends Notifier<BackupState> {
         return;
       }
       if (outcome.changed) {
-        // Sent, then looked at once more: another phone that finished in
-        // the same moment may have written the list of backups without
-        // this phone's line (see TextBackup.ensureListed).
+        // Sent, then looked at once more: another phone listing its
+        // backup in the same moment may have taken this one's place in
+        // the list (see TextBackup.ensureListed).
         for (int round = 0; round < 3; round++) {
           if (!await _sync(backup)) return;
           if (!await backup.ensureListed(outcome, name) && round > 0) break;
