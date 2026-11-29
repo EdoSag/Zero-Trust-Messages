@@ -9,6 +9,7 @@ import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/phone_numbers.dart';
 
 /// Android's messaging side in memory.
 class FakeSmsPlatform extends SmsPlatform {
@@ -628,10 +629,203 @@ class FakeSmsPlatform extends SmsPlatform {
   @override
   Future<void> setDeliveryReports(bool on) async => reports = on;
 
+  /// The number keys each account marked private on this phone.
+  final Map<String, List<String>> privateLists = <String, List<String>>{};
+
+  /// The phone's journal of private texts: (account, line).
+  final List<(String, PrivateEntry)> journal = <(String, PrivateEntry)>[];
+
+  /// Android ids taken out of the message store as private.
+  final List<int> deletedPrivate = <int>[];
+
+  /// Whether the private conversations were said to be on screen.
+  bool privateVisible = false;
+
+  /// The phone's clock, for private texts that arrive or are written.
+  DateTime now = DateTime(2026, 11, 29, 12, 30);
+
+  /// With this off, the phone doesn't say what became of a private text
+  /// until [answer].
+  bool answersAtOnce = true;
+  int _seq = 1;
+
+  /// A private text's id is random on a real phone: never the same on
+  /// two phones.
+  static int _textIds = 1;
+  static String _textId() => 'p${_textIds++}';
+
+  String? _ownerOf(String address) {
+    final String key = PhoneNumbers.lookupKey(address);
+    if (key.isEmpty) return null;
+    for (final MapEntry<String, List<String>> e in privateLists.entries) {
+      if (e.value.contains(key)) return e.key;
+    }
+    return null;
+  }
+
+  /// A text arrives on the phone, as Android hands it to the default
+  /// Messages app: kept back when its sender is private, saved in the
+  /// message store otherwise.
+  Future<void> receive(String address, String body) async {
+    now = now.add(const Duration(seconds: 1));
+    final String? owner = _ownerOf(address);
+    if (owner != null) {
+      journal.add((
+        owner,
+        PrivateEntry(
+          seq: _seq++,
+          id: _textId(),
+          address: address,
+          body: body,
+          date: now.millisecondsSinceEpoch,
+          dateSent: now.millisecondsSinceEpoch - 2000,
+          type: 1,
+          read: false,
+        ),
+      ));
+      privateChanges.value++;
+      return;
+    }
+    final int threadId = (await threadIdFor(<String>[address]))!;
+    texts[threadId] = <SmsMessage>[
+      SmsMessage(
+        id: _nextId++,
+        threadId: threadId,
+        address: address,
+        body: body,
+        date: now,
+        box: SmsBox.received,
+        read: false,
+      ),
+      ...?texts[threadId],
+    ];
+    changes.value++;
+  }
+
+  /// The phone says what became of the private text [id].
+  void answer(String id, {required bool sent}) {
+    final String owner = journal
+        .firstWhere(
+          ((String, PrivateEntry) l) => l.$2.id == id,
+          orElse: () => (privateLists.keys.first, const PrivateEntry(seq: 0)),
+        )
+        .$1;
+    journal.add((owner, PrivateEntry(seq: _seq++, of: id, type: sent ? 2 : 5)));
+    privateChanges.value++;
+  }
+
+  /// The ids of private texts handed to the phone, in order.
+  final List<String> privateSent = <String>[];
+
+  @override
+  Future<List<String>> privateNumbers(String owner) async =>
+      List<String>.of(privateLists[owner] ?? const <String>[]);
+
+  @override
+  Future<void> setPrivateNumbers(String owner, List<String> keys) async {
+    if (keys.isEmpty) {
+      privateLists.remove(owner);
+    } else {
+      privateLists[owner] = List<String>.of(keys);
+    }
+  }
+
+  @override
+  Future<List<PrivateEntry>> privateJournal(String owner) async =>
+      <PrivateEntry>[
+        for (final (String, PrivateEntry) line in journal)
+          if (line.$1 == owner) line.$2,
+      ].take(500).toList();
+
+  @override
+  Future<void> ackPrivate(List<int> seqs) async => journal.removeWhere(
+    ((String, PrivateEntry) l) => seqs.contains(l.$2.seq),
+  );
+
+  @override
+  Future<List<({String key, BackupText text})>> privateStray(
+    String owner,
+  ) async {
+    if (storeBroken) throw StateError("The message store didn't answer");
+    final List<String> keys = privateLists[owner] ?? const <String>[];
+    final List<SmsMessage> found = <SmsMessage>[
+      for (final int threadId in texts.keys)
+        for (final SmsMessage m in _kept(threadId))
+          if (keys.contains(PhoneNumbers.lookupKey(m.address))) m,
+    ]..sort((SmsMessage a, SmsMessage b) => a.id.compareTo(b.id));
+    return <({String key, BackupText text})>[
+      for (final SmsMessage m in found.take(500))
+        (
+          key: PhoneNumbers.lookupKey(m.address),
+          text: BackupText(
+            id: m.id,
+            address: m.address,
+            body: m.body,
+            date: m.date.millisecondsSinceEpoch,
+            type: _android(m.box),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<int> deletePrivateTexts(List<int> ids) async {
+    if (!isDefault) return -1;
+    int gone = 0;
+    for (final int threadId in texts.keys.toList()) {
+      final List<SmsMessage> left = <SmsMessage>[
+        for (final SmsMessage m in texts[threadId]!)
+          if (!ids.contains(m.id)) m,
+      ];
+      gone += texts[threadId]!.length - left.length;
+      if (left.isEmpty) {
+        // Android drops a conversation with its last message.
+        texts.remove(threadId);
+        threads = <Conversation>[
+          for (final Conversation c in threads)
+            if (c.threadId != threadId) c,
+        ];
+      } else {
+        texts[threadId] = left;
+      }
+    }
+    deletedPrivate.addAll(ids);
+    if (gone > 0) changes.value++;
+    return gone;
+  }
+
+  @override
+  Future<void> setPrivateVisible(bool on) async => privateVisible = on;
+
   @override
   Future<bool> send(String address, String body, {int? sim}) async {
     sent.add((address, body));
     sentFrom.add(sim);
+    final String? owner = isDefault ? _ownerOf(address) : null;
+    if (owner != null) {
+      // Kept back from the message store, with what became of it.
+      now = now.add(const Duration(seconds: 1));
+      final String id = _textId();
+      journal.add((
+        owner,
+        PrivateEntry(
+          seq: _seq++,
+          id: id,
+          address: address,
+          body: body,
+          date: now.millisecondsSinceEpoch,
+          type: 4,
+        ),
+      ));
+      privateSent.add(id);
+      if (!sendWorks) {
+        journal.add((owner, PrivateEntry(seq: _seq++, of: id, type: 5)));
+      } else if (answersAtOnce) {
+        journal.add((owner, PrivateEntry(seq: _seq++, of: id, type: 2)));
+      }
+      privateChanges.value++;
+      return sendWorks;
+    }
     if (!sendWorks) return false;
     final int threadId = (await threadIdFor(<String>[address]))!;
     texts[threadId] = <SmsMessage>[

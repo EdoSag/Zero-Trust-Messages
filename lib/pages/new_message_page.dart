@@ -4,7 +4,8 @@ import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
-import 'package:zerotrust_messages/pages/thread_page.dart';
+import 'package:zerotrust_messages/pages/private_pages.dart';
+import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
@@ -40,8 +41,11 @@ class _NewMessagePageState extends ConsumerState<NewMessagePage> {
 
   void _open(List<String> numbers) => Navigator.of(context).pushReplacement(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          ThreadPage(addresses: numbers, initialBody: widget.initialBody),
+      builder: (_) => conversationPage(
+        ref.read(privateProvider),
+        numbers,
+        initialBody: widget.initialBody,
+      ),
     ),
   );
 

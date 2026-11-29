@@ -8,8 +8,10 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/pages/private_pages.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
+import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
@@ -363,6 +365,15 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       // Handed to the phone: the picture is on its way with the words.
       if (ok && identical(_picture, picture)) _picture = null;
     });
+    if (ok &&
+        picture == null &&
+        !_isGroup &&
+        ref.read(privateProvider).isPrivate(_address)) {
+      // A text to a private conversation isn't kept here: it shows where
+      // that conversation is.
+      await _openPrivate();
+      return;
+    }
     if (!ok) {
       // Not handed to the phone at all: the words go back in the box, and
       // the picture stays attached.
@@ -584,6 +595,56 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     await _load();
   }
 
+  /// The private conversation with this person, in place of this page.
+  Future<void> _openPrivate() => Navigator.of(context).pushReplacement(
+    MaterialPageRoute<void>(
+      builder: (_) => PrivateThreadPage(address: _address),
+    ),
+  );
+
+  /// Moves this person's texts out of the phone's message store into the
+  /// account, after saying what that means.
+  Future<void> _makePrivate(String title) async {
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) showNeedsDefault(context, ref);
+      return;
+    }
+    if (!mounted) return;
+    final AppL10n l = context.l10n;
+    final bool sure =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext d) => AlertDialog(
+            title: Text(d.l10n.makePrivateQuestion(title)),
+            content: SingleChildScrollView(child: Text(d.l10n.makePrivateBody)),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(d).pop(false),
+                child: Text(d.l10n.cancel),
+              ),
+              TextButton(
+                key: const ValueKey<String>('make-private-yes'),
+                onPressed: () => Navigator.of(d).pop(true),
+                child: Text(d.l10n.makePrivate),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!sure || !mounted) return;
+    final PrivateResult result = await whileMovingTexts(
+      context,
+      () => ref.read(privateProvider.notifier).makePrivate(_address),
+    );
+    if (!mounted) return;
+    final String? problem = privateResultText(l, result);
+    if (problem != null) {
+      _say(problem);
+      return;
+    }
+    await _openPrivate();
+  }
+
   Future<void> _deleteConversation(String title) async {
     final int? threadId = _threadId;
     if (threadId == null) return;
@@ -635,6 +696,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       if (c.threadId == _threadId) conversation = c;
     }
 
+    // This person's texts are private: only picture messages are here.
+    final bool private =
+        !_isGroup &&
+        ref.watch(
+          privateProvider.select((PrivateState s) => s.isPrivate(_address)),
+        );
+
     return Scaffold(
       appBar: AppBar(
         title: InkWell(
@@ -678,6 +746,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onSelected: (String picked) {
                 if (picked == 'delete') {
                   _deleteConversation(title);
+                } else if (picked == 'private') {
+                  _makePrivate(title);
                 } else if (conversation != null) {
                   setConversationMark(_platform, conversation, picked);
                 }
@@ -709,6 +779,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                     ),
                   ),
                 ],
+                // One person's texts can be kept out of the phone's
+                // message store.
+                if (_canSend && !_isGroup && !private)
+                  PopupMenuItem<String>(
+                    value: 'private',
+                    child: Text(context.l10n.makePrivate),
+                  ),
                 PopupMenuItem<String>(
                   value: 'delete',
                   child: Text(context.l10n.deleteConversation),
@@ -719,6 +796,37 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ),
       body: Column(
         children: <Widget>[
+          if (private)
+            Material(
+              key: const ValueKey<String>('private-banner'),
+              color: theme.colorScheme.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        context.l10n.privateBanner,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey<String>('open-private'),
+                      onPressed: _openPrivate,
+                      child: Text(context.l10n.openPrivate),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: messages == null
                 ? const Center(child: CircularProgressIndicator())
@@ -788,7 +896,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               ),
             ),
           if (_canSend)
-            _Composer(
+            MessageComposer(
               controller: _text,
               sending: _sending || _picking,
               onSend: _send,
@@ -1147,8 +1255,9 @@ extension on MessageBubble {
 }
 
 /// The box to write a text, and the send button.
-class _Composer extends StatelessWidget {
-  const _Composer({
+class MessageComposer extends StatelessWidget {
+  const MessageComposer({
+    super.key,
     required this.controller,
     required this.sending,
     required this.onSend,

@@ -81,6 +81,17 @@ object SmsSender {
             if (Sims.isActive(context, sim)) sim else SmsManager.getDefaultSmsSubscriptionId()
         val manager = manager(context, subscription)
         val isDefault = Roles.isDefaultSmsApp(context)
+        // A text to a private conversation is never saved in Android's
+        // message store, whichever way it was written: in the app, from
+        // a scheduled message, or as an answer to a declined call. Only
+        // as the default Messages app, though: otherwise Android saves
+        // every sent text itself, and the app moves it out when it is
+        // next unlocked.
+        val owner = if (isDefault) PrivateTexts.ownerOf(context, to) else null
+        if (owner != null) {
+            val id = PrivateTexts.sending(context, owner, to, body, subscription)
+            if (id != null) return handPrivate(context, manager, owner, id, to, body)
+        }
         // A delivery report is recorded on the saved text, so it is only
         // asked for when ZT Messages saves the text itself.
         val report = isDefault && LocalSettings.deliveryReports(context)
@@ -139,6 +150,36 @@ object SmsSender {
             } else {
                 Handed.NO
             }
+        }
+    }
+
+    /**
+     * Hands over a text that [PrivateTexts] keeps. Android's answer for
+     * each part goes to [PrivateSentReceiver].
+     */
+    private fun handPrivate(
+        context: Context,
+        manager: SmsManager,
+        owner: String,
+        id: String,
+        to: String,
+        body: String,
+    ): Handed {
+        // Before it is handed over: the answer can come at once.
+        PrivateTexts.expect(context, id)
+        return try {
+            val parts = manager.divideMessage(body)
+            val sent = ArrayList<PendingIntent>(parts.size)
+            for (i in parts.indices) {
+                sent.add(PrivateTexts.answerIntent(context, owner, id, i, parts.size))
+            }
+            manager.sendMultipartTextMessage(to, null, parts, sent, null)
+            Handed.YES
+        } catch (_: Exception) {
+            // Kept in its conversation as "not sent". Whoever asked for it
+            // says so; no notification on top.
+            PrivateTexts.answered(context, owner, id, sent = false, parts = 1, tell = false)
+            Handed.NO_BUT_KEPT
         }
     }
 

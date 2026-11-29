@@ -9,7 +9,9 @@ import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/pages/new_message_page.dart';
+import 'package:zerotrust_messages/pages/private_pages.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
+import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 
 /// Routes between the shared account screens and the conversations.
@@ -46,6 +48,7 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(vaultControllerProvider) is VaultUnlocked) {
         ref.read(backupProvider.notifier).unlocked().ignore();
+        ref.read(privateProvider.notifier).unlocked().ignore();
       }
     });
   }
@@ -105,11 +108,16 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
         Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
         _platform.setVisibleThread(null).ignore();
         _platform.lockNames().ignore();
+        _platform.setPrivateVisible(false).ignore();
         ref.read(backupProvider.notifier).locked();
+        ref.read(privateProvider.notifier).locked();
       } else if (next is VaultUnlocked && before is! VaultUnlocked) {
         // The backup, when it is on, catches up with the texts that came
         // in while the app was closed.
         ref.read(backupProvider.notifier).unlocked().ignore();
+        // The private texts the phone held back meanwhile move into the
+        // account's items.
+        ref.read(privateProvider.notifier).unlocked().ignore();
       }
     });
     ref.listen(currentUserProvider, (_, user) {
@@ -227,6 +235,13 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
     if (request == null || !mounted) return;
     final NavigatorState navigator = Navigator.of(context);
     navigator.popUntil((Route<dynamic> r) => r.isFirst);
+    if (request.private) {
+      // Its notification named nobody: the private conversations open.
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const PrivatePage()),
+      );
+      return;
+    }
     final int? threadId = request.threadId;
     if (threadId == null) return;
     // The notification names who wrote; a group is more people than that.
@@ -260,10 +275,9 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
       MaterialPageRoute<void>(
         builder: (_) => request.address.isEmpty
             ? NewMessagePage(initialBody: request.body)
-            : ThreadPage(
-                addresses: <String>[request.address],
-                initialBody: request.body,
-              ),
+            : conversationPage(ref.read(privateProvider), <String>[
+                request.address,
+              ], initialBody: request.body),
       ),
     );
   }

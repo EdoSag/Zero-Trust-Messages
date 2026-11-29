@@ -292,5 +292,53 @@
   "restoreNeedsDefault": "Only the default Messages app can add texts. Set ZT Messages as default first.",
   "restoreFailed": "The texts couldn't be brought back.",
   "backupDeleted": "Backup deleted.",
-  "backupDeletedLater": "Deleted on this phone. It leaves your account when this page is opened with a connection."
+  "backupDeletedLater": "Deleted on this phone. It leaves your account when this page is opened with a connection.",
+  "private": "Private",
+  "makePrivate": "Make private",
+  "makePrivateQuestion": "Make the conversation with {name} private?",
+  "@makePrivateQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makePrivateBody": "Its texts move out of the phone's message store, where other apps can read them, into your Zero-Trust account, encrypted so that only you can read them. You find them under Private, behind the app's lock, and notifications no longer show who wrote or what.\n\nYour carrier and the other person still have these messages. Picture and group messages stay where they are.",
+  "movingTexts": "Moving texts…",
+  "movingTextsCount": "Moving texts… {count}",
+  "@movingTextsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "privateOfflineNothing": "Couldn't reach your account. Nothing was changed.",
+  "privateFullNothing": "Your account's storage is full. Nothing was changed.",
+  "privateTooManyPhones": "Your account already has private conversations on 16 phones.",
+  "privateFailed": "That didn't work. Nothing was lost. Try again.",
+  "privateEmpty": "No private conversations",
+  "privateEmptyBody": "Open a conversation and choose \"Make private\" from its menu. Its texts are then kept encrypted in your Zero-Trust account, and not in the phone's message store.",
+  "privateLimits": "Your carrier and the other person still have these messages. Picture and group messages are not private yet.",
+  "privateOffline": "Couldn't reach your account. New private texts wait on this phone.",
+  "privateStorageFull": "Your account's storage is full. New private texts stay on this phone only until there is room.",
+  "makeNotPrivate": "Make not private",
+  "makeNotPrivateQuestion": "Make the conversation with {name} not private?",
+  "@makeNotPrivateQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeNotPrivateBody": "Its texts go back into this phone's message store, where other apps can read them, and leave your account.",
+  "privateBanner": "Texts with this person are private.",
+  "openPrivate": "Open",
+  "deletePrivateBody": "Its texts are deleted from your account, on all your phones. This can't be undone. New texts stay private.",
+  "privateNeedsDefault": "Only the default Messages app can keep a conversation private. Set ZT Messages as default first.",
+  "privateWriteNeedsDefault": "Set ZT Messages as the default Messages app to write here.",
+  "noPrivateTexts": "No texts yet.",
+  "nativePrivateMessage": "New private message",
+  "nativePrivateNotSent": "A private message wasn't sent",
+  "nativePrivateOpen": "Open ZT Messages to see it."
 }

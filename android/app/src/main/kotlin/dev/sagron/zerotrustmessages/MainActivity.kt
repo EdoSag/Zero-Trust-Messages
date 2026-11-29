@@ -42,6 +42,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var observing = false
     private val changed = Runnable { channel?.invokeMethod("smsChanged", null) }
+    private val privateChanged = Runnable { channel?.invokeMethod("privateChanged", null) }
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) {
             // A burst of changes (a long text, marking a conversation read)
@@ -83,7 +84,12 @@ class MainActivity : FlutterFragmentActivity() {
         setIntent(intent)
         if (take(intent)) {
             channel?.invokeMethod(
-                if (intent.action == ACTION_OPEN_THREAD) "threadPending" else "composePending", null
+                if (intent.action == ACTION_OPEN_THREAD || intent.action == ACTION_OPEN_PRIVATE) {
+                    "threadPending"
+                } else {
+                    "composePending"
+                },
+                null
             )
         }
     }
@@ -96,6 +102,12 @@ class MainActivity : FlutterFragmentActivity() {
                 "threadId" to intent.getLongExtra(MessageNotifications.EXTRA_THREAD, -1L),
                 "address" to (intent.getStringExtra(MessageNotifications.EXTRA_ADDRESS) ?: ""),
             )
+            return true
+        }
+        if (intent.action == ACTION_OPEN_PRIVATE) {
+            // The notification of a private conversation says nothing of
+            // who wrote: the app opens the private conversations.
+            pendingThread = mapOf("threadId" to -1L, "address" to "", "private" to true)
             return true
         }
         val compose = composeRequest(intent) ?: return false
@@ -136,6 +148,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         ScheduledMessages.onChange = null
+        PrivateTexts.onChange = null
+        MessageNotifications.privateVisible = false
         if (observing) contentResolver.unregisterContentObserver(observer)
         observing = false
         main.removeCallbacks(changed)
@@ -146,6 +160,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onStop() {
         // Off screen: a text for the conversation that was open notifies again.
         MessageNotifications.visibleThread = null
+        MessageNotifications.privateVisible = false
         super.onStop()
     }
 
@@ -168,6 +183,12 @@ class MainActivity : FlutterFragmentActivity() {
         ScheduledMessages.onChange = {
             main.removeCallbacks(changed)
             main.postDelayed(changed, 250)
+        }
+        // A private text arrived, went out or failed: the unlocked app
+        // moves it into the account's items.
+        PrivateTexts.onChange = {
+            main.removeCallbacks(privateChanged)
+            main.postDelayed(privateChanged, 250)
         }
         ch.setMethodCallHandler { call, result ->
             try {
@@ -349,6 +370,43 @@ class MainActivity : FlutterFragmentActivity() {
                     "backupSetting" -> result.success(LocalSettings.backup(this))
                     "setBackupSetting" -> {
                         LocalSettings.setBackup(this, call.argument<String>("value") ?: "")
+                        result.success(null)
+                    }
+                    "privateNumbers" -> {
+                        val owner = call.argument<String>("owner") ?: ""
+                        offMain(result) { PrivateTexts.numbers(applicationContext, owner) }
+                    }
+                    "setPrivateNumbers" -> {
+                        val owner = call.argument<String>("owner") ?: ""
+                        val keys = call.argument<List<String>>("keys") ?: emptyList()
+                        offMain(result) {
+                            PrivateTexts.setNumbers(applicationContext, owner, keys)
+                            true
+                        }
+                    }
+                    "privateJournal" -> {
+                        val owner = call.argument<String>("owner") ?: ""
+                        offMain(result) { PrivateTexts.journal(applicationContext, owner) }
+                    }
+                    "ackPrivate" -> {
+                        val seqs = (call.argument<List<Number>>("seqs") ?: emptyList()).map { it.toLong() }
+                        offMain(result) {
+                            PrivateTexts.ack(applicationContext, seqs)
+                            true
+                        }
+                    }
+                    "privateStray" -> {
+                        val owner = call.argument<String>("owner") ?: ""
+                        offMain(result) { PrivateTexts.stray(applicationContext, owner) }
+                    }
+                    "deletePrivateTexts" -> {
+                        val ids = (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }
+                        offMain(result) { PrivateTexts.delete(applicationContext, ids) }
+                    }
+                    "setPrivateVisible" -> {
+                        val on = call.argument<Boolean>("on") ?: false
+                        MessageNotifications.privateVisible = on
+                        if (on) MessageNotifications.cancelPrivate(this)
                         result.success(null)
                     }
                     "canScheduleExactly" -> result.success(ScheduledMessages.canBeExact(this))
@@ -561,6 +619,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
+        const val ACTION_OPEN_PRIVATE = "dev.sagron.zerotrustmessages.OPEN_PRIVATE"
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
         private const val REQUEST_PICTURE = 4203

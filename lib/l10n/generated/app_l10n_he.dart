@@ -681,4 +681,100 @@ class AppL10nHe extends AppL10n {
   @override
   String get backupDeletedLater =>
       'נמחק בטלפון הזה. הוא יוסר מהחשבון כשהדף הזה ייפתח עם חיבור.';
+
+  @override
+  String get private => 'פרטי';
+
+  @override
+  String get makePrivate => 'הפיכה לפרטית';
+
+  @override
+  String makePrivateQuestion(String name) {
+    return 'להפוך את השיחה עם $name לפרטית?';
+  }
+
+  @override
+  String get makePrivateBody =>
+      'ההודעות שלה עוברות ממאגר ההודעות של הטלפון, שאפליקציות אחרות יכולות לקרוא, אל חשבון Zero-Trust שלך, מוצפנות כך שאף אחד אחר לא יכול לקרוא אותן. הן נמצאות תחת \"פרטי\", מאחורי נעילת האפליקציה, וההתראות כבר לא מציגות מי כתב ומה.\n\nההודעות עדיין נמצאות אצל חברת הסלולר ואצל הצד השני. הודעות תמונה והודעות קבוצתיות נשארות במקומן.';
+
+  @override
+  String get movingTexts => 'ההודעות מועברות…';
+
+  @override
+  String movingTextsCount(int count) {
+    return 'ההודעות מועברות… $count';
+  }
+
+  @override
+  String get privateOfflineNothing => 'לא ניתן להגיע לחשבון. שום דבר לא השתנה.';
+
+  @override
+  String get privateFullNothing => 'האחסון בחשבון מלא. שום דבר לא השתנה.';
+
+  @override
+  String get privateTooManyPhones => 'בחשבון כבר יש שיחות פרטיות ב-16 טלפונים.';
+
+  @override
+  String get privateFailed => 'זה לא הצליח. שום דבר לא אבד. אפשר לנסות שוב.';
+
+  @override
+  String get privateEmpty => 'אין שיחות פרטיות';
+
+  @override
+  String get privateEmptyBody =>
+      'אפשר לפתוח שיחה ולבחור \"הפיכה לפרטית\" בתפריט שלה. ההודעות שלה נשמרות אז מוצפנות בחשבון Zero-Trust שלך, ולא במאגר ההודעות של הטלפון.';
+
+  @override
+  String get privateLimits =>
+      'ההודעות עדיין נמצאות אצל חברת הסלולר ואצל הצד השני. הודעות תמונה והודעות קבוצתיות עדיין לא פרטיות.';
+
+  @override
+  String get privateOffline =>
+      'לא ניתן להגיע לחשבון. הודעות פרטיות חדשות ממתינות בטלפון הזה.';
+
+  @override
+  String get privateStorageFull =>
+      'האחסון בחשבון מלא. הודעות פרטיות חדשות נשארות רק בטלפון הזה עד שיתפנה מקום.';
+
+  @override
+  String get makeNotPrivate => 'ביטול הפרטיות';
+
+  @override
+  String makeNotPrivateQuestion(String name) {
+    return 'לבטל את הפרטיות של השיחה עם $name?';
+  }
+
+  @override
+  String get makeNotPrivateBody =>
+      'ההודעות שלה חוזרות למאגר ההודעות של הטלפון הזה, שאפליקציות אחרות יכולות לקרוא, ויוצאות מהחשבון שלך.';
+
+  @override
+  String get privateBanner => 'ההודעות עם האדם הזה פרטיות.';
+
+  @override
+  String get openPrivate => 'פתיחה';
+
+  @override
+  String get deletePrivateBody =>
+      'ההודעות שלה נמחקות מהחשבון שלך, בכל הטלפונים שלך. אי אפשר לבטל את זה. הודעות חדשות נשארות פרטיות.';
+
+  @override
+  String get privateNeedsDefault =>
+      'רק אפליקציית ההודעות שמוגדרת כברירת מחדל יכולה לשמור שיחה כפרטית. קודם צריך להגדיר את ZT Messages כברירת מחדל.';
+
+  @override
+  String get privateWriteNeedsDefault =>
+      'כדי לכתוב כאן צריך להגדיר את ZT Messages כאפליקציית ההודעות שמוגדרת כברירת מחדל.';
+
+  @override
+  String get noPrivateTexts => 'אין עדיין הודעות.';
+
+  @override
+  String get nativePrivateMessage => 'הודעה פרטית חדשה';
+
+  @override
+  String get nativePrivateNotSent => 'הודעה פרטית לא נשלחה';
+
+  @override
+  String get nativePrivateOpen => 'אפשר לפתוח את ZT Messages כדי לראות אותה.';
 }

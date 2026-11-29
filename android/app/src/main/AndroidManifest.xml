@@ -147,6 +147,12 @@
         <receiver
             android:name=".SmsStatusReceiver"
             android:exported="false"/>
+        <!-- Whether a text of a private conversation went out. Such a
+             text is not in Android's message store, so its answer comes
+             here. Not exported. -->
+        <receiver
+            android:name=".PrivateSentReceiver"
+            android:exported="false"/>
         <!-- Scheduled messages: the alarm that sends one at its time, and
              setting the alarms again after a restart or an app update.
              They go out while ZT Messages is locked or closed. -->
