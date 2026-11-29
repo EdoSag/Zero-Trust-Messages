@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
@@ -380,6 +381,80 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     await _load();
   }
 
+  /// Keeps what is written in the box to go out later, at a time the
+  /// user picks.
+  Future<void> _schedule() async {
+    final String body = _text.text.trim();
+    if (_sending || _picking || !_canSend) return;
+    if (body.isEmpty) {
+      _say(context.l10n.scheduleWriteFirst);
+      return;
+    }
+    if (_picture != null) {
+      _say(context.l10n.scheduleNoPictures);
+      return;
+    }
+    // A message to a group is a picture message, which only the default
+    // Messages app can send.
+    if (_isGroup && !await _platform.isDefaultSmsApp()) {
+      if (mounted) _say(context.l10n.groupNeedsDefault);
+      return;
+    }
+    if (!mounted) return;
+    final DateTime? at = await pickSendTime(context, ref);
+    if (at == null || !mounted) return;
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    String? id;
+    try {
+      id = await _platform.schedule(widget.addresses, body, at, sim: sim?.id);
+    } on Object {
+      id = null;
+    }
+    if (!mounted) return;
+    if (id == null) {
+      _say(context.l10n.couldntSchedule);
+      return;
+    }
+    // Words typed while the time was being picked stay in the box.
+    if (_text.text.trim() == body) _text.clear();
+    setState(() => _before = null);
+    _tellVisible();
+    // It shows after the newest text, with its time: nothing more to say.
+    ref.invalidate(scheduledProvider);
+  }
+
+  /// What can be done with a message waiting to go out.
+  Future<void> _scheduledActions(ScheduledMessage m) async {
+    final ScheduledAction? picked = await pickScheduledAction(context);
+    if (picked == null || !mounted) return;
+    switch (picked) {
+      case ScheduledAction.sendNow:
+        final bool ok = await _platform.sendScheduledNow(m.id);
+        if (!mounted) return;
+        if (!ok) _say(context.l10n.couldntSend);
+        if (_threadId == null) {
+          _threadId = await _platform.threadIdFor(widget.addresses);
+          if (!mounted) return;
+          _tellVisible();
+        }
+      case ScheduledAction.changeTime:
+        final DateTime? at = await pickSendTime(context, ref);
+        if (at == null || !mounted) return;
+        await _platform.setScheduledTime(m.id, at);
+      case ScheduledAction.editText:
+        // Back into the box, to change and send or schedule again.
+        if (!await _platform.removeScheduled(m.id)) break;
+        if (!mounted) return;
+        final String waiting = _text.text.trim();
+        _text.text = waiting.isEmpty ? m.body : '$waiting\n${m.body}';
+      case ScheduledAction.delete:
+        await _platform.removeScheduled(m.id);
+    }
+    if (!mounted) return;
+    ref.invalidate(scheduledProvider);
+    await _load();
+  }
+
   /// Who is in a group: each person opens the conversation with them alone.
   void _showPeople(NameBook names) {
     showModalBottomSheet<void>(
@@ -541,6 +616,17 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         : null;
     final bool numberMissing =
         own != null && (own.isEmpty || own.any((OwnNumber n) => !n.known));
+    // Messages waiting to go out to these people, the last one first
+    // (the list runs from the bottom). Hidden while older texts are on
+    // show: they belong after the newest ones.
+    final List<ScheduledMessage> scheduled = _before != null
+        ? const <ScheduledMessage>[]
+        : <ScheduledMessage>[
+            for (final ScheduledMessage s
+                in ref.watch(scheduledProvider).value ??
+                    const <ScheduledMessage>[])
+              if (s.isFor(widget.addresses)) s,
+          ].reversed.toList();
     // The conversation as the list has it, for its marks. Null for one
     // that has no text yet.
     Conversation? conversation;
@@ -636,9 +722,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
           Expanded(
             child: messages == null
                 ? const Center(child: CircularProgressIndicator())
-                : messages.isEmpty
+                : messages.isEmpty && scheduled.isEmpty
                 ? _Note(text: context.l10n.noTextsHere)
-                : _list(messages, sims, names),
+                : _list(messages, scheduled, sims, names),
           ),
           if (_before != null)
             Material(
@@ -706,6 +792,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               controller: _text,
               sending: _sending || _picking,
               onSend: _send,
+              onSchedule: _schedule,
               picture: _picture,
               onAttach: _attach,
               onRemovePicture: _removePicture,
@@ -720,7 +807,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     );
   }
 
-  Widget _list(List<SmsMessage> messages, List<Sim> sims, NameBook names) {
+  Widget _list(
+    List<SmsMessage> messages,
+    List<ScheduledMessage> scheduled,
+    List<Sim> sims,
+    NameBook names,
+  ) {
     final bool group = _isGroup;
     final DateTime now = DateTime.now();
     // With one SIM, saying which SIM a text used tells nothing.
@@ -733,8 +825,19 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       // Newest at the bottom, where the box to write is.
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      itemCount: messages.length,
-      itemBuilder: (BuildContext context, int i) {
+      itemCount: scheduled.length + messages.length,
+      itemBuilder: (BuildContext context, int at) {
+        // Messages waiting to go out come after the newest text.
+        if (at < scheduled.length) {
+          final ScheduledMessage s = scheduled[at];
+          return ScheduledBubble(
+            key: ValueKey<String>('scheduled-bubble-${s.id}'),
+            message: s,
+            now: now,
+            onTap: () => _scheduledActions(s),
+          );
+        }
+        final int i = at - scheduled.length;
         final SmsMessage m = messages[i];
         final SmsMessage? older = i + 1 < messages.length
             ? messages[i + 1]
@@ -1049,6 +1152,7 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.sending,
     required this.onSend,
+    this.onSchedule,
     this.sims = const <Sim>[],
     this.sim,
     this.onPickSim,
@@ -1060,6 +1164,9 @@ class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final bool sending;
   final VoidCallback onSend;
+
+  /// Keeps what is written to go out later.
+  final VoidCallback? onSchedule;
 
   /// The picture that goes out with the next message, shown above the box.
   final PickedPicture? picture;
@@ -1170,6 +1277,14 @@ class _Composer extends StatelessWidget {
                 horizontal: 16,
                 vertical: 12,
               ),
+              suffixIcon: onSchedule == null
+                  ? null
+                  : IconButton(
+                      key: const ValueKey<String>('schedule-send'),
+                      tooltip: context.l10n.scheduleSend,
+                      onPressed: sending ? null : onSchedule,
+                      icon: const Icon(Icons.schedule_outlined),
+                    ),
             ),
           ),
         ),

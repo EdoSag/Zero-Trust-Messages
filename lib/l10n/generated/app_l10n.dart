@@ -828,6 +828,174 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'A picture message is waiting. Open the conversation to download it.'**
   String get nativeMmsWaiting;
+
+  /// No description provided for @scheduleSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send later'**
+  String get scheduleSend;
+
+  /// No description provided for @scheduleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When should it go out?'**
+  String get scheduleTitle;
+
+  /// No description provided for @in1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 1 hour'**
+  String get in1Hour;
+
+  /// No description provided for @tonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get tonight;
+
+  /// No description provided for @tomorrowMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow morning'**
+  String get tomorrowMorning;
+
+  /// No description provided for @pickDateAndTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick date and time'**
+  String get pickDateAndTime;
+
+  /// No description provided for @scheduleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'It waits on this phone and goes out at its time, also while ZT Messages is locked.'**
+  String get scheduleNote;
+
+  /// No description provided for @scheduleMayBeLate.
+  ///
+  /// In en, this message translates to:
+  /// **'May be a few minutes late'**
+  String get scheduleMayBeLate;
+
+  /// No description provided for @scheduleMayBeLateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to allow \"Alarms & reminders\" for exact times'**
+  String get scheduleMayBeLateBody;
+
+  /// No description provided for @scheduleWriteFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the message first, then pick when it goes out.'**
+  String get scheduleWriteFirst;
+
+  /// No description provided for @scheduleNoPictures.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture can\'t be sent later yet. Remove it, or send it now.'**
+  String get scheduleNoPictures;
+
+  /// No description provided for @scheduleInFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time that hasn\'t passed yet.'**
+  String get scheduleInFuture;
+
+  /// No description provided for @couldntSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t keep the message for later.'**
+  String get couldntSchedule;
+
+  /// No description provided for @whenToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today at {time}'**
+  String whenToday(String time);
+
+  /// No description provided for @whenTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow at {time}'**
+  String whenTomorrow(String time);
+
+  /// No description provided for @whenDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} at {time}'**
+  String whenDay(String day, String time);
+
+  /// No description provided for @scheduledFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes out {when}'**
+  String scheduledFor(String when);
+
+  /// No description provided for @scheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the phone was off at its time. Tap to send or delete.'**
+  String get scheduledMissed;
+
+  /// No description provided for @scheduledFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t be sent at its time. Tap to try again.'**
+  String get scheduledFailed;
+
+  /// No description provided for @sendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get sendNow;
+
+  /// No description provided for @changeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change time'**
+  String get changeTime;
+
+  /// No description provided for @editText.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text'**
+  String get editText;
+
+  /// No description provided for @scheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduled;
+
+  /// No description provided for @noScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages waiting to go out. To send one later, write it and tap the clock.'**
+  String get noScheduled;
+
+  /// No description provided for @exactSchedulingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages on the minute'**
+  String get exactSchedulingTitle;
+
+  /// No description provided for @exactSchedulingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android can send a scheduled message a few minutes late. Tap to allow \"Alarms & reminders\" for ZT Messages.'**
+  String get exactSchedulingBody;
+
+  /// No description provided for @nativeScheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled message not sent'**
+  String get nativeScheduledMissed;
+
+  /// No description provided for @nativeScheduledMissedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To %s. The phone was off at its time. Tap to send it now or delete it.'**
+  String get nativeScheduledMissedTo;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

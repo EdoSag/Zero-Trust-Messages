@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zerotrust_messages/util/phone_numbers.dart';
 
 /// One conversation in Android's message store.
 @immutable
@@ -296,6 +297,83 @@ class SmsMessage {
   bool get mine => box != SmsBox.received;
 }
 
+/// Where a message written to go out later stands.
+enum ScheduledState {
+  /// Waiting for its time.
+  waiting,
+
+  /// Its time passed while the phone was off. It wasn't sent, and waits
+  /// for the user to send or delete it.
+  missed,
+
+  /// It couldn't be handed to the phone at its time.
+  failed;
+
+  static ScheduledState fromAndroid(Object? state) => switch (state) {
+    'missed' => missed,
+    'failed' => failed,
+    _ => waiting,
+  };
+}
+
+/// A message written now, to go out later. It waits on this phone,
+/// outside Android's message store, and Android's side sends it at its
+/// time, also while the app is locked or closed.
+@immutable
+class ScheduledMessage {
+  const ScheduledMessage({
+    required this.id,
+    required this.addresses,
+    required this.body,
+    required this.at,
+    this.simId,
+    this.state = ScheduledState.waiting,
+  });
+
+  factory ScheduledMessage.fromMap(Map<Object?, Object?> m) => ScheduledMessage(
+    id: (m['id'] as String?) ?? '',
+    addresses: <String>[
+      for (final Object? a in (m['addresses'] as List<Object?>?) ?? <Object?>[])
+        if (a is String && a.trim().isNotEmpty) a.trim(),
+    ],
+    body: (m['body'] as String?) ?? '',
+    at: DateTime.fromMillisecondsSinceEpoch((m['at'] as num?)?.toInt() ?? 0),
+    simId: switch ((m['sim'] as num?)?.toInt()) {
+      final int id when id >= 0 => id,
+      _ => null,
+    },
+    state: ScheduledState.fromAndroid(m['state']),
+  );
+
+  final String id;
+
+  /// Who it goes to: one number, several for a group.
+  final List<String> addresses;
+  final String body;
+
+  /// When it goes out.
+  final DateTime at;
+
+  /// The SIM it goes out from ([Sim.id]), when one was picked.
+  final int? simId;
+  final ScheduledState state;
+
+  /// Whether it goes to the people of the conversation with [others],
+  /// however their numbers are spelled.
+  bool isFor(List<String> others) {
+    Set<String> keys(List<String> list) => <String>{
+      for (final String a in list)
+        if (PhoneNumbers.lookupKey(a).isNotEmpty)
+          PhoneNumbers.lookupKey(a)
+        else
+          a.trim(),
+    };
+    final Set<String> mine = keys(addresses);
+    final Set<String> theirs = keys(others);
+    return mine.length == theirs.length && mine.containsAll(theirs);
+  }
+}
+
 /// A picture the user picked to send, made small enough for the mobile
 /// network on the Android side.
 @immutable
@@ -547,6 +625,59 @@ class SmsPlatform {
         'sim': sim ?? -1,
       }) ??
       false;
+
+  /// Messages written to go out later, the one that goes first at the
+  /// top.
+  Future<List<ScheduledMessage>> scheduled() async {
+    final List<Object?>? raw = await _call<List<Object?>>('scheduled');
+    return <ScheduledMessage>[
+      for (final Object? m in raw ?? const <Object?>[])
+        if (m is Map<Object?, Object?>) ScheduledMessage.fromMap(m),
+    ];
+  }
+
+  /// Keeps [body] on the phone to send to [addresses] (one person, or a
+  /// group) at [at], from [sim]. Its id, or null when it couldn't be kept.
+  Future<String?> schedule(
+    List<String> addresses,
+    String body,
+    DateTime at, {
+    int? sim,
+  }) => _call<String>('schedule', <String, Object?>{
+    'addresses': addresses,
+    'body': body,
+    'at': at.millisecondsSinceEpoch,
+    'sim': sim ?? -1,
+  });
+
+  /// Another time for a scheduled message. It waits again, also after it
+  /// wasn't sent at its first time.
+  Future<bool> setScheduledTime(String id, DateTime at) async =>
+      await _call<bool>('setScheduledTime', <String, Object?>{
+        'id': id,
+        'at': at.millisecondsSinceEpoch,
+      }) ??
+      false;
+
+  /// The scheduled message won't be sent.
+  Future<bool> removeScheduled(String id) async =>
+      await _call<bool>('removeScheduled', <String, Object?>{'id': id}) ??
+      false;
+
+  /// Sends a scheduled message now. False when it couldn't be handed to
+  /// the phone.
+  Future<bool> sendScheduledNow(String id) async =>
+      await _call<bool>('sendScheduledNow', <String, Object?>{'id': id}) ??
+      false;
+
+  /// Whether Android lets scheduled messages go out on the minute. Without
+  /// its "Alarms & reminders" access they can be a few minutes late.
+  Future<bool> canScheduleExactly() async =>
+      await _call<bool>('canScheduleExactly') ?? true;
+
+  /// Opens Android's "Alarms & reminders" page for ZT Messages.
+  Future<void> openExactAlarmSettings() =>
+      _call<bool>('openExactAlarmSettings');
 
   /// The SIMs in the phone, first slot first. Empty when the phone
   /// permission is missing.
@@ -804,6 +935,27 @@ final starredProvider = FutureProvider<List<SmsMessage>>((ref) async {
     return const <SmsMessage>[];
   }
   return ref.watch(smsPlatformProvider).starred();
+});
+
+/// Messages written to go out later, the one that goes first at the top.
+/// Follows the message store: Android's side says so when one goes out.
+final scheduledProvider = FutureProvider<List<ScheduledMessage>>((ref) async {
+  ref.watch(smsChangesProvider);
+  try {
+    return await ref.watch(smsPlatformProvider).scheduled();
+  } on Object {
+    return const <ScheduledMessage>[];
+  }
+});
+
+/// Whether scheduled messages can go out on the minute
+/// ([SmsPlatform.canScheduleExactly]).
+final exactSchedulingProvider = FutureProvider<bool>((ref) async {
+  try {
+    return await ref.watch(smsPlatformProvider).canScheduleExactly();
+  } on Object {
+    return true;
+  }
 });
 
 /// The fewest letters a search inside all texts starts with.

@@ -42,9 +42,25 @@ object SmsSender {
      * longer in the phone, the text goes out from the SIM Android uses
      * for texts.
      */
-    fun send(context: Context, address: String, body: String, sim: Int = -1): Boolean {
+    fun send(context: Context, address: String, body: String, sim: Int = -1): Boolean =
+        hand(context, address, body, sim) == Handed.YES
+
+    /** What became of a text given to [hand]. */
+    enum class Handed {
+        /** The phone took it. */
+        YES,
+
+        /** The phone didn't take it; it is in its conversation as "not sent", to try again from there. */
+        NO_BUT_KEPT,
+
+        /** The phone didn't take it, and it was saved nowhere. */
+        NO,
+    }
+
+    /** [send], also telling whether a text that didn't go out was kept in its conversation. */
+    fun hand(context: Context, address: String, body: String, sim: Int = -1): Handed {
         val to = address.trim()
-        if (to.isEmpty() || body.isEmpty()) return false
+        if (to.isEmpty() || body.isEmpty()) return Handed.NO
         val subscription =
             if (Sims.isActive(context, sim)) sim else SmsManager.getDefaultSmsSubscriptionId()
         val manager = manager(context, subscription)
@@ -96,10 +112,14 @@ object SmsSender {
                 }
             }
             manager.sendMultipartTextMessage(to, null, parts, sent, delivered)
-            true
+            Handed.YES
         } catch (_: Exception) {
-            if (saved != null) SmsStore.markFailed(context, saved)
-            false
+            if (saved != null) {
+                SmsStore.markFailed(context, saved)
+                Handed.NO_BUT_KEPT
+            } else {
+                Handed.NO
+            }
         }
     }
 

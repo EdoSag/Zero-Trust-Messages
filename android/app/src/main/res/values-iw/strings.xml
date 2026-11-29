@@ -12,4 +12,6 @@
     <string name="mms_waiting">הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה.</string>
     <string name="picture_message">הודעת תמונה</string>
     <string name="unknown_sender">שולח לא ידוע</string>
+    <string name="scheduled_missed">הודעה מתוזמנת לא נשלחה</string>
+    <string name="scheduled_missed_to">אל %s. הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח אותה עכשיו או למחוק אותה.</string>
 </resources>

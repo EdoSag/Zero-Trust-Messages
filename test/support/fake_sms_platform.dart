@@ -210,6 +210,98 @@ class FakeSmsPlatform extends SmsPlatform {
     return true;
   }
 
+  /// Messages waiting to go out, in the order they were kept.
+  List<ScheduledMessage> waiting = <ScheduledMessage>[];
+
+  /// Whether Android lets scheduled messages go out on the minute.
+  bool exactAlarms = true;
+  int exactSettingsOpened = 0;
+
+  /// Scheduled messages sent by hand, by id.
+  final List<String> sentNow = <String>[];
+  int _nextScheduled = 1;
+
+  @override
+  Future<List<ScheduledMessage>> scheduled() async => List<ScheduledMessage>.of(
+    waiting,
+  )..sort((ScheduledMessage a, ScheduledMessage b) => a.at.compareTo(b.at));
+
+  @override
+  Future<String?> schedule(
+    List<String> addresses,
+    String body,
+    DateTime at, {
+    int? sim,
+  }) async {
+    if (!sendWorks) return null;
+    final String id = 's${_nextScheduled++}';
+    waiting.add(
+      ScheduledMessage(
+        id: id,
+        addresses: List<String>.of(addresses),
+        body: body,
+        at: at,
+        simId: sim,
+      ),
+    );
+    return id;
+  }
+
+  @override
+  Future<bool> setScheduledTime(String id, DateTime at) async {
+    bool found = false;
+    waiting = <ScheduledMessage>[
+      for (final ScheduledMessage m in waiting)
+        if (m.id == id)
+          ScheduledMessage(
+            id: m.id,
+            addresses: m.addresses,
+            body: m.body,
+            at: at,
+            simId: m.simId,
+          )
+        else
+          m,
+    ];
+    for (final ScheduledMessage m in waiting) {
+      if (m.id == id) found = true;
+    }
+    return found;
+  }
+
+  @override
+  Future<bool> removeScheduled(String id) async {
+    final int before = waiting.length;
+    waiting = <ScheduledMessage>[
+      for (final ScheduledMessage m in waiting)
+        if (m.id != id) m,
+    ];
+    return waiting.length < before;
+  }
+
+  @override
+  Future<bool> sendScheduledNow(String id) async {
+    sentNow.add(id);
+    ScheduledMessage? one;
+    for (final ScheduledMessage m in waiting) {
+      if (m.id == id) one = m;
+    }
+    if (one == null || !sendWorks) return false;
+    await removeScheduled(id);
+    return one.addresses.length > 1
+        ? sendToGroup(one.addresses, one.body, sim: one.simId)
+        : send(one.addresses.first, one.body, sim: one.simId);
+  }
+
+  @override
+  Future<bool> canScheduleExactly() async => exactAlarms;
+
+  @override
+  Future<void> openExactAlarmSettings() async {
+    exactSettingsOpened++;
+    exactAlarms = true;
+  }
+
   @override
   Future<List<Sim>> sims() async => simCards;
 
