@@ -137,7 +137,36 @@ class Sim {
   final bool isDefault;
 }
 
-/// One text.
+/// A picture or another file that came with a picture message (MMS).
+@immutable
+class MmsAttachment {
+  const MmsAttachment({
+    required this.partId,
+    required this.contentType,
+    this.name = '',
+  });
+
+  factory MmsAttachment.fromMap(Map<Object?, Object?> m) => MmsAttachment(
+    partId: (m['id'] as num).toInt(),
+    contentType: ((m['type'] as String?) ?? '').toLowerCase(),
+    name: (m['name'] as String?) ?? '',
+  );
+
+  /// Android's id of the file, to ask for it.
+  final int partId;
+
+  /// What kind of file it is, like `image/jpeg`.
+  final String contentType;
+  final String name;
+
+  bool get isPicture => contentType.startsWith('image/');
+  bool get isVideo => contentType.startsWith('video/');
+  bool get isSound => contentType.startsWith('audio/');
+  bool get isContactCard =>
+      contentType == 'text/x-vcard' || contentType == 'text/vcard';
+}
+
+/// One message: a text (SMS), or a picture or group message (MMS).
 @immutable
 class SmsMessage {
   const SmsMessage({
@@ -151,6 +180,10 @@ class SmsMessage {
     this.simId,
     this.delivery = Delivery.none,
     this.starred = false,
+    this.mms = false,
+    this.subject = '',
+    this.attachments = const <MmsAttachment>[],
+    this.notDownloaded = false,
   });
 
   factory SmsMessage.fromMap(Map<Object?, Object?> m) => SmsMessage(
@@ -169,7 +202,18 @@ class SmsMessage {
     },
     delivery: Delivery.fromAndroid((m['status'] as num?)?.toInt() ?? -1),
     starred: m['starred'] == true,
+    mms: m['mms'] == true,
+    subject: ((m['subject'] as String?) ?? '').trim(),
+    attachments: <MmsAttachment>[
+      for (final Object? a
+          in (m['attachments'] as List<Object?>?) ?? const <Object?>[])
+        if (a is Map<Object?, Object?>) MmsAttachment.fromMap(a),
+    ],
+    notDownloaded: m['notDownloaded'] == true,
   );
+
+  /// Unique among all messages. Android numbers texts and picture
+  /// messages separately, so a picture message's id is negative here.
 
   final int id;
   final int threadId;
@@ -186,6 +230,19 @@ class SmsMessage {
 
   /// Marked with a star, to find again on the Starred page.
   final bool starred;
+
+  /// A picture or group message (MMS). Its [address] is who sent it,
+  /// known only in a group; its [body] is the words that came with it.
+  final bool mms;
+
+  /// The subject line of a picture message, or ''.
+  final String subject;
+
+  /// The pictures and other files of a picture message.
+  final List<MmsAttachment> attachments;
+
+  /// A picture message the phone was told about but never fetched.
+  final bool notDownloaded;
 
   /// Written on this phone, not received.
   bool get mine => box != SmsBox.received;
@@ -289,14 +346,16 @@ class SmsPlatform {
   /// `SmsStore.MAX_MESSAGES` on the Android side).
   static const int maxMessagesPerRead = 500;
 
-  /// Texts of a conversation, newest first: up to [limit] of them (at most
-  /// [maxMessagesPerRead]), after skipping the newest [offset]. With
-  /// [before], only older ones.
+  /// Messages of a conversation, newest first: up to [limit] of them (at
+  /// most [maxMessagesPerRead]), after skipping the newest [offset]. With
+  /// [before], only older ones. With [group], a received picture message
+  /// says who it is from.
   Future<List<SmsMessage>> messages(
     int threadId, {
     int limit = 100,
     int offset = 0,
     DateTime? before,
+    bool group = false,
   }) async {
     final List<Object?>? rows =
         await _call<List<Object?>>('messages', <String, Object?>{
@@ -304,6 +363,7 @@ class SmsPlatform {
           'limit': limit,
           'offset': offset,
           'before': before?.millisecondsSinceEpoch,
+          'group': group,
         });
     return <SmsMessage>[
       for (final Object? r in rows ?? const <Object?>[])
@@ -417,6 +477,24 @@ class SmsPlatform {
     ];
   }
 
+  /// A picture of a picture message, made small enough to show: no side
+  /// longer than [maxSide]. Null when it can't be read as a picture.
+  Future<Uint8List?> mmsPicture(int partId, {int maxSide = 1024}) =>
+      _call<Uint8List>('mmsPicture', <String, Object?>{
+        'part': partId,
+        'maxSide': maxSide,
+      });
+
+  /// Hands a file of a picture message (a video, a sound, a contact card)
+  /// to an app that can open it. False when none can.
+  Future<bool> openAttachment(MmsAttachment file) async =>
+      await _call<bool>('openAttachment', <String, Object?>{
+        'part': file.partId,
+        'name': file.name,
+        'type': file.contentType,
+      }) ??
+      false;
+
   /// Names the phone's own contacts give [numbers], for the ones ZT
   /// Contacts doesn't know.
   Future<Map<String, String>> systemNames(List<String> numbers) async {
@@ -478,6 +556,37 @@ class SmsPlatform {
 }
 
 final smsPlatformProvider = Provider<SmsPlatform>((ref) => SmsPlatform());
+
+/// Pictures of picture messages already made ready to show, so scrolling
+/// back to one doesn't read it from Android again. Holds the newest few.
+class PictureCache {
+  PictureCache(this._platform, {this.capacity = 40});
+
+  final SmsPlatform _platform;
+  final int capacity;
+  final Map<(int, int), Future<Uint8List?>> _held =
+      <(int, int), Future<Uint8List?>>{};
+
+  Future<Uint8List?> get(int partId, {int maxSide = 1024}) {
+    final (int, int) key = (partId, maxSide);
+    final Future<Uint8List?>? held = _held.remove(key);
+    // Put back at the end: the least recently used one goes first.
+    final Future<Uint8List?> picture =
+        held ??
+        _platform
+            .mmsPicture(partId, maxSide: maxSide)
+            .catchError((Object _) => null);
+    _held[key] = picture;
+    while (_held.length > capacity) {
+      _held.remove(_held.keys.first);
+    }
+    return picture;
+  }
+}
+
+final pictureCacheProvider = Provider<PictureCache>(
+  (ref) => PictureCache(ref.watch(smsPlatformProvider)),
+);
 
 /// Rebuilds whatever watches it when Android's message store changes.
 final smsChangesProvider = NotifierProvider<SmsChanges, int>(SmsChanges.new);

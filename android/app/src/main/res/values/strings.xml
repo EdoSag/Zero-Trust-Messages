@@ -12,6 +12,6 @@
     <string name="not_sent">Message not sent</string>
     <string name="not_sent_to">To %s. Tap to try again.</string>
     <string name="mms_arrived">A picture or group message arrived</string>
-    <string name="mms_arrived_body">ZT Messages can\'t show these yet.</string>
+    <string name="mms_arrived_body">ZT Messages can\'t download these yet.</string>
     <string name="unknown_sender">Unknown sender</string>
 </resources>

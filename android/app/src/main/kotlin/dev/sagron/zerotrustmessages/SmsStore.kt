@@ -149,6 +149,7 @@ object SmsStore {
             }
         } catch (_: Exception) {
         }
+        MmsStore.unreadByThread(context, out)
         return out
     }
 
@@ -162,9 +163,11 @@ object SmsStore {
     const val MAX_MESSAGES = 500
 
     /**
-     * Texts of a conversation, newest first: up to [limit] of them (at
+     * Messages of a conversation, newest first: up to [limit] of them (at
      * most [MAX_MESSAGES]), after skipping the newest [offset]. With
-     * [before], only texts older than that time.
+     * [before], only messages older than that time. Texts and picture
+     * messages come in one list, by time. With [group], each received
+     * picture message says who it is from.
      */
     fun messages(
         context: Context,
@@ -172,6 +175,43 @@ object SmsStore {
         limit: Int,
         before: Long?,
         offset: Int = 0,
+        group: Boolean = false,
+    ): List<Map<String, Any?>> {
+        val take = limit.coerceIn(1, MAX_MESSAGES)
+        val skip = offset.coerceAtLeast(0)
+        val stars = Marks.stars(context)
+        // Most conversations have texts only: Android does the skipping.
+        if (!MmsStore.any(context, threadId)) {
+            return texts(context, threadId, take, before, skip, stars)
+        }
+        // Texts and picture messages live in two lists. The newest
+        // (skip + take) of each are enough to know the newest
+        // (skip + take) of both together.
+        val pictures = MmsStore.heads(context, threadId, skip + take, before, stars)
+        val all = ArrayList<Map<String, Any?>>()
+        all.addAll(texts(context, threadId, skip + take, before, 0, stars))
+        all.addAll(pictures)
+        all.sortWith(NEWEST_FIRST)
+        val page = all.drop(skip).take(take)
+        // Only the picture messages that are handed over get their parts read.
+        val shown = page.map { it["id"] }.toSet()
+        MmsStore.fill(context, pictures.filter { it["id"] in shown }, withSender = group)
+        return page
+    }
+
+    private val NEWEST_FIRST =
+        compareByDescending<Map<String, Any?>> { it["date"] as Long }
+            // Android's own order within the same moment; a picture
+            // message's id is negative, so its size is compared.
+            .thenByDescending { Math.abs(it["id"] as Long) }
+
+    private fun texts(
+        context: Context,
+        threadId: Long,
+        limit: Int,
+        before: Long?,
+        offset: Int,
+        stars: Map<Long, Long>,
     ): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
         val where = StringBuilder("${Telephony.Sms.THREAD_ID} = ?")
@@ -180,11 +220,9 @@ object SmsStore {
             where.append(" AND ${Telephony.Sms.DATE} < ?")
             args.add(before.toString())
         }
-        val stars = Marks.stars(context)
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS, where.toString(), args.toTypedArray(),
-            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC" +
-                " LIMIT ${limit.coerceIn(1, MAX_MESSAGES)} OFFSET ${offset.coerceAtLeast(0)}"
+            "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC LIMIT $limit OFFSET $offset"
         )?.use { c ->
             while (c.moveToNext()) out.add(textRow(c, stars))
         }
@@ -208,6 +246,7 @@ object SmsStore {
             // Delivery report: -1 none asked, 0 delivered, 32 waiting, 64 failed.
             "status" to (if (c.isNull(8)) -1 else c.getInt(8)),
             "starred" to (stars[id] == date),
+            "mms" to false,
         )
     }
 
@@ -233,17 +272,21 @@ object SmsStore {
         )?.use { c ->
             while (c.moveToNext()) out.add(textRow(c, stars))
         }
-        return out
+        val pictures = MmsStore.search(context, like, limit.coerceIn(1, MAX_SEARCH), stars)
+        if (pictures.isEmpty()) return out
+        out.addAll(pictures)
+        out.sortWith(NEWEST_FIRST)
+        return out.take(limit.coerceIn(1, MAX_SEARCH))
     }
 
-    /** Starred texts, newest first. A star whose text is gone is dropped. */
+    /** Starred messages, newest first. A star whose message is gone is dropped. */
     fun starred(context: Context): List<Map<String, Any?>> {
         val stars = Marks.stars(context)
         val out = ArrayList<Map<String, Any?>>()
         if (stars.isEmpty()) return out
         val found = HashSet<Long>()
         // Android limits how many values one question can carry.
-        for (part in stars.keys.chunked(400)) {
+        for (part in stars.keys.filterNot { MmsStore.isMms(it) }.chunked(400)) {
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI, MESSAGE_COLUMNS,
                 "${Telephony.Sms._ID} IN (${part.joinToString(",")})", null, null
@@ -257,11 +300,16 @@ object SmsStore {
                 }
             } ?: return out
         }
+        val pictures = MmsStore.headsByRowIds(
+            context, stars.keys.filter { MmsStore.isMms(it) }.map { MmsStore.rowId(it) }, stars
+        ).filter { it["starred"] == true }
+        MmsStore.fill(context, pictures, withSender = false)
+        for (row in pictures) {
+            found.add(row["id"] as Long)
+            out.add(row)
+        }
         Marks.dropStars(context, stars.keys.filterNot { it in found })
-        out.sortWith(
-            compareByDescending<Map<String, Any?>> { it["date"] as Long }
-                .thenByDescending { it["id"] as Long }
-        )
+        out.sortWith(NEWEST_FIRST)
         return out
     }
 
@@ -421,6 +469,7 @@ object SmsStore {
             "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0",
             arrayOf(threadId.toString())
         )
+        MmsStore.markThreadRead(context, threadId)
         true
     } catch (_: Exception) {
         false
@@ -437,9 +486,13 @@ object SmsStore {
     }
 
     fun deleteMessage(context: Context, id: Long): Boolean = try {
-        val deleted = context.contentResolver.delete(
-            ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), null, null
-        ) > 0
+        val deleted = if (MmsStore.isMms(id)) {
+            MmsStore.delete(context, MmsStore.rowId(id))
+        } else {
+            context.contentResolver.delete(
+                ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), null, null
+            ) > 0
+        }
         if (deleted) Marks.dropStars(context, listOf(id))
         deleted
     } catch (_: Exception) {

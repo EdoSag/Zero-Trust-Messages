@@ -10,6 +10,6 @@
     <string name="not_sent">ההודעה לא נשלחה</string>
     <string name="not_sent_to">אל %s. אפשר להקיש כדי לנסות שוב.</string>
     <string name="mms_arrived">התקבלה הודעת תמונה או הודעה קבוצתית</string>
-    <string name="mms_arrived_body">ZT Messages עדיין לא יכולה להציג אותן.</string>
+    <string name="mms_arrived_body">ZT Messages עדיין לא יכולה להוריד אותן.</string>
     <string name="unknown_sender">שולח לא ידוע</string>
 </resources>

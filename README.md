@@ -54,14 +54,24 @@ Texting (SMS), nothing else yet.
   and a result opens its conversation at that text. Android's message
   store does the looking (`SmsStore.search`); the app builds no index of
   its own, so no second copy of the texts exists.
+- **Picture and group messages already on the phone.** They show inside
+  their conversations, in order with the texts: pictures in the bubble
+  (a tap opens one full screen), videos, sounds and contact cards as a
+  row that opens in another app, the subject and the words. In a group,
+  each message says who wrote it. They can be starred, deleted and
+  found by search like texts. (`MmsStore.kt`; to the app, a picture
+  message has a negative id, since Android numbers texts and picture
+  messages separately.)
 - **Blocked numbers.** A text from a number on Android's blocked list is
   saved as read, with no notification.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
 
-- **Picture and group messages (MMS).** While ZT Messages is the default
-  app they are not downloaded; a notification says one arrived. Next step.
+- **New picture and group messages (MMS).** The ones already on the
+  phone are shown (see below). While ZT Messages is the default app, new
+  ones are not downloaded yet, and none can be sent; a notification says
+  one arrived. Next step.
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
   it is off while another app is the default.
 - Scheduled texts, and encrypted backup of texts to the account (off by

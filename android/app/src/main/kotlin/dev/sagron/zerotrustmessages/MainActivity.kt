@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -167,7 +168,10 @@ class MainActivity : FlutterFragmentActivity() {
                         val limit = (call.argument<Number>("limit") ?: 100).toInt()
                         val before = call.argument<Number>("before")?.toLong()
                         val offset = (call.argument<Number>("offset") ?: 0).toInt()
-                        offMain(result) { SmsStore.messages(this, threadId, limit, before, offset) }
+                        val group = call.argument<Boolean>("group") ?: false
+                        offMain(result) {
+                            SmsStore.messages(this, threadId, limit, before, offset, group)
+                        }
                     }
                     "threadIdFor" -> {
                         val address = call.argument<String>("address") ?: ""
@@ -240,6 +244,17 @@ class MainActivity : FlutterFragmentActivity() {
                         val query = call.argument<String>("query") ?: ""
                         val limit = (call.argument<Number>("limit") ?: 100).toInt()
                         offMain(result) { SmsStore.search(this, query, limit) }
+                    }
+                    "mmsPicture" -> {
+                        val part = (call.argument<Number>("part") ?: 0).toLong()
+                        val maxSide = (call.argument<Number>("maxSide") ?: 1024).toInt()
+                        offMain(result) { MmsStore.picture(this, part, maxSide) }
+                    }
+                    "openAttachment" -> {
+                        val part = (call.argument<Number>("part") ?: 0).toLong()
+                        val name = call.argument<String>("name") ?: ""
+                        val type = call.argument<String>("type") ?: ""
+                        offMain(result) { openAttachment(part, name, type) }
                     }
                     "systemNames" -> {
                         val numbers = call.argument<List<String>>("numbers") ?: emptyList()
@@ -342,6 +357,26 @@ class MainActivity : FlutterFragmentActivity() {
         pendingPermissions?.success(false)
         pendingPermissions = result
         requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
+    }
+
+    /**
+     * Hands a file of a picture message (a video, a sound, a contact
+     * card) to an app that can open it. False when no app can, or the
+     * file can't be read.
+     */
+    private fun openAttachment(part: Long, name: String, type: String): Boolean {
+        val file = MmsStore.copyForOpening(this, part, name, type) ?: return false
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, type.ifBlank { "*/*" })
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun openNotificationSettings() {

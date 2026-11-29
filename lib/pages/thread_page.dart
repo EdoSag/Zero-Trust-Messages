@@ -11,6 +11,7 @@ import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 import 'package:zerotrust_messages/util/when.dart';
+import 'package:zerotrust_messages/widgets/mms_parts.dart';
 
 /// One conversation: its texts, oldest at the top, and the box to write
 /// the next one.
@@ -196,6 +197,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         limit: want,
         offset: offset,
         before: _before,
+        group: widget.addresses.length > 1,
       );
       offset += part.length;
       // A text that arrives between two parts shifts the rest by one.
@@ -462,14 +464,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
             child: messages == null
                 ? const Center(child: CircularProgressIndicator())
                 : messages.isEmpty
-                ? _Note(
-                    // A conversation that exists but has no text to show
-                    // holds only picture or group messages.
-                    text: widget.threadId != null
-                        ? context.l10n.mmsNotShown
-                        : context.l10n.noTextsHere,
-                  )
-                : _list(messages, sims),
+                ? _Note(text: context.l10n.noTextsHere)
+                : _list(messages, sims, names),
           ),
           if (_before != null)
             Material(
@@ -515,7 +511,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     );
   }
 
-  Widget _list(List<SmsMessage> messages, List<Sim> sims) {
+  Widget _list(List<SmsMessage> messages, List<Sim> sims, NameBook names) {
+    final bool group = widget.addresses.length > 1;
     final DateTime now = DateTime.now();
     // With one SIM, saying which SIM a text used tells nothing.
     final Map<int, Sim> simById = <int, Sim>{
@@ -553,8 +550,16 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               message: m,
               sim: simById[m.simId],
               marked: _before != null && m.id == widget.around?.id,
+              // In a group, each received message says who wrote it.
+              sender: group && !m.mine && m.address.isNotEmpty
+                  ? names.nameOf(m.address) ??
+                        (PhoneNumbers.isName(m.address)
+                            ? m.address
+                            : ltr(m.address))
+                  : null,
               onLongPress: () => _messageActions(m),
-              onRetry: m.box == SmsBox.failed
+              // A picture message can't be sent again from here yet.
+              onRetry: m.box == SmsBox.failed && !m.mms
                   ? () async {
                       await _platform.resend(m.id);
                       await _load();
@@ -579,6 +584,7 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     this.sim,
     this.marked = false,
+    this.sender,
     this.onLongPress,
     this.onRetry,
   });
@@ -588,6 +594,9 @@ class MessageBubble extends StatelessWidget {
   /// The text the conversation was opened at, from a search or the
   /// Starred page: it gets an outline.
   final bool marked;
+
+  /// Who wrote it, shown above a received message in a group.
+  final String? sender;
 
   /// The SIM the text used, shown on a phone with more than one.
   final Sim? sim;
@@ -618,7 +627,7 @@ class MessageBubble extends StatelessWidget {
     final String status = <String>[
       switch (message.box) {
         SmsBox.sending => l.sending,
-        SmsBox.failed => l.notSentTapToRetry,
+        SmsBox.failed => onRetry == null ? l.notSent : l.notSentTapToRetry,
         _ => timeLabel(context, message.date),
       },
       if (sim != null) l.simNumber(sim!.slot),
@@ -644,6 +653,19 @@ class MessageBubble extends StatelessWidget {
                 : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              if (sender != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+                  child: Text(
+                    sender!,
+                    key: ValueKey<String>('sender-${message.id}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
               Material(
                 color: background,
                 shape: RoundedRectangleBorder(
@@ -662,18 +684,7 @@ class MessageBubble extends StatelessWidget {
                   key: ValueKey<String>('bubble-${message.id}'),
                   onTap: onRetry,
                   onLongPress: onLongPress,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    child: Text(
-                      message.body,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: foreground,
-                      ),
-                    ),
-                  ),
+                  child: _content(context, foreground),
                 ),
               ),
               Padding(
@@ -709,6 +720,63 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+extension on MessageBubble {
+  /// What the bubble holds: for a text, its words. For a picture message,
+  /// its pictures and other files first, then its subject and words.
+  Widget _content(BuildContext context, Color foreground) {
+    final ThemeData theme = Theme.of(context);
+    final AppL10n l = context.l10n;
+    final TextStyle? style = theme.textTheme.bodyLarge?.copyWith(
+      color: foreground,
+    );
+    final bool empty =
+        message.body.isEmpty &&
+        message.subject.isEmpty &&
+        message.attachments.isEmpty;
+    final Widget? words = message.mms && empty
+        ? Text(
+            message.notDownloaded ? l.notDownloaded : l.pictureOrGroupMessage,
+            style: style?.copyWith(fontStyle: FontStyle.italic),
+          )
+        : message.subject.isNotEmpty
+        ? Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(
+                  text: message.subject,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                if (message.body.isNotEmpty)
+                  TextSpan(text: '\n${message.body}'),
+              ],
+            ),
+            style: style,
+          )
+        : message.body.isNotEmpty || !message.mms
+        ? Text(message.body, style: style)
+        : null;
+    final Widget? padded = words == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: words,
+          );
+    if (message.attachments.isEmpty) return padded ?? const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final MmsAttachment file in message.attachments)
+          if (file.isPicture)
+            MmsPicture(file: file)
+          else
+            MmsFileChip(file: file, color: foreground),
+        ?padded,
+      ],
     );
   }
 }
