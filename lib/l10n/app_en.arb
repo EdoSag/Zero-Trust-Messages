@@ -12,7 +12,7 @@
   "searchMessages": "Search messages",
   "newMessage": "New message",
   "makeDefault": "Make ZT Messages your Messages app to get and send texts here.",
-  "makeDefaultNote": "Good to know: ZT Messages can't download new picture and group messages (MMS) yet, and Android's chat features (RCS) only work in Google Messages.",
+  "makeDefaultNote": "Good to know: ZT Messages receives picture messages but can't send them or write to a group yet, and Android's chat features (RCS) only work in Google Messages.",
   "notificationsOff": "Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.",
   "showMyMessagesOnly": "Only show my messages",
   "welcomeTitle": "Your texts, in a private app",
@@ -145,7 +145,11 @@
   "contactCard": "Contact card",
   "file": "File",
   "noAppToOpen": "No app on this phone can open this file.",
-  "notDownloaded": "This picture or group message was never downloaded.",
+  "notDownloaded": "A picture message is waiting to be downloaded.",
+  "download": "Download",
+  "downloading": "Downloading…",
+  "downloadFailed": "Couldn't download this picture message. Check that mobile data is on, then try again.",
+  "pictureMessage": "Picture message",
   "notSent": "Not sent",
   "nativeMessagesChannel": "Messages",
   "nativeNotSentChannel": "Messages not sent",
@@ -153,6 +157,5 @@
   "nativeReply": "Reply",
   "nativeNotSent": "Message not sent",
   "nativeNotSentTo": "To %s. Tap to try again.",
-  "nativeMmsArrived": "A picture or group message arrived",
-  "nativeMmsArrivedBody": "ZT Messages can't download these yet."
+  "nativeMmsWaiting": "A picture message is waiting. Open the conversation to download it."
 }

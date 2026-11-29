@@ -9,7 +9,7 @@
     <string name="you">אני</string>
     <string name="not_sent">ההודעה לא נשלחה</string>
     <string name="not_sent_to">אל %s. אפשר להקיש כדי לנסות שוב.</string>
-    <string name="mms_arrived">התקבלה הודעת תמונה או הודעה קבוצתית</string>
-    <string name="mms_arrived_body">ZT Messages עדיין לא יכולה להוריד אותן.</string>
+    <string name="mms_waiting">הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה.</string>
+    <string name="picture_message">הודעת תמונה</string>
     <string name="unknown_sender">שולח לא ידוע</string>
 </resources>

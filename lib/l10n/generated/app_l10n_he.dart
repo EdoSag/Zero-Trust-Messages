@@ -47,7 +47,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'כדאי לדעת: ZT Messages עדיין לא יכולה להוריד הודעות תמונה והודעות קבוצתיות (MMS) חדשות, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
+      'כדאי לדעת: ZT Messages מקבלת הודעות תמונה, אבל עדיין לא יכולה לשלוח אותן או לכתוב לקבוצה, ותכונות הצ\'אט של אנדרואיד (RCS) עובדות רק ב-Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -318,7 +318,20 @@ class AppL10nHe extends AppL10n {
   String get noAppToOpen => 'אין בטלפון אפליקציה שיכולה לפתוח את הקובץ הזה.';
 
   @override
-  String get notDownloaded => 'הודעת התמונה או ההודעה הקבוצתית הזו לא הורדה.';
+  String get notDownloaded => 'הודעת תמונה ממתינה להורדה.';
+
+  @override
+  String get download => 'הורדה';
+
+  @override
+  String get downloading => 'בהורדה…';
+
+  @override
+  String get downloadFailed =>
+      'לא ניתן היה להוריד את הודעת התמונה. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
+
+  @override
+  String get pictureMessage => 'הודעת תמונה';
 
   @override
   String get notSent => 'לא נשלחה';
@@ -342,8 +355,6 @@ class AppL10nHe extends AppL10n {
   String get nativeNotSentTo => 'אל %s. אפשר להקיש כדי לנסות שוב.';
 
   @override
-  String get nativeMmsArrived => 'התקבלה הודעת תמונה או הודעה קבוצתית';
-
-  @override
-  String get nativeMmsArrivedBody => 'ZT Messages עדיין לא יכולה להוריד אותן.';
+  String get nativeMmsWaiting =>
+      'הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה.';
 }

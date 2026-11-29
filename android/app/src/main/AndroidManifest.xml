@@ -9,7 +9,8 @@
     <uses-permission android:name="android.permission.SEND_SMS"/>
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <!-- Picture and group messages reach the default Messages app this
-         way. ZT Messages only says one arrived for now (see MmsReceiver). -->
+         way: the network's notice arrives, and the app has Android fetch
+         the message (see MmsIncoming). -->
     <uses-permission android:name="android.permission.RECEIVE_MMS"/>
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH"/>
     <!-- Sender names while the vault is locked can come from the phone's
@@ -98,6 +99,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Android's answer when it fetched a picture message ZT Messages
+             asked for. Not exported: only ZT Messages' own requests report
+             here. -->
+        <receiver
+            android:name=".MmsDownloadedReceiver"
+            android:exported="false"/>
+
         <!-- "Reply with a message" when declining a call: the Phone app
              asks the default Messages app to send the text. Required for
              the role. -->
@@ -128,7 +136,9 @@
 
         <!-- A video, sound or contact card from a picture message is
              copied to the app's cache and handed to the app that opens
-             it, with read access to that one file only. -->
+             it, with read access to that one file only. A picture message
+             Android fetches is written the same way: into one file of the
+             cache, which is read and removed at once. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

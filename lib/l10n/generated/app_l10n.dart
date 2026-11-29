@@ -172,7 +172,7 @@ abstract class AppL10n {
   /// No description provided for @makeDefaultNote.
   ///
   /// In en, this message translates to:
-  /// **'Good to know: ZT Messages can\'t download new picture and group messages (MMS) yet, and Android\'s chat features (RCS) only work in Google Messages.'**
+  /// **'Good to know: ZT Messages receives picture messages but can\'t send them or write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.'**
   String get makeDefaultNote;
 
   /// No description provided for @notificationsOff.
@@ -634,8 +634,32 @@ abstract class AppL10n {
   /// No description provided for @notDownloaded.
   ///
   /// In en, this message translates to:
-  /// **'This picture or group message was never downloaded.'**
+  /// **'A picture message is waiting to be downloaded.'**
   String get notDownloaded;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
+
+  /// No description provided for @downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get downloading;
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download this picture message. Check that mobile data is on, then try again.'**
+  String get downloadFailed;
+
+  /// No description provided for @pictureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture message'**
+  String get pictureMessage;
 
   /// No description provided for @notSent.
   ///
@@ -679,17 +703,11 @@ abstract class AppL10n {
   /// **'To %s. Tap to try again.'**
   String get nativeNotSentTo;
 
-  /// No description provided for @nativeMmsArrived.
+  /// No description provided for @nativeMmsWaiting.
   ///
   /// In en, this message translates to:
-  /// **'A picture or group message arrived'**
-  String get nativeMmsArrived;
-
-  /// No description provided for @nativeMmsArrivedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'ZT Messages can\'t download these yet.'**
-  String get nativeMmsArrivedBody;
+  /// **'A picture message is waiting. Open the conversation to download it.'**
+  String get nativeMmsWaiting;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

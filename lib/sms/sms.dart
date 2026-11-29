@@ -184,6 +184,8 @@ class SmsMessage {
     this.subject = '',
     this.attachments = const <MmsAttachment>[],
     this.notDownloaded = false,
+    this.downloading = false,
+    this.downloadFailed = false,
   });
 
   factory SmsMessage.fromMap(Map<Object?, Object?> m) => SmsMessage(
@@ -210,6 +212,8 @@ class SmsMessage {
         if (a is Map<Object?, Object?>) MmsAttachment.fromMap(a),
     ],
     notDownloaded: m['notDownloaded'] == true,
+    downloading: m['downloading'] == true,
+    downloadFailed: m['downloadFailed'] == true,
   );
 
   /// Unique among all messages. Android numbers texts and picture
@@ -241,8 +245,15 @@ class SmsMessage {
   /// The pictures and other files of a picture message.
   final List<MmsAttachment> attachments;
 
-  /// A picture message the phone was told about but never fetched.
+  /// A picture message the network still holds for this phone: it
+  /// wasn't fetched yet.
   final bool notDownloaded;
+
+  /// Being fetched right now.
+  final bool downloading;
+
+  /// The last try to fetch it failed.
+  final bool downloadFailed;
 
   /// Written on this phone, not received.
   bool get mine => box != SmsBox.received;
@@ -484,6 +495,13 @@ class SmsPlatform {
         'part': partId,
         'maxSide': maxSide,
       });
+
+  /// Asks Android to fetch a picture message the network still holds
+  /// ([SmsMessage.notDownloaded]). False when it couldn't be started;
+  /// the list changes when it arrives or fails.
+  Future<bool> downloadMms(SmsMessage message) async =>
+      await _call<bool>('downloadMms', <String, Object?>{'id': message.id}) ??
+      false;
 
   /// Hands a file of a picture message (a video, a sound, a contact card)
   /// to an app that can open it. False when none can.

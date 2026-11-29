@@ -250,6 +250,13 @@ class MainActivity : FlutterFragmentActivity() {
                         val maxSide = (call.argument<Number>("maxSide") ?: 1024).toInt()
                         offMain(result) { MmsStore.picture(this, part, maxSide) }
                     }
+                    "downloadMms" -> {
+                        val id = (call.argument<Number>("id") ?: 0).toLong()
+                        offMain(result) {
+                            Roles.isDefaultSmsApp(this) && MmsStore.isMms(id) &&
+                                MmsIncoming.download(applicationContext, MmsStore.rowId(id), auto = false)
+                        }
+                    }
                     "openAttachment" -> {
                         val part = (call.argument<Number>("part") ?: 0).toLong()
                         val name = call.argument<String>("name") ?: ""

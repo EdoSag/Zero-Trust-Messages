@@ -58,7 +58,17 @@ object MessageNotifications {
     /** One id per conversation, away from the fixed ids. */
     private fun idFor(threadId: Long): Int = 100000 + (threadId % 1000000).toInt()
 
-    fun showReceived(context: Context, threadId: Long?, address: String, body: String) {
+    /**
+     * [extra] is for a message [SmsStore.unreadIn] doesn't list (a picture
+     * message): [body] is then added after the unread texts.
+     */
+    fun showReceived(
+        context: Context,
+        threadId: Long?,
+        address: String,
+        body: String,
+        extra: Boolean = false,
+    ) {
         if (threadId != null && threadId == visibleThread) return
         createChannels(context)
         val name = Names.nameFor(context, address)
@@ -72,10 +82,9 @@ object MessageNotifications {
         // Every unread text of the conversation, so a second one doesn't
         // replace the first.
         val unread = if (threadId != null) SmsStore.unreadIn(context, threadId, 8) else emptyList()
-        if (unread.isEmpty()) {
+        for ((text, time) in unread) style.addMessage(text, time, sender)
+        if (unread.isEmpty() || extra) {
             style.addMessage(body, System.currentTimeMillis(), sender)
-        } else {
-            for ((text, time) in unread) style.addMessage(text, time, sender)
         }
         val id = if (threadId != null) idFor(threadId) else address.hashCode()
         val builder = NotificationCompat.Builder(context, CHANNEL)
@@ -146,21 +155,39 @@ object MessageNotifications {
         )
     }
 
-    fun showMmsArrived(context: Context) {
+    /**
+     * A picture message waits at the network and wasn't fetched (abroad,
+     * no mobile data, a network error). Opening the conversation shows it
+     * with a Download button.
+     */
+    fun showMmsWaiting(context: Context, threadId: Long?, address: String) {
+        if (threadId != null && threadId == visibleThread) return
         createChannels(context)
+        val who = Names.nameFor(context, address) ?: address.takeIf { it.isNotBlank() }
+            ?: NativeStrings.get(context, "nativeUnknownSender", R.string.unknown_sender)
+        val id = if (threadId != null) idFor(threadId) else MMS_ID
         notify(
-            context, MMS_ID,
+            context, id,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_message)
-                .setContentTitle(
-                    NativeStrings.get(context, "nativeMmsArrived", R.string.mms_arrived)
-                )
+                .setContentTitle(who)
                 .setContentText(
-                    NativeStrings.get(context, "nativeMmsArrivedBody", R.string.mms_arrived_body)
+                    NativeStrings.get(context, "nativeMmsWaiting", R.string.mms_waiting)
                 )
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
-                .setContentIntent(openIntent(context, MMS_ID, null, ""))
+                .setContentIntent(openIntent(context, id, threadId, address))
+                // On a locked phone set to hide sensitive content: no name.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, CHANNEL)
+                        .setSmallIcon(R.drawable.ic_stat_message)
+                        .setContentTitle(
+                            NativeStrings.get(context, "nativeNewMessage", R.string.new_message)
+                        )
+                        .build()
+                )
                 .build()
         )
     }

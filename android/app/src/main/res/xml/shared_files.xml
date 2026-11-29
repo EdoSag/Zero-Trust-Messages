@@ -2,4 +2,7 @@
 <paths>
     <!-- Files of picture messages copied out for another app to open. -->
     <cache-path name="shared" path="shared/"/>
+    <!-- A picture message on its way in: Android's phone service writes
+         what it fetched here, one file per message. -->
+    <cache-path name="mms" path="mms/"/>
 </paths>

@@ -46,6 +46,7 @@ object MmsStore {
         Telephony.Mms._ID, Telephony.Mms.THREAD_ID, Telephony.Mms.DATE,
         Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ, Telephony.Mms.MESSAGE_TYPE,
         Telephony.Mms.SUBJECT, Telephony.Mms.SUBJECT_CHARSET, Telephony.Mms.SUBSCRIPTION_ID,
+        Telephony.Mms.STATUS,
     )
 
     fun isMms(id: Long): Boolean = id < 0
@@ -127,6 +128,12 @@ object MmsStore {
                 while (c.moveToNext()) {
                     val id = -c.getLong(0)
                     val date = c.getLong(2) * 1000
+                    val waiting = c.getInt(5) == TYPE_NOT_DOWNLOADED
+                    // A message still at the network: being fetched right
+                    // now, or the last try failed.
+                    val fetching = waiting && MmsIncoming.isDownloading(-id)
+                    val failed = waiting && !fetching &&
+                        !c.isNull(9) && c.getInt(9) == MmsSaver.STATE_FAILED
                     out.add(
                         hashMapOf(
                             "id" to id,
@@ -142,7 +149,9 @@ object MmsStore {
                             "status" to -1,
                             "starred" to (stars[id] == date),
                             "mms" to true,
-                            "notDownloaded" to (c.getInt(5) == TYPE_NOT_DOWNLOADED),
+                            "notDownloaded" to waiting,
+                            "downloading" to fetching,
+                            "downloadFailed" to failed,
                             "subject" to subject(c.getString(6), if (c.isNull(7)) 0 else c.getInt(7)),
                             "attachments" to emptyList<Map<String, Any?>>(),
                         )

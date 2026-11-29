@@ -47,7 +47,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get makeDefaultNote =>
-      'Good to know: ZT Messages can\'t download new picture and group messages (MMS) yet, and Android\'s chat features (RCS) only work in Google Messages.';
+      'Good to know: ZT Messages receives picture messages but can\'t send them or write to a group yet, and Android\'s chat features (RCS) only work in Google Messages.';
 
   @override
   String get notificationsOff =>
@@ -323,8 +323,20 @@ class AppL10nEn extends AppL10n {
   String get noAppToOpen => 'No app on this phone can open this file.';
 
   @override
-  String get notDownloaded =>
-      'This picture or group message was never downloaded.';
+  String get notDownloaded => 'A picture message is waiting to be downloaded.';
+
+  @override
+  String get download => 'Download';
+
+  @override
+  String get downloading => 'Downloading…';
+
+  @override
+  String get downloadFailed =>
+      'Couldn\'t download this picture message. Check that mobile data is on, then try again.';
+
+  @override
+  String get pictureMessage => 'Picture message';
 
   @override
   String get notSent => 'Not sent';
@@ -348,8 +360,6 @@ class AppL10nEn extends AppL10n {
   String get nativeNotSentTo => 'To %s. Tap to try again.';
 
   @override
-  String get nativeMmsArrived => 'A picture or group message arrived';
-
-  @override
-  String get nativeMmsArrivedBody => 'ZT Messages can\'t download these yet.';
+  String get nativeMmsWaiting =>
+      'A picture message is waiting. Open the conversation to download it.';
 }
