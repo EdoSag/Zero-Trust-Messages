@@ -37,9 +37,26 @@ class MemoryChatKeyBox : ChatKeyBox {
         for (id in ids) rows["$kind:$id"]?.uploaded = true
     }
 
+    private val named = java.util.TreeMap<String, ByteArray>()
+
+    override fun putNamed(kind: String, name: String, record: ByteArray) {
+        named["$kind/$name"] = record
+    }
+
+    override fun getNamed(kind: String, name: String): ByteArray? =
+        if (damaged) null else named["$kind/$name"]
+
+    override fun removeNamed(kind: String, name: String) {
+        named.remove("$kind/$name")
+    }
+
+    override fun names(kind: String, prefix: String): List<String> =
+        named.keys.filter { it.startsWith("$kind/$prefix") }.map { it.substringAfter('/') }
+
     override fun clear() {
         notes.clear()
         rows.clear()
+        named.clear()
         damaged = false
     }
 }

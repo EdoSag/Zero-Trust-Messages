@@ -89,8 +89,91 @@ class ChatDevice {
   final ChatSignedKey kyberPreKey;
 }
 
+/// Why a message couldn't be sealed or opened on this phone.
+enum ChatSessionProblem {
+  /// Private chat is off here: no keys.
+  noKeys,
+
+  /// No conversation with that phone yet (or any more).
+  noSession,
+
+  /// The phone holds another key than the one the account signed.
+  untrusted,
+
+  /// Opened before: the same message came twice.
+  duplicate,
+
+  /// Built on a key of this phone that is gone (used, or too old).
+  unknownKey,
+
+  /// Not a sealed message, or one that doesn't hold.
+  invalid,
+
+  /// Anything else: the library failed.
+  failed,
+}
+
+class ChatSessionException implements Exception {
+  const ChatSessionException(this.problem, [this.message]);
+
+  final ChatSessionProblem problem;
+  final String? message;
+
+  static ChatSessionProblem problemOf(String code) => switch (code) {
+    'no_keys' => ChatSessionProblem.noKeys,
+    'no_session' => ChatSessionProblem.noSession,
+    'untrusted' => ChatSessionProblem.untrusted,
+    'duplicate' => ChatSessionProblem.duplicate,
+    'unknown_key' => ChatSessionProblem.unknownKey,
+    'invalid' => ChatSessionProblem.invalid,
+    _ => ChatSessionProblem.failed,
+  };
+
+  @override
+  String toString() =>
+      'ChatSessionException(${problem.name}${message == null ? '' : ', $message'})';
+}
+
+/// What a first message to a phone is built on, as the list hands it out.
+@immutable
+class ChatBundle {
+  const ChatBundle({
+    required this.registrationId,
+    required this.signedPreKey,
+    required this.kyberPreKey,
+    this.preKey,
+  });
+
+  final int registrationId;
+  final ChatSignedKey signedPreKey;
+  final ChatSignedKey kyberPreKey;
+  final ChatOneTimeKey? preKey;
+
+  Map<String, Object?> toMap() => <String, Object?>{
+    'registrationId': registrationId,
+    'signedPreKey': <String, Object?>{
+      'id': signedPreKey.id,
+      'key': signedPreKey.key,
+      'sig': signedPreKey.sig,
+    },
+    'kyberPreKey': <String, Object?>{
+      'id': kyberPreKey.id,
+      'key': kyberPreKey.key,
+      'sig': kyberPreKey.sig,
+    },
+    'prekey': preKey == null
+        ? null
+        : <String, Object?>{'id': preKey!.id, 'key': preKey!.key},
+  };
+}
+
 /// The phone's side of private chat: Signal's library, which makes and
-/// keeps the keys (android/.../chat/). Only public halves come back.
+/// keeps the keys and the conversations with other phones
+/// (android/.../chat/). Only public halves and sealed messages come back.
+///
+/// The session calls take the identity key of the other phone, which the
+/// caller has checked against the account's signature; they fail with
+/// [ChatSessionException].
 abstract class ChatPlatform {
   /// False where there is no such library (anything but Android).
   bool get isSupported;
@@ -116,8 +199,41 @@ abstract class ChatPlatform {
   /// The server has these one-time keys now.
   Future<void> markUploaded({required List<int> ec, required List<int> kyber});
 
-  /// Forgets every chat key on this phone.
+  /// Forgets every chat key, and every conversation, on this phone.
   Future<void> reset();
+
+  /// Whether a conversation with that phone of [user] is running here.
+  Future<bool> hasSession(String user, int device);
+
+  /// The phones of [user] this phone has a conversation with.
+  Future<List<int>> sessionDevices(String user);
+
+  /// Starts (or starts over) the conversation with that phone.
+  Future<void> startSession(
+    String user,
+    int device, {
+    required String identityKey,
+    required ChatBundle bundle,
+  });
+
+  /// Seals [plain] for that phone; base64url.
+  Future<String> encrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required Uint8List plain,
+  });
+
+  /// Opens a message from that phone.
+  Future<Uint8List> decrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required String body,
+  });
+
+  /// Forgets the conversation with that phone.
+  Future<void> dropSession(String user, int device);
 }
 
 class MethodChannelChatPlatform implements ChatPlatform {
@@ -182,6 +298,82 @@ class MethodChannelChatPlatform implements ChatPlatform {
     if (!isSupported) return;
     await _channel.invokeMethod<void>('reset');
   }
+
+  /// Runs a session call, turning the library's refusals into
+  /// [ChatSessionException].
+  Future<T> _session<T>(String method, Map<String, Object?> args) async {
+    try {
+      return (await _channel.invokeMethod<T>(method, args)) as T;
+    } on PlatformException catch (e) {
+      throw ChatSessionException(
+        ChatSessionException.problemOf(e.code),
+        e.message,
+      );
+    }
+  }
+
+  @override
+  Future<bool> hasSession(String user, int device) async =>
+      await _session<bool?>('hasSession', <String, Object?>{
+        'user': user,
+        'device': device,
+      }) ??
+      false;
+
+  @override
+  Future<List<int>> sessionDevices(String user) async => <int>[
+    for (final Object? d
+        in await _session<List<Object?>?>('sessionDevices', <String, Object?>{
+              'user': user,
+            }) ??
+            <Object?>[])
+      (d! as num).toInt(),
+  ];
+
+  @override
+  Future<void> startSession(
+    String user,
+    int device, {
+    required String identityKey,
+    required ChatBundle bundle,
+  }) => _session<void>('startSession', <String, Object?>{
+    'user': user,
+    'device': device,
+    'identityKey': identityKey,
+    'bundle': bundle.toMap(),
+  });
+
+  @override
+  Future<String> encrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required Uint8List plain,
+  }) async => (await _session<String?>('encrypt', <String, Object?>{
+    'user': user,
+    'device': device,
+    'identityKey': identityKey,
+    'plain': plain,
+  }))!;
+
+  @override
+  Future<Uint8List> decrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required String body,
+  }) async => (await _session<Uint8List?>('decrypt', <String, Object?>{
+    'user': user,
+    'device': device,
+    'identityKey': identityKey,
+    'body': body,
+  }))!;
+
+  @override
+  Future<void> dropSession(String user, int device) => _session<void>(
+    'dropSession',
+    <String, Object?>{'user': user, 'device': device},
+  );
 }
 
 final Provider<ChatPlatform> chatPlatformProvider = Provider<ChatPlatform>(

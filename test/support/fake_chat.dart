@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
@@ -9,12 +11,20 @@ import 'package:zerotrust_messages/chat/chat_relay.dart';
 /// same shapes, with made-up keys. (The real keys are tested where the
 /// library runs: android/app/src/test.)
 class FakeChatPlatform implements ChatPlatform {
-  FakeChatPlatform({this.name = 'p', this.firstDeviceId = 7, DateTime? now})
-    : now = now ?? DateTime(2026, 11, 29, 12);
+  FakeChatPlatform({
+    this.name = 'p',
+    this.firstDeviceId = 7,
+    this.registrationBase = 1233,
+    DateTime? now,
+  }) : now = now ?? DateTime(2026, 11, 29, 12);
 
   /// Tells this phone's keys from another's.
   final String name;
   final int firstDeviceId;
+
+  /// Registration numbers count up from here, one per setup (Signal's
+  /// library picks them at random, so two phones rarely share one).
+  final int registrationBase;
   DateTime now;
 
   @override
@@ -75,8 +85,9 @@ class FakeChatPlatform implements ChatPlatform {
     return _device = ChatDevice(
       account: account,
       deviceId: firstDeviceId,
-      registrationId: 1234,
-      identityKey: key('${name}id${++_identities}', 44),
+      // A phone set up again gets another number, as with Signal's library.
+      registrationId: registrationBase + ++_identities,
+      identityKey: key('${name}id$_identities', 44),
       signedPreKey: _signed(1),
       kyberPreKey: _last(1),
     );
@@ -158,6 +169,136 @@ class FakeChatPlatform implements ChatPlatform {
     _device = null;
     ec.clear();
     kyber.clear();
+    sessions.clear();
+    _opened.clear();
+  }
+
+  // Conversations, without Signal's library: a "sealed" message is a
+  // readable note of who sealed it for whom, with which key. The rules
+  // are the library's: no conversation, no sealing; a following message
+  // needs a conversation; a message from another key than the checked
+  // one is refused; none is opened twice.
+
+  /// Running conversations: "user.device" to the other phone's identity key.
+  final Map<String, String> sessions = <String, String>{};
+  final Set<String> _opened = <String>{};
+  int _sealed = 0;
+
+  /// Bundles conversations were started from, in order.
+  final List<ChatBundle> started = <ChatBundle>[];
+
+  ChatDevice _own() {
+    final ChatDevice? d = _device;
+    if (d == null) throw const ChatSessionException(ChatSessionProblem.noKeys);
+    return d;
+  }
+
+  @override
+  Future<bool> hasSession(String user, int device) async {
+    _check();
+    return sessions.containsKey('$user.$device');
+  }
+
+  @override
+  Future<List<int>> sessionDevices(String user) async => <int>[
+    for (final String k in sessions.keys)
+      if (k.startsWith('$user.')) int.parse(k.substring(user.length + 1)),
+  ];
+
+  @override
+  Future<void> startSession(
+    String user,
+    int device, {
+    required String identityKey,
+    required ChatBundle bundle,
+  }) async {
+    _check();
+    _own();
+    // The phone's own keys are made from its name (FakeChatPlatform.key):
+    // a bundle that isn't that phone's doesn't hold.
+    final String name = identityKey.replaceAll(RegExp(r'id\d*A*$'), '');
+    if (!bundle.signedPreKey.key.startsWith('${name}spk')) {
+      throw const ChatSessionException(ChatSessionProblem.invalid);
+    }
+    started.add(bundle);
+    sessions['$user.$device'] = identityKey;
+  }
+
+  @override
+  Future<String> encrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required Uint8List plain,
+  }) async {
+    _check();
+    final ChatDevice me = _own();
+    final String? known = sessions['$user.$device'];
+    if (known == null) {
+      throw const ChatSessionException(ChatSessionProblem.noSession);
+    }
+    if (known != identityKey) {
+      throw const ChatSessionException(ChatSessionProblem.untrusted);
+    }
+    final String note = jsonEncode(<String, Object?>{
+      'first': !_answered.contains('$user.$device'),
+      'from': me.account,
+      'fromDevice': me.deviceId,
+      'key': me.identityKey,
+      'to': user,
+      'toDevice': device,
+      'n': ++_sealed,
+      'plain': base64Url.encode(plain),
+    });
+    return base64Url.encode(utf8.encode(note)).replaceAll('=', '');
+  }
+
+  /// Conversations the other phone has answered in (its messages came).
+  final Set<String> _answered = <String>{};
+
+  @override
+  Future<Uint8List> decrypt(
+    String user,
+    int device, {
+    required String identityKey,
+    required String body,
+  }) async {
+    _check();
+    final ChatDevice me = _own();
+    final Map<String, Object?> note;
+    try {
+      note =
+          jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(body))))
+              as Map<String, Object?>;
+    } on Object {
+      throw const ChatSessionException(ChatSessionProblem.invalid);
+    }
+    if (note['to'] != me.account || note['toDevice'] != me.deviceId) {
+      throw const ChatSessionException(ChatSessionProblem.unknownKey);
+    }
+    if (note['key'] != identityKey) {
+      throw const ChatSessionException(ChatSessionProblem.untrusted);
+    }
+    // Each phone counts its own messages; a phone set up again starts
+    // counting over, under its new key.
+    final String id = '$user.$device.${note['key']}.${note['n']}';
+    if (_opened.contains(id)) {
+      throw const ChatSessionException(ChatSessionProblem.duplicate);
+    }
+    final String session = '$user.$device';
+    if (!sessions.containsKey(session) && note['first'] != true) {
+      throw const ChatSessionException(ChatSessionProblem.noSession);
+    }
+    sessions[session] = identityKey;
+    _answered.add(session);
+    _opened.add(id);
+    return base64Url.decode(note['plain']! as String);
+  }
+
+  @override
+  Future<void> dropSession(String user, int device) async {
+    sessions.remove('$user.$device');
+    _answered.remove('$user.$device');
   }
 }
 

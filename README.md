@@ -291,6 +291,27 @@ Texting (SMS), nothing else yet.
     waiting from one account for one phone.
   - What the server sees: which account and phone a message is from and
     for, when it was sent and how long it is. Never what it says.
+- **Private chat, third step: sealing and opening messages (not used by
+  the app yet).** Signal's library on the phone, the list of keys and the
+  relay put together (`ChatSessions.kt`, `lib/chat/chat_messenger.dart`):
+  - Each phone keeps one running conversation (a Signal "session") with
+    each phone it writes with, in the same sealed store as its keys. The
+    first message to a phone starts it from the keys the list hands out,
+    using up one one-time key of each kind; the answer comes back on it.
+  - A message goes to every phone of the person, each sealed on its own,
+    and a copy to one's own other phones. When the picture of someone's
+    phones is out of date (a new one, one gone, one set up again) it is
+    fixed and the message goes again; keys that don't hold make the send
+    fail, never skip a phone.
+  - Only phones the person's account signed are written to or believed.
+    The account key seen first is remembered: when another one speaks
+    for that account, nothing more is sent to it until the user decides,
+    and messages that come from it are marked.
+  - Texts are padded to a multiple of 160 bytes before sealing, so the
+    relay sees the length only roughly.
+  - A message that can never be opened (opened before, from a phone the
+    account didn't sign, built on keys that are gone) is let go; one that
+    can't be opened now (the library failed) stays on the relay.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -311,10 +332,17 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** can't send or read a message yet: its keys and the
-  relay are there (above). Next come waking a closed app when a message
-  waits (without Google's push service), the conversations themselves,
+- **Private chat** can't send or read a message in the app yet: its
+  keys, the relay and the sealing are there (above). Next come the
+  conversations themselves (kept in the vault, with the remembered
+  account keys, which live only while the app runs for now), waking a
+  closed app when a message waits (without Google's push service),
   comparing keys with a person, and finding each other.
+- A phone set up again under the same number that also drew the same
+  registration number (about 1 in 16,000) isn't noticed by the relay:
+  until the sender looks the person up again (within the hour), its
+  messages to that phone can't be opened there. The conversations step
+  adds a "couldn't open, start over" note that closes this.
 - The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
   Signal's library inside the built app haven't run on a phone yet. The
   keys themselves are tested with the real library on the build machine.
@@ -340,7 +368,7 @@ Texting (SMS), nothing else yet.
 - Private chat is a module of its own, so it can move into
   Zero-Trust-Core when a second app needs it: `lib/chat/` (the keys'
   controller, the list on the server, the relay and the inbox, the
-  settings page),
+  messenger that seals and opens, the settings page),
   `android/…/chat/` (Signal's library, behind the `zt_messages/chat`
   channel) and `supabase/` (its tables and their tests). The tables are
   not in the core yet, so the shared release checks don't build them;

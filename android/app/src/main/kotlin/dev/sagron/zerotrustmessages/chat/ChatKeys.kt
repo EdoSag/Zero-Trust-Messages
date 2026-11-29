@@ -208,9 +208,26 @@ class ChatKeys(
         }
     }
 
-    /** Private chat was turned off on this phone: every key is forgotten. */
+    /** Private chat was turned off on this phone: every key, and every conversation with it, is forgotten. */
     @Synchronized
     fun reset() = box.clear()
+
+    /** What [ChatSessions] builds on: this phone's identity and numbers, or null when it has no keys. */
+    @Synchronized
+    internal fun own(): Own? {
+        val identity = identity() ?: return null
+        val account = box.note(ACCOUNT) ?: return null
+        val deviceId = box.note(DEVICE)?.toIntOrNull() ?: return null
+        val registrationId = box.note(REGISTRATION)?.toIntOrNull() ?: return null
+        return Own(identity, account, deviceId, registrationId)
+    }
+
+    internal class Own(
+        val identity: IdentityKeyPair,
+        val account: String,
+        val deviceId: Int,
+        val registrationId: Int,
+    )
 
     private fun identity(): IdentityKeyPair? = try {
         box.get(ChatKeyBox.IDENTITY, 0)?.let { IdentityKeyPair(it) }

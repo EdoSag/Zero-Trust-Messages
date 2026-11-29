@@ -24,7 +24,7 @@ import javax.crypto.spec.SecretKeySpec
  * arrives, also while the app is locked, the way texts are.
  */
 class SqliteChatKeyBox(context: Context) : ChatKeyBox {
-    private val helper = object : SQLiteOpenHelper(context.applicationContext, FILE, null, 1) {
+    private val helper = object : SQLiteOpenHelper(context.applicationContext, FILE, null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("create table notes (name text primary key, value text not null)")
             db.execSQL(
@@ -32,9 +32,20 @@ class SqliteChatKeyBox(context: Context) : ChatKeyBox {
                     "record blob not null, at integer not null, uploaded integer not null, " +
                     "primary key (kind, id))"
             )
+            createNamed(db)
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+        override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+            // 2: conversations with people's phones (Signal sessions).
+            if (from < 2) createNamed(db)
+        }
+
+        private fun createNamed(db: SQLiteDatabase) {
+            db.execSQL(
+                "create table if not exists named (kind text not null, name text not null, " +
+                    "record blob not null, primary key (kind, name))"
+            )
+        }
     }
 
     private val db: SQLiteDatabase get() = helper.writableDatabase
@@ -72,14 +83,10 @@ class SqliteChatKeyBox(context: Context) : ChatKeyBox {
     }
 
     override fun put(kind: String, id: Int, record: ByteArray, at: Long, uploaded: Boolean) {
-        val key = key(make = true) ?: error("the chat key store can't be opened")
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
-        cipher.updateAAD(label(kind, id))
         val row = ContentValues().apply {
             put("kind", kind)
             put("id", id)
-            put("record", cipher.iv + cipher.doFinal(record))
+            put("record", seal(record, label(kind, id)))
             put("at", at)
             put("uploaded", if (uploaded) 1 else 0)
         }
@@ -90,11 +97,51 @@ class SqliteChatKeyBox(context: Context) : ChatKeyBox {
         val sealed = db.rawQuery(
             "select record from records where kind = ? and id = ?", arrayOf(kind, id.toString())
         ).use { c -> if (c.moveToFirst()) c.getBlob(0) else null } ?: return null
+        return open(sealed, label(kind, id))
+    }
+
+    override fun putNamed(kind: String, name: String, record: ByteArray) {
+        val row = ContentValues().apply {
+            put("kind", kind)
+            put("name", name)
+            put("record", seal(record, namedLabel(kind, name)))
+        }
+        db.insertWithOnConflict("named", null, row, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    override fun getNamed(kind: String, name: String): ByteArray? {
+        val sealed = db.rawQuery(
+            "select record from named where kind = ? and name = ?", arrayOf(kind, name)
+        ).use { c -> if (c.moveToFirst()) c.getBlob(0) else null } ?: return null
+        return open(sealed, namedLabel(kind, name))
+    }
+
+    override fun removeNamed(kind: String, name: String) {
+        db.delete("named", "kind = ? and name = ?", arrayOf(kind, name))
+    }
+
+    override fun names(kind: String, prefix: String): List<String> {
+        val out = ArrayList<String>()
+        db.rawQuery("select name from named where kind = ? order by name", arrayOf(kind)).use { c ->
+            while (c.moveToNext()) c.getString(0).let { if (it.startsWith(prefix)) out.add(it) }
+        }
+        return out
+    }
+
+    private fun seal(record: ByteArray, label: ByteArray): ByteArray {
+        val key = key(make = true) ?: error("the chat key store can't be opened")
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        cipher.updateAAD(label)
+        return cipher.iv + cipher.doFinal(record)
+    }
+
+    private fun open(sealed: ByteArray, label: ByteArray): ByteArray? {
         val key = key(make = false) ?: return null
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, sealed, 0, IV))
-            cipher.updateAAD(label(kind, id))
+            cipher.updateAAD(label)
             cipher.doFinal(sealed, IV, sealed.size - IV)
         } catch (_: Exception) {
             null
@@ -123,6 +170,7 @@ class SqliteChatKeyBox(context: Context) : ChatKeyBox {
     override fun clear() {
         write {
             db.delete("records", null, null)
+            db.delete("named", null, null)
             db.delete("notes", null, null)
         }
         dataKey = null
@@ -130,6 +178,7 @@ class SqliteChatKeyBox(context: Context) : ChatKeyBox {
 
     /** A record is sealed for its own place, so one can't be swapped for another. */
     private fun label(kind: String, id: Int) = "$kind:$id".toByteArray(Charsets.UTF_8)
+    private fun namedLabel(kind: String, name: String) = "$kind/$name".toByteArray(Charsets.UTF_8)
 
     /**
      * The store's key: opened with the Keystore, or made when there is
