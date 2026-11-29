@@ -1,0 +1,578 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:zerotrust_messages/contacts/names.dart';
+import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/phone_numbers.dart';
+import 'package:zerotrust_messages/util/when.dart';
+
+/// One conversation: its texts, oldest at the top, and the box to write
+/// the next one.
+class ThreadPage extends ConsumerStatefulWidget {
+  const ThreadPage({
+    super.key,
+    this.threadId,
+    required this.addresses,
+    this.initialBody = '',
+  });
+
+  /// Null for a conversation that may not exist yet (a new message to a
+  /// number): it is looked up, and made when the first text goes out.
+  final int? threadId;
+
+  /// Who it is with.
+  final List<String> addresses;
+
+  /// Text another app handed over, put in the box (never sent by itself).
+  final String initialBody;
+
+  @override
+  ConsumerState<ThreadPage> createState() => _ThreadPageState();
+}
+
+class _ThreadPageState extends ConsumerState<ThreadPage> {
+  static const int _page = 60;
+
+  late final SmsPlatform _platform = ref.read(smsPlatformProvider);
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initialBody,
+  );
+  final ScrollController _scroll = ScrollController();
+  late final AppLifecycleListener _lifecycle;
+
+  int? _threadId;
+
+  /// Newest first. Null until the first read.
+  List<SmsMessage>? _messages;
+  int _limit = _page;
+  bool _hasMore = false;
+  bool _loading = false;
+  bool _again = false;
+  bool _sending = false;
+
+  String get _address =>
+      widget.addresses.length == 1 ? widget.addresses.first : '';
+
+  /// A text can go to one number; not to a sender name, and not to a
+  /// group yet.
+  bool get _canSend => _address.isNotEmpty && !PhoneNumbers.isName(_address);
+
+  @override
+  void initState() {
+    super.initState();
+    _threadId = widget.threadId;
+    _platform.changes.addListener(_load);
+    _scroll.addListener(_onScroll);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _platform.setVisibleThread(_threadId).ignore();
+        _load();
+      },
+      onPause: () => _platform.setVisibleThread(null).ignore(),
+    );
+    _open();
+  }
+
+  Future<void> _open() async {
+    if (_threadId == null && _canSend) {
+      _threadId = await _platform.threadIdFor(_address);
+    }
+    if (!mounted) return;
+    _platform.setVisibleThread(_threadId).ignore();
+    await _load();
+  }
+
+  @override
+  void dispose() {
+    _platform.changes.removeListener(_load);
+    _platform.setVisibleThread(null).ignore();
+    _lifecycle.dispose();
+    _scroll.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// Reads the texts again. One read runs at a time; a change that
+  /// arrives during a read is taken in the next one.
+  Future<void> _load() async {
+    final int? threadId = _threadId;
+    if (threadId == null) {
+      if (mounted && _messages == null) {
+        setState(() => _messages = const <SmsMessage>[]);
+      }
+      return;
+    }
+    if (_loading) {
+      _again = true;
+      return;
+    }
+    _loading = true;
+    try {
+      do {
+        _again = false;
+        final List<SmsMessage> messages = await _platform.messages(
+          threadId,
+          limit: _limit,
+        );
+        if (!mounted) return;
+        setState(() {
+          _messages = messages;
+          _hasMore = messages.length >= _limit;
+        });
+        // Seeing a text is reading it. Android refuses when ZT Messages
+        // isn't the default app; the texts then stay unread.
+        if (messages.any((SmsMessage m) => !m.mine && !m.read)) {
+          await _platform.markThreadRead(threadId);
+        }
+      } while (_again && mounted);
+    } on Object {
+      if (mounted && _messages == null) {
+        setState(() => _messages = const <SmsMessage>[]);
+      }
+    } finally {
+      _loading = false;
+    }
+  }
+
+  /// Near the oldest text on show: read further back.
+  void _onScroll() {
+    if (!_hasMore || _loading || !_scroll.hasClients) return;
+    final ScrollPosition p = _scroll.position;
+    if (p.pixels >= p.maxScrollExtent - 600) {
+      _limit += _page;
+      _load();
+    }
+  }
+
+  Future<void> _send() async {
+    final String body = _text.text.trim();
+    if (body.isEmpty || _sending || !_canSend) return;
+    setState(() => _sending = true);
+    _text.clear();
+    final bool ok = await _platform.send(_address, body);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!ok) {
+      // Not handed to the phone at all: the words go back in the box.
+      if (_text.text.isEmpty) _text.text = body;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.couldntSend)));
+    }
+    if (_threadId == null) {
+      _threadId = await _platform.threadIdFor(_address);
+      if (!mounted) return;
+      _platform.setVisibleThread(_threadId).ignore();
+    }
+    await _load();
+  }
+
+  Future<void> _messageActions(SmsMessage m) async {
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(Icons.copy_outlined),
+              title: Text(sheet.l10n.copy),
+              onTap: () => Navigator.of(sheet).pop('copy'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(sheet.l10n.delete),
+              onTap: () => Navigator.of(sheet).pop('delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == 'copy') {
+      await Clipboard.setData(ClipboardData(text: m.body));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.copied)));
+      return;
+    }
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) showNeedsDefault(context, ref);
+      return;
+    }
+    if (!mounted) return;
+    final bool sure =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext d) => AlertDialog(
+            title: Text(d.l10n.deleteMessageQuestion),
+            content: Text(d.l10n.deleteMessageBody),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(d).pop(false),
+                child: Text(d.l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(d).pop(true),
+                child: Text(d.l10n.delete),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!sure) return;
+    await _platform.deleteMessage(m.id);
+    await _load();
+  }
+
+  Future<void> _deleteConversation(String title) async {
+    final int? threadId = _threadId;
+    if (threadId == null) return;
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) showNeedsDefault(context, ref);
+      return;
+    }
+    if (!mounted || !await confirmDeleteConversation(context, title)) return;
+    await _platform.deleteThread(threadId);
+    _platform.changes.value++;
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final NameBook names = ref.watch(nameBookProvider);
+    final String title = conversationTitle(
+      context.l10n,
+      names,
+      widget.addresses,
+    );
+    final bool named = _address.isNotEmpty && names.nameOf(_address) != null;
+    final List<SmsMessage>? messages = _messages;
+    final ThemeData theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (named)
+              Text(
+                ltr(_address),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+        actions: <Widget>[
+          if (_canSend)
+            IconButton(
+              tooltip: context.l10n.call,
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () => launchUrl(
+                Uri(scheme: 'tel', path: _address),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+          if (_threadId != null)
+            PopupMenuButton<String>(
+              onSelected: (_) => _deleteConversation(title),
+              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Text(context.l10n.deleteConversation),
+                ),
+              ],
+            ),
+        ],
+      ),
+      body: Column(
+        children: <Widget>[
+          Expanded(
+            child: messages == null
+                ? const Center(child: CircularProgressIndicator())
+                : messages.isEmpty
+                ? _Note(
+                    // A conversation that exists but has no text to show
+                    // holds only picture or group messages.
+                    text: widget.threadId != null
+                        ? context.l10n.mmsNotShown
+                        : context.l10n.noTextsHere,
+                  )
+                : _list(messages),
+          ),
+          if (_canSend)
+            _Composer(controller: _text, sending: _sending, onSend: _send)
+          else
+            _Footer(
+              text: widget.addresses.length > 1
+                  ? context.l10n.groupNotYet
+                  : context.l10n.cantReplyToSender,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(List<SmsMessage> messages) {
+    final DateTime now = DateTime.now();
+    return ListView.builder(
+      controller: _scroll,
+      // Newest at the bottom, where the box to write is.
+      reverse: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      itemCount: messages.length,
+      itemBuilder: (BuildContext context, int i) {
+        final SmsMessage m = messages[i];
+        final SmsMessage? older = i + 1 < messages.length
+            ? messages[i + 1]
+            : null;
+        final bool newDay = older == null || !_sameDay(older.date, m.date);
+        return Column(
+          key: ValueKey<int>(m.id),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (newDay)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  dayLabel(m.date, now),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            MessageBubble(
+              message: m,
+              onLongPress: () => _messageActions(m),
+              onRetry: m.box == SmsBox.failed
+                  ? () async {
+                      await _platform.resend(m.id);
+                      await _load();
+                    }
+                  : null,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+/// One text: on the far side when written here, on the near side when
+/// received, with its time and, for a text written here, how it's doing.
+class MessageBubble extends StatelessWidget {
+  const MessageBubble({
+    super.key,
+    required this.message,
+    this.onLongPress,
+    this.onRetry,
+  });
+
+  final SmsMessage message;
+  final VoidCallback? onLongPress;
+
+  /// Set for a text that didn't go out: tapping it sends it again.
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool mine = message.mine;
+    final bool failed = message.box == SmsBox.failed;
+    final Color background = failed
+        ? scheme.errorContainer
+        : mine
+        ? scheme.primaryContainer
+        : scheme.surfaceContainerHighest;
+    final Color foreground = failed
+        ? scheme.onErrorContainer
+        : mine
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+    final String status = switch (message.box) {
+      SmsBox.sending => context.l10n.sending,
+      SmsBox.failed => context.l10n.notSentTapToRetry,
+      _ => timeLabel(context, message.date),
+    };
+    const Radius round = Radius.circular(18);
+    const Radius tail = Radius.circular(4);
+    return Align(
+      alignment: mine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            crossAxisAlignment: mine
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Material(
+                color: background,
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: round,
+                  topEnd: round,
+                  bottomStart: mine ? round : tail,
+                  bottomEnd: mine ? tail : round,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey<String>('bubble-${message.id}'),
+                  onTap: onRetry,
+                  onLongPress: onLongPress,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    child: Text(
+                      message.body,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
+                child: Text(
+                  status,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: failed ? scheme.error : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The box to write a text, and the send button.
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.sending,
+    required this.onSend,
+  });
+
+  final TextEditingController controller;
+  final bool sending;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                key: const ValueKey<String>('message-box'),
+                controller: controller,
+                minLines: 1,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  hintText: context.l10n.textMessage,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (BuildContext context, TextEditingValue v, _) =>
+                  IconButton.filled(
+                    key: const ValueKey<String>('send'),
+                    tooltip: context.l10n.send,
+                    onPressed: v.text.trim().isEmpty || sending ? null : onSend,
+                    icon: const Icon(Icons.send),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Why there is no box to write in.
+class _Footer extends StatelessWidget {
+  const _Footer({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}

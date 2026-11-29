@@ -1,0 +1,243 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_l10n.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppL10nEn extends AppL10n {
+  AppL10nEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get allow => 'Allow';
+
+  @override
+  String get setAsDefault => 'Set as default';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String get searchMessages => 'Search messages';
+
+  @override
+  String get newMessage => 'New message';
+
+  @override
+  String get makeDefault =>
+      'Make ZT Messages your Messages app to get and send texts here.';
+
+  @override
+  String get makeDefaultNote =>
+      'Good to know: picture and group messages (MMS) don\'t work in ZT Messages yet, and Android\'s chat features (RCS) only work in Google Messages.';
+
+  @override
+  String get notificationsOff =>
+      'Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.';
+
+  @override
+  String get showMyMessagesOnly => 'Only show my messages';
+
+  @override
+  String get welcomeTitle => 'Your texts, in a private app';
+
+  @override
+  String get welcomeBody =>
+      'ZT Messages shows the texts already on this phone and, as your Messages app, gets and sends new ones. Texts stay in Android\'s own message store, so nothing is lost if you switch back.';
+
+  @override
+  String get noMessagesYet =>
+      'No messages yet.\nTexts you send and get show up here.';
+
+  @override
+  String noMessagesMatch(String query) {
+    return 'No messages match \"$query\"';
+  }
+
+  @override
+  String get couldntReadMessages =>
+      'Couldn\'t read the messages on this phone.';
+
+  @override
+  String unreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread messages',
+      one: '1 unread message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get markAsRead => 'Mark as read';
+
+  @override
+  String get deleteConversation => 'Delete conversation';
+
+  @override
+  String deleteConversationQuestion(String name) {
+    return 'Delete the conversation with $name?';
+  }
+
+  @override
+  String get deleteConversationBody =>
+      'Its texts are removed from this phone, for every app. This can\'t be undone.';
+
+  @override
+  String get needDefaultToChange =>
+      'Only the default Messages app can change or delete texts. Set ZT Messages as default first.';
+
+  @override
+  String get unknownSender => 'Unknown sender';
+
+  @override
+  String get pictureOrGroupMessage => 'Picture or group message';
+
+  @override
+  String get you => 'You';
+
+  @override
+  String youPrefix(String text) {
+    return 'You: $text';
+  }
+
+  @override
+  String get textMessage => 'Text message';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get sending => 'Sending…';
+
+  @override
+  String get notSentTapToRetry => 'Not sent. Tap to try again.';
+
+  @override
+  String get couldntSend =>
+      'Couldn\'t send. Check that the phone has a SIM and signal.';
+
+  @override
+  String get cantReplyToSender => 'This sender can\'t get replies.';
+
+  @override
+  String get groupNotYet =>
+      'Group messages can\'t be sent from ZT Messages yet.';
+
+  @override
+  String get mmsNotShown =>
+      'Picture and group messages in this conversation aren\'t shown yet.';
+
+  @override
+  String get noTextsHere => 'No texts in this conversation yet.';
+
+  @override
+  String get call => 'Call';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get deleteMessageQuestion => 'Delete this message?';
+
+  @override
+  String get deleteMessageBody =>
+      'It is removed from this phone, for every app.';
+
+  @override
+  String get nameOrNumber => 'Name or number';
+
+  @override
+  String sendTo(String number) {
+    return 'Send to $number';
+  }
+
+  @override
+  String get noContactsMatchTypeNumber =>
+      'No contacts match. Type a number to send to.';
+
+  @override
+  String get typeNameOrNumber => 'Type a name from ZT Contacts, or a number.';
+
+  @override
+  String get defaultMessagesApp => 'Default Messages app';
+
+  @override
+  String get defaultMessagesAppOn => 'ZT Messages gets and sends your texts';
+
+  @override
+  String get defaultMessagesAppOff =>
+      'Another app handles texts. Tap to switch to ZT Messages';
+
+  @override
+  String get namesFromContacts => 'Names from ZT Contacts';
+
+  @override
+  String namesFromContactsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count contacts, encrypted on this phone. Edit them in ZT Contacts',
+      one: '1 contact, encrypted on this phone. Edit them in ZT Contacts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get namesWhileLocked => 'Names on notifications while locked';
+
+  @override
+  String get namesWhileLockedBody =>
+      'Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it\'s from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone\'s own contacts.';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get notificationsBody =>
+      'Sound, lock screen and more, in Android\'s settings';
+
+  @override
+  String get nativeMessagesChannel => 'Messages';
+
+  @override
+  String get nativeNotSentChannel => 'Messages not sent';
+
+  @override
+  String get nativeNewMessage => 'New message';
+
+  @override
+  String get nativeReply => 'Reply';
+
+  @override
+  String get nativeNotSent => 'Message not sent';
+
+  @override
+  String get nativeNotSentTo => 'To %s. Tap to try again.';
+
+  @override
+  String get nativeMmsArrived => 'A picture or group message arrived';
+
+  @override
+  String get nativeMmsArrivedBody => 'ZT Messages can\'t show these yet.';
+}

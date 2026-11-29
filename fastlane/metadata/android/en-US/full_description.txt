@@ -1,0 +1,22 @@
+Zero-Trust Messages replaces your texting app. It shows names from your encrypted Zero-Trust Contacts and keeps your texts on your phone.
+
+WHAT IT DOES
+• Send and receive text messages (SMS) as your default Messages app.
+• Names from Zero-Trust Contacts, without giving other apps your address book.
+• Search every conversation by name, number or text.
+• Notifications with Reply and Mark as read, even while the app is locked.
+• A text that didn't go out is marked, and one tap sends it again.
+• Your texts stay in Android's own store: nothing is copied or uploaded.
+
+NOT YET
+• Picture and group messages (MMS) are not shown yet.
+• RCS chat features belong to Google Messages only, so they are off while another app is the default.
+
+WHY ZERO-TRUST
+• One private account for every Zero-Trust app, unlocked with your fingerprint or face.
+• No ads, no trackers, no analytics, no data sold. Ever.
+• Open source (AGPL-3.0), so anyone can check what the app does.
+• English and Hebrew, with full right-to-left support.
+
+Privacy policy: https://zerotrust.bz/privacy/
+Support: support@zerotrust.bz

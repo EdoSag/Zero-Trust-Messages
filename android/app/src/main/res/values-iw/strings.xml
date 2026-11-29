@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_channel">הודעות</string>
+    <string name="not_sent_channel">הודעות שלא נשלחו</string>
+    <string name="new_message">הודעה חדשה</string>
+    <string name="new_messages">%d הודעות חדשות</string>
+    <string name="reply">תשובה</string>
+    <string name="mark_as_read">סימון כנקראה</string>
+    <string name="you">אני</string>
+    <string name="not_sent">ההודעה לא נשלחה</string>
+    <string name="not_sent_to">אל %s. אפשר להקיש כדי לנסות שוב.</string>
+    <string name="mms_arrived">התקבלה הודעת תמונה או הודעה קבוצתית</string>
+    <string name="mms_arrived_body">ZT Messages עדיין לא יכולה להציג אותן.</string>
+    <string name="unknown_sender">שולח לא ידוע</string>
+</resources>

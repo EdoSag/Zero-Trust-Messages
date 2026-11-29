@@ -1,0 +1,356 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// One conversation in Android's message store.
+@immutable
+class Conversation {
+  const Conversation({
+    required this.threadId,
+    required this.addresses,
+    required this.snippet,
+    required this.date,
+    this.unread = 0,
+    this.count = 0,
+  });
+
+  factory Conversation.fromMap(Map<Object?, Object?> m) => Conversation(
+    threadId: (m['threadId'] as num).toInt(),
+    addresses: <String>[
+      for (final Object? a in (m['addresses'] as List<Object?>?) ?? <Object?>[])
+        if (a is String && a.trim().isNotEmpty) a.trim(),
+    ],
+    snippet: (m['snippet'] as String?) ?? '',
+    date: DateTime.fromMillisecondsSinceEpoch(
+      (m['date'] as num?)?.toInt() ?? 0,
+    ),
+    unread: (m['unread'] as num?)?.toInt() ?? 0,
+    count: (m['count'] as num?)?.toInt() ?? 0,
+  );
+
+  final int threadId;
+
+  /// Who it is with: one number or sender name, several for a group.
+  final List<String> addresses;
+
+  /// The start of its newest text.
+  final String snippet;
+  final DateTime date;
+
+  /// Received texts not read yet.
+  final int unread;
+  final int count;
+
+  /// The number to write to, or '' for a group or a conversation Android
+  /// kept no number for.
+  String get address => addresses.length == 1 ? addresses.first : '';
+
+  bool get isGroup => addresses.length > 1;
+}
+
+/// Where a text stands (`Telephony.Sms.TYPE`).
+enum SmsBox {
+  received,
+  sent,
+  draft,
+  sending,
+  failed;
+
+  static SmsBox fromAndroid(int type) => switch (type) {
+    1 => received,
+    2 => sent,
+    3 => draft,
+    // 4 is the outbox, 6 is queued: both on their way.
+    4 || 6 => sending,
+    5 => failed,
+    _ => received,
+  };
+}
+
+/// One text.
+@immutable
+class SmsMessage {
+  const SmsMessage({
+    required this.id,
+    required this.threadId,
+    required this.address,
+    required this.body,
+    required this.date,
+    required this.box,
+    this.read = true,
+  });
+
+  factory SmsMessage.fromMap(Map<Object?, Object?> m) => SmsMessage(
+    id: (m['id'] as num).toInt(),
+    threadId: (m['threadId'] as num?)?.toInt() ?? 0,
+    address: (m['address'] as String?) ?? '',
+    body: (m['body'] as String?) ?? '',
+    date: DateTime.fromMillisecondsSinceEpoch(
+      (m['date'] as num?)?.toInt() ?? 0,
+    ),
+    box: SmsBox.fromAndroid((m['type'] as num?)?.toInt() ?? 1),
+    read: m['read'] != false,
+  );
+
+  final int id;
+  final int threadId;
+  final String address;
+  final String body;
+  final DateTime date;
+  final SmsBox box;
+  final bool read;
+
+  /// Written on this phone, not received.
+  bool get mine => box != SmsBox.received;
+}
+
+/// What another app asked ZT Messages to write ("Message" in ZT Phone, an
+/// sms: link, shared text).
+@immutable
+class ComposeRequest {
+  const ComposeRequest({required this.address, required this.body});
+  final String address;
+  final String body;
+}
+
+/// A conversation to open, from its notification.
+@immutable
+class ThreadRequest {
+  const ThreadRequest({required this.threadId, required this.address});
+
+  /// Null when the notification wasn't about one conversation.
+  final int? threadId;
+  final String address;
+}
+
+/// Android's messaging side: the default Messages app role, the message
+/// store, sending. Fakeable in tests.
+class SmsPlatform {
+  SmsPlatform([MethodChannel? channel])
+    : _channel = channel ?? const MethodChannel('zt_messages/sms');
+
+  final MethodChannel _channel;
+
+  /// Ticks when Android's message store changes (a text arrived, went out,
+  /// was read or deleted, here or in another app).
+  final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
+  /// Ticks when another app asks to write a text while the app is open;
+  /// the request waits on the Android side until [consumeCompose].
+  final ValueNotifier<int> composeRequests = ValueNotifier<int>(0);
+
+  /// Ticks when a message notification is tapped while the app is open.
+  final ValueNotifier<int> threadRequests = ValueNotifier<int>(0);
+
+  bool get isSupported => defaultTargetPlatform == TargetPlatform.android;
+
+  /// Starts hearing from the Android side. Call once.
+  void listen() {
+    _channel.setMethodCallHandler((MethodCall call) async {
+      switch (call.method) {
+        case 'smsChanged':
+          changes.value++;
+        case 'composePending':
+          composeRequests.value++;
+        case 'threadPending':
+          threadRequests.value++;
+      }
+    });
+  }
+
+  Future<T?> _call<T>(String method, [Map<String, Object?>? args]) async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  Future<bool> isDefaultSmsApp() async =>
+      await _call<bool>('isDefaultSmsApp') ?? false;
+
+  /// Shows Android's "Set as default Messages app?" question.
+  Future<bool> requestDefaultSmsApp() async =>
+      await _call<bool>('requestDefaultSmsApp') ?? false;
+
+  Future<bool> canReadMessages() async =>
+      await _call<bool>('canReadMessages') ?? false;
+
+  /// Asks for the permissions still missing. True when messages can be
+  /// read afterwards.
+  Future<bool> requestPermissions() async =>
+      await _call<bool>('requestPermissions') ?? false;
+
+  /// Whether a new text would show a notification.
+  Future<bool> notificationsReady() async =>
+      await _call<bool>('notificationsReady') ?? true;
+
+  Future<void> openNotificationSettings() =>
+      _call<void>('openNotificationSettings');
+
+  /// Conversations, newest first.
+  Future<List<Conversation>> conversations() async {
+    final List<Object?>? rows = await _call<List<Object?>>('conversations');
+    return <Conversation>[
+      for (final Object? r in rows ?? const <Object?>[])
+        Conversation.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// The newest [limit] texts of a conversation, newest first; with
+  /// [before], only older ones.
+  Future<List<SmsMessage>> messages(
+    int threadId, {
+    int limit = 100,
+    DateTime? before,
+  }) async {
+    final List<Object?>? rows =
+        await _call<List<Object?>>('messages', <String, Object?>{
+          'threadId': threadId,
+          'limit': limit,
+          'before': before?.millisecondsSinceEpoch,
+        });
+    return <SmsMessage>[
+      for (final Object? r in rows ?? const <Object?>[])
+        SmsMessage.fromMap(r! as Map<Object?, Object?>),
+    ];
+  }
+
+  /// The conversation with [address], made when there isn't one yet.
+  Future<int?> threadIdFor(String address) async => (await _call<num>(
+    'threadIdFor',
+    <String, Object?>{'address': address},
+  ))?.toInt();
+
+  /// False when the text couldn't be handed to the phone at all.
+  Future<bool> send(String address, String body) async =>
+      await _call<bool>('send', <String, Object?>{
+        'address': address,
+        'body': body,
+      }) ??
+      false;
+
+  /// Sends a text that didn't go out once more.
+  Future<bool> resend(int messageId) async =>
+      await _call<bool>('resend', <String, Object?>{'id': messageId}) ?? false;
+
+  Future<bool> markThreadRead(int threadId) async =>
+      await _call<bool>('markThreadRead', <String, Object?>{
+        'threadId': threadId,
+      }) ??
+      false;
+
+  Future<bool> deleteThread(int threadId) async =>
+      await _call<bool>('deleteThread', <String, Object?>{
+        'threadId': threadId,
+      }) ??
+      false;
+
+  Future<bool> deleteMessage(int messageId) async =>
+      await _call<bool>('deleteMessage', <String, Object?>{'id': messageId}) ??
+      false;
+
+  /// Names the phone's own contacts give [numbers], for the ones ZT
+  /// Contacts doesn't know.
+  Future<Map<String, String>> systemNames(List<String> numbers) async {
+    if (numbers.isEmpty) return const <String, String>{};
+    final Map<Object?, Object?>? found = await _call<Map<Object?, Object?>>(
+      'systemNames',
+      <String, Object?>{'numbers': numbers},
+    );
+    return <String, String>{
+      for (final MapEntry<Object?, Object?> e
+          in (found ?? const <Object?, Object?>{}).entries)
+        if (e.key is String && e.value is String)
+          e.key! as String: e.value! as String,
+    };
+  }
+
+  /// The conversation on screen, which needs no notification; null when
+  /// none is.
+  Future<void> setVisibleThread(int? threadId) =>
+      _call<void>('setVisibleThread', <String, Object?>{'threadId': threadId});
+
+  /// Names by lookup key for notifications. With [keep] they also stay on
+  /// this phone, encrypted with a key in Android's Keystore, for when the
+  /// app is locked or closed.
+  Future<void> setNames(Map<String, String> names, {required bool keep}) =>
+      _call<void>('setNames', <String, Object?>{'names': names, 'keep': keep});
+
+  /// The vault locked: the names held in memory go.
+  Future<void> lockNames() => _call<void>('lockNames');
+
+  /// Signed out: no names stay on this phone.
+  Future<void> clearNames() => _call<void>('clearNames');
+
+  Future<void> setNativeStrings(Map<String, String> strings) =>
+      _call<void>('setNativeStrings', <String, Object?>{'strings': strings});
+
+  Future<ComposeRequest?> consumeCompose() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'consumeCompose',
+    );
+    if (m == null) return null;
+    return ComposeRequest(
+      address: (m['address'] as String?) ?? '',
+      body: (m['body'] as String?) ?? '',
+    );
+  }
+
+  Future<ThreadRequest?> consumeThread() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'consumeThread',
+    );
+    if (m == null) return null;
+    final int id = (m['threadId'] as num?)?.toInt() ?? -1;
+    return ThreadRequest(
+      threadId: id < 0 ? null : id,
+      address: (m['address'] as String?) ?? '',
+    );
+  }
+}
+
+final smsPlatformProvider = Provider<SmsPlatform>((ref) => SmsPlatform());
+
+/// Rebuilds whatever watches it when Android's message store changes.
+final smsChangesProvider = NotifierProvider<SmsChanges, int>(SmsChanges.new);
+
+class SmsChanges extends Notifier<int> {
+  @override
+  int build() {
+    final SmsPlatform platform = ref.watch(smsPlatformProvider);
+    void bump() => state = platform.changes.value;
+    platform.changes.addListener(bump);
+    ref.onDispose(() => platform.changes.removeListener(bump));
+    return platform.changes.value;
+  }
+}
+
+/// Whether ZT Messages is the default Messages app. Refresh with
+/// `ref.invalidate(defaultSmsAppProvider)`.
+final defaultSmsAppProvider = FutureProvider<bool>(
+  (ref) => ref.watch(smsPlatformProvider).isDefaultSmsApp(),
+);
+
+/// Whether the app may read texts (it is the default app, or the user
+/// allowed reading only).
+final canReadMessagesProvider = FutureProvider<bool>((ref) {
+  ref.watch(defaultSmsAppProvider);
+  return ref.watch(smsPlatformProvider).canReadMessages();
+});
+
+/// See [SmsPlatform.notificationsReady].
+final notificationsReadyProvider = FutureProvider<bool>((ref) {
+  ref.watch(defaultSmsAppProvider);
+  return ref.watch(smsPlatformProvider).notificationsReady();
+});
+
+/// Conversations, newest first. Follows the message store.
+final conversationsProvider = FutureProvider<List<Conversation>>((ref) async {
+  ref.watch(smsChangesProvider);
+  if (!await ref.watch(canReadMessagesProvider.future)) {
+    return const <Conversation>[];
+  }
+  return ref.watch(smsPlatformProvider).conversations();
+});

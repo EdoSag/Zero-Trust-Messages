@@ -1,0 +1,347 @@
+package dev.sagron.zerotrustmessages
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * The conversations and their texts, behind the shared Zero-Trust sign-in
+ * and lock. Talks to Android's message store over the `zt_messages/sms`
+ * channel. Receiving texts and their notifications don't pass through
+ * here (see SmsReceiver), so they work while the app is locked or closed.
+ */
+class MainActivity : FlutterFragmentActivity() {
+    private var channel: MethodChannel? = null
+    private var pendingRole: MethodChannel.Result? = null
+    private var pendingPermissions: MethodChannel.Result? = null
+
+    /** A number and text another app asked to write to, until the unlocked app takes them. */
+    private var pendingCompose: Map<String, String>? = null
+
+    /** A conversation opened from its notification, until the unlocked app takes it. */
+    private var pendingThread: Map<String, Any>? = null
+
+    private val main = Handler(Looper.getMainLooper())
+    private var observing = false
+    private val changed = Runnable { channel?.invokeMethod("smsChanged", null) }
+    private val observer = object : ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) {
+            // A burst of changes (a long text, marking a conversation read)
+            // reloads the lists once.
+            main.removeCallbacks(changed)
+            main.postDelayed(changed, 250)
+        }
+    }
+
+    /** Runs [work] off the main thread and answers with its result, or its error. */
+    private fun <T> offMain(result: MethodChannel.Result, work: () -> T) {
+        Thread {
+            try {
+                val value = work()
+                runOnUiThread { result.success(value) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("error", e.message, null) }
+            }
+        }.start()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        take(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (take(intent)) {
+            channel?.invokeMethod(
+                if (intent.action == ACTION_OPEN_THREAD) "threadPending" else "composePending", null
+            )
+        }
+    }
+
+    /** Keeps what [intent] asks for. False when it asks for nothing ZT Messages handles here. */
+    private fun take(intent: Intent?): Boolean {
+        if (intent == null) return false
+        if (intent.action == ACTION_OPEN_THREAD) {
+            pendingThread = mapOf(
+                "threadId" to intent.getLongExtra(MessageNotifications.EXTRA_THREAD, -1L),
+                "address" to (intent.getStringExtra(MessageNotifications.EXTRA_ADDRESS) ?: ""),
+            )
+            return true
+        }
+        val compose = composeRequest(intent) ?: return false
+        pendingCompose = compose
+        return true
+    }
+
+    private fun composeRequest(intent: Intent): Map<String, String>? {
+        val data = intent.data
+        val scheme = data?.scheme
+        if (data != null && (scheme == "sms" || scheme == "smsto" || scheme == "mms" || scheme == "mmsto")) {
+            val rest = data.encodedSchemeSpecificPart ?: ""
+            val query = rest.substringAfter('?', "")
+            var body = intent.getStringExtra("sms_body")
+                ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            if (body == null && query.isNotEmpty()) {
+                body = query.split('&')
+                    .firstOrNull { it.startsWith("body=") }
+                    ?.let { Uri.decode(it.removePrefix("body=")) }
+            }
+            return mapOf(
+                "address" to HeadlessSmsSendService.recipient(data),
+                // A whole pasted page isn't kept or passed on.
+                "body" to (body ?: "").take(4000),
+            )
+        }
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
+            return mapOf("address" to "", "body" to text.take(4000))
+        }
+        return null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        observe()
+    }
+
+    override fun onDestroy() {
+        if (observing) contentResolver.unregisterContentObserver(observer)
+        observing = false
+        main.removeCallbacks(changed)
+        MessageNotifications.visibleThread = null
+        super.onDestroy()
+    }
+
+    override fun onStop() {
+        // Off screen: a text for the conversation that was open notifies again.
+        MessageNotifications.visibleThread = null
+        super.onStop()
+    }
+
+    /** Tells the app when Android's message store changes. */
+    private fun observe() {
+        if (observing) return
+        try {
+            contentResolver.registerContentObserver(Uri.parse("content://mms-sms/"), true, observer)
+            observing = true
+        } catch (_: Exception) {
+            // Not allowed to read messages yet; tried again on the next resume.
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_messages/sms")
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "isDefaultSmsApp" -> result.success(Roles.isDefaultSmsApp(this))
+                    "requestDefaultSmsApp" -> requestDefaultSmsApp(result)
+                    "canReadMessages" -> result.success(has(Manifest.permission.READ_SMS))
+                    "requestPermissions" -> requestSmsPermissions(result)
+                    "notificationsReady" -> {
+                        MessageNotifications.createChannels(this)
+                        result.success(MessageNotifications.ready(this))
+                    }
+                    "openNotificationSettings" -> {
+                        openNotificationSettings()
+                        result.success(null)
+                    }
+                    "conversations" -> offMain(result) { SmsStore.conversations(this) }
+                    "messages" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
+                        val limit = (call.argument<Number>("limit") ?: 100).toInt()
+                        val before = call.argument<Number>("before")?.toLong()
+                        offMain(result) { SmsStore.messages(this, threadId, limit, before) }
+                    }
+                    "threadIdFor" -> {
+                        val address = call.argument<String>("address") ?: ""
+                        offMain(result) { SmsStore.threadIdFor(this, address) }
+                    }
+                    "send" -> {
+                        val address = call.argument<String>("address") ?: ""
+                        val body = call.argument<String>("body") ?: ""
+                        offMain(result) { SmsSender.send(applicationContext, address, body) }
+                    }
+                    "resend" -> {
+                        val id = (call.argument<Number>("id") ?: 0).toLong()
+                        offMain(result) {
+                            val failed = SmsStore.message(this, id)
+                            if (failed == null || !Roles.isDefaultSmsApp(this)) {
+                                false
+                            } else {
+                                SmsStore.deleteMessage(this, id)
+                                SmsSender.send(applicationContext, failed.first, failed.second)
+                            }
+                        }
+                    }
+                    "markThreadRead" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
+                        offMain(result) {
+                            MessageNotifications.cancel(this, threadId)
+                            // Android ignores the change, without an error,
+                            // from an app that isn't the default one.
+                            Roles.isDefaultSmsApp(this) && SmsStore.markThreadRead(this, threadId)
+                        }
+                    }
+                    "deleteThread" -> {
+                        val threadId = (call.argument<Number>("threadId") ?: 0).toLong()
+                        offMain(result) {
+                            if (Roles.isDefaultSmsApp(this)) {
+                                MessageNotifications.cancel(this, threadId)
+                                SmsStore.deleteThread(this, threadId)
+                            } else {
+                                false
+                            }
+                        }
+                    }
+                    "deleteMessage" -> {
+                        val id = (call.argument<Number>("id") ?: 0).toLong()
+                        offMain(result) {
+                            Roles.isDefaultSmsApp(this) && SmsStore.deleteMessage(this, id)
+                        }
+                    }
+                    "systemNames" -> {
+                        val numbers = call.argument<List<String>>("numbers") ?: emptyList()
+                        offMain(result) {
+                            val out = HashMap<String, String>()
+                            for (n in numbers) {
+                                SystemContacts.lookupName(this, n)?.let { out[n] = it }
+                            }
+                            out
+                        }
+                    }
+                    "setVisibleThread" -> {
+                        MessageNotifications.visibleThread =
+                            call.argument<Number>("threadId")?.toLong()
+                        result.success(null)
+                    }
+                    "setNames" -> {
+                        val names = call.argument<Map<String, String>>("names") ?: emptyMap()
+                        val keep = call.argument<Boolean>("keep") ?: false
+                        offMain(result) {
+                            Names.set(applicationContext, names, keep)
+                            null
+                        }
+                    }
+                    "lockNames" -> {
+                        Names.lock()
+                        result.success(null)
+                    }
+                    "clearNames" -> {
+                        Names.clear(applicationContext)
+                        result.success(null)
+                    }
+                    "setNativeStrings" -> {
+                        NativeStrings.set(this, call.argument<Map<String, String>>("strings") ?: emptyMap())
+                        // Channel names follow the app's language too.
+                        MessageNotifications.createChannels(this)
+                        result.success(null)
+                    }
+                    "consumeCompose" -> {
+                        result.success(pendingCompose)
+                        pendingCompose = null
+                    }
+                    "consumeThread" -> {
+                        result.success(pendingThread)
+                        pendingThread = null
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("error", e.message, null)
+            }
+        }
+    }
+
+    private fun has(permission: String): Boolean =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestDefaultSmsApp(result: MethodChannel.Result) {
+        val roles = getSystemService(RoleManager::class.java)
+        if (!roles.isRoleAvailable(RoleManager.ROLE_SMS)) {
+            result.success(false)
+            return
+        }
+        if (roles.isRoleHeld(RoleManager.ROLE_SMS)) {
+            result.success(true)
+            return
+        }
+        pendingRole?.success(false)
+        pendingRole = result
+        @Suppress("DEPRECATION")
+        startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_SMS), REQUEST_ROLE)
+    }
+
+    private val smsPermissions = arrayOf(
+        Manifest.permission.READ_SMS,
+        Manifest.permission.SEND_SMS,
+        Manifest.permission.RECEIVE_SMS,
+        Manifest.permission.READ_CONTACTS,
+    ) + if (Build.VERSION.SDK_INT >= 33) {
+        arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+        emptyArray<String>()
+    }
+
+    /** Asks for what is still missing. True when messages can be read afterwards. */
+    private fun requestSmsPermissions(result: MethodChannel.Result) {
+        val missing = smsPermissions.filterNot { has(it) }
+        if (missing.isEmpty()) {
+            result.success(true)
+            return
+        }
+        pendingPermissions?.success(false)
+        pendingPermissions = result
+        requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
+    }
+
+    private fun openNotificationSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_ROLE) {
+            pendingRole?.success(Roles.isDefaultSmsApp(this))
+            pendingRole = null
+            observe()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PERMISSIONS) {
+            pendingPermissions?.success(has(Manifest.permission.READ_SMS))
+            pendingPermissions = null
+            observe()
+        }
+    }
+
+    companion object {
+        const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
+        private const val REQUEST_ROLE = 4201
+        private const val REQUEST_PERMISSIONS = 4202
+    }
+}

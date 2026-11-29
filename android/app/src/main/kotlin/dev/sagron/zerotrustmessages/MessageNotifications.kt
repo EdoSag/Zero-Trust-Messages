@@ -1,0 +1,249 @@
+package dev.sagron.zerotrustmessages
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
+
+/**
+ * The notifications for texts: one per conversation, with Reply and Mark
+ * as read. Built in Android code from Android's own message store, so they
+ * work while ZT Messages is locked or closed.
+ */
+object MessageNotifications {
+    private const val CHANNEL = "messages"
+    private const val FAILED_CHANNEL = "not_sent"
+    private const val MMS_ID = 7001
+    const val ACTION_REPLY = "dev.sagron.zerotrustmessages.REPLY"
+    const val ACTION_MARK_READ = "dev.sagron.zerotrustmessages.MARK_READ"
+    const val EXTRA_THREAD = "threadId"
+    const val EXTRA_ADDRESS = "address"
+    const val KEY_REPLY = "reply"
+
+    /** The conversation on screen right now, which needs no notification. */
+    @Volatile var visibleThread: Long? = null
+
+    fun createChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                NativeStrings.get(context, "nativeMessagesChannel", R.string.messages_channel),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { lockscreenVisibility = Notification.VISIBILITY_PRIVATE }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                FAILED_CHANNEL,
+                NativeStrings.get(context, "nativeNotSentChannel", R.string.not_sent_channel),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
+    }
+
+    /** Whether the user would see a message notification at all. */
+    fun ready(context: Context): Boolean {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return false
+        return nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** One id per conversation, away from the fixed ids. */
+    private fun idFor(threadId: Long): Int = 100000 + (threadId % 1000000).toInt()
+
+    fun showReceived(context: Context, threadId: Long?, address: String, body: String) {
+        if (threadId != null && threadId == visibleThread) return
+        createChannels(context)
+        val name = Names.nameFor(context, address)
+        val who = name ?: address.takeIf { it.isNotBlank() }
+            ?: NativeStrings.get(context, "nativeUnknownSender", R.string.unknown_sender)
+        val me = Person.Builder()
+            .setName(NativeStrings.get(context, "nativeYou", R.string.you))
+            .build()
+        val sender = Person.Builder().setName(who).build()
+        val style = NotificationCompat.MessagingStyle(me)
+        // Every unread text of the conversation, so a second one doesn't
+        // replace the first.
+        val unread = if (threadId != null) SmsStore.unreadIn(context, threadId, 8) else emptyList()
+        if (unread.isEmpty()) {
+            style.addMessage(body, System.currentTimeMillis(), sender)
+        } else {
+            for ((text, time) in unread) style.addMessage(text, time, sender)
+        }
+        val id = if (threadId != null) idFor(threadId) else address.hashCode()
+        val builder = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_message)
+            .setStyle(style)
+            .setContentTitle(who)
+            .setContentText(body)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(context, id, threadId, address))
+            // On a locked phone set to hide sensitive content: no name, no text.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_stat_message)
+                    .setContentTitle(
+                        NativeStrings.get(context, "nativeNewMessage", R.string.new_message)
+                    )
+                    .build()
+            )
+        if (threadId != null) {
+            // A name like "MyBank" can't be texted back.
+            if (address.any { it.isDigit() } && address.none { it.isLetter() }) {
+                val input = RemoteInput.Builder(KEY_REPLY)
+                    .setLabel(NativeStrings.get(context, "nativeReply", R.string.reply))
+                    .build()
+                builder.addAction(
+                    NotificationCompat.Action.Builder(
+                        0, NativeStrings.get(context, "nativeReply", R.string.reply),
+                        action(context, ACTION_REPLY, id, threadId, address, mutable = true)
+                    )
+                        .addRemoteInput(input)
+                        .setAllowGeneratedReplies(false)
+                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                        .build()
+                )
+            }
+            builder.addAction(
+                NotificationCompat.Action.Builder(
+                    0, NativeStrings.get(context, "nativeMarkAsRead", R.string.mark_as_read),
+                    action(context, ACTION_MARK_READ, id, threadId, address, mutable = false)
+                )
+                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+                    .setShowsUserInterface(false)
+                    .build()
+            )
+        }
+        notify(context, id, builder.build())
+    }
+
+    fun showNotSent(context: Context, threadId: Long?, address: String) {
+        createChannels(context)
+        val who = Names.nameFor(context, address) ?: address
+        val id = (if (threadId != null) idFor(threadId) else address.hashCode()) + 1000000
+        notify(
+            context, id,
+            NotificationCompat.Builder(context, FAILED_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setContentTitle(NativeStrings.get(context, "nativeNotSent", R.string.not_sent))
+                .setContentText(
+                    NativeStrings.format(context, "nativeNotSentTo", R.string.not_sent_to, who)
+                )
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setAutoCancel(true)
+                .setContentIntent(openIntent(context, id, threadId, address))
+                .build()
+        )
+    }
+
+    fun showMmsArrived(context: Context) {
+        createChannels(context)
+        notify(
+            context, MMS_ID,
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setContentTitle(
+                    NativeStrings.get(context, "nativeMmsArrived", R.string.mms_arrived)
+                )
+                .setContentText(
+                    NativeStrings.get(context, "nativeMmsArrivedBody", R.string.mms_arrived_body)
+                )
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setAutoCancel(true)
+                .setContentIntent(openIntent(context, MMS_ID, null, ""))
+                .build()
+        )
+    }
+
+    /** Takes down a conversation's notifications: it was opened, read or answered. */
+    fun cancel(context: Context, threadId: Long) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.cancel(idFor(threadId))
+        nm.cancel(idFor(threadId) + 1000000)
+    }
+
+    private fun notify(context: Context, id: Int, n: Notification) {
+        try {
+            context.getSystemService(NotificationManager::class.java).notify(id, n)
+        } catch (_: SecurityException) {
+            // Notifications turned off for ZT Messages.
+        }
+    }
+
+    private fun openIntent(context: Context, id: Int, threadId: Long?, address: String): PendingIntent =
+        PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_OPEN_THREAD)
+                .putExtra(EXTRA_THREAD, threadId ?: -1L)
+                .putExtra(EXTRA_ADDRESS, address)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun action(
+        context: Context,
+        action: String,
+        id: Int,
+        threadId: Long,
+        address: String,
+        mutable: Boolean,
+    ): PendingIntent {
+        // The typed reply is added to the intent by Android, which needs a
+        // changeable intent. It names this app's own receiver, so no other
+        // app can redirect it.
+        val flag = if (mutable && Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE
+        else if (mutable) 0
+        else PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(
+            context, id,
+            Intent(context, NotificationActionReceiver::class.java)
+                .setAction(action)
+                .putExtra(EXTRA_THREAD, threadId)
+                .putExtra(EXTRA_ADDRESS, address),
+            PendingIntent.FLAG_UPDATE_CURRENT or flag
+        )
+    }
+}
+
+/**
+ * Reply and Mark as read on a message notification. Not exported, so only
+ * ZT Messages' own notifications reach it. Runs without opening the app,
+ * so both work while it is locked.
+ */
+class NotificationActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val threadId = intent.getLongExtra(MessageNotifications.EXTRA_THREAD, -1L)
+        if (threadId < 0) return
+        val address = intent.getStringExtra(MessageNotifications.EXTRA_ADDRESS) ?: ""
+        val reply = if (intent.action == MessageNotifications.ACTION_REPLY) {
+            RemoteInput.getResultsFromIntent(intent)
+                ?.getCharSequence(MessageNotifications.KEY_REPLY)?.toString()?.trim()
+        } else {
+            null
+        }
+        val pending = goAsync()
+        val app = context.applicationContext
+        Thread {
+            try {
+                if (!reply.isNullOrEmpty() && address.isNotBlank()) {
+                    SmsSender.send(app, address, reply)
+                }
+                SmsStore.markThreadRead(app, threadId)
+                MessageNotifications.cancel(app, threadId)
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+}
