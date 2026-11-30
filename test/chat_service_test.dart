@@ -304,6 +304,71 @@ void main() {
       },
     );
 
+    test('a send cut short by closing the app can be sent again', () async {
+      final FakeChatServer server = FakeChatServer();
+      final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
+      final _Phone alice = await _phone(
+        server,
+        vaults,
+        _alice,
+        name: 'a',
+        seed: 1,
+      );
+      final _Phone bob = await _phone(
+        server,
+        vaults,
+        _bob,
+        name: 'b',
+        seed: 2,
+        firstDeviceId: 3,
+      );
+      await alice.on();
+      await bob.on();
+      // Kept as "sending", then the app was closed before it went.
+      final ChatMessage cut = ChatMessage(
+        peer: _bob,
+        id: ChatContent.newId(Random(7)),
+        mine: true,
+        at: _clock,
+        order: _clock,
+        status: ChatStatus.sending,
+        body: 'cut short',
+      );
+      await alice.history.put(cut);
+      // One that is being sent right now, on another phone perhaps.
+      _clock = _clock.add(const Duration(minutes: 5));
+      final ChatMessage now = ChatMessage(
+        peer: _bob,
+        id: ChatContent.newId(Random(8)),
+        mine: true,
+        at: _clock,
+        order: _clock,
+        status: ChatStatus.sending,
+        body: 'going now',
+      );
+      await alice.history.put(now);
+
+      // Opened again.
+      alice.app.read(_locked.notifier).set(true);
+      await alice.service.update();
+      alice.app.read(_locked.notifier).set(false);
+      await alice.service.update();
+      final ChatMessage after = (await alice.history.message(
+        _bob,
+        cut.id,
+        mine: true,
+      ))!;
+      expect(after.status, ChatStatus.failed);
+      expect(after.problem, ChatSendProblem.failed.name);
+      expect(
+        (await alice.history.message(_bob, now.id, mine: true))!.status,
+        ChatStatus.sending,
+      );
+      expect(await alice.service.resend(_bob, cut.id), ChatSendOutcome.sent);
+      await bob.fetch();
+      expect(await bob.texts(_alice), <String>['cut short']);
+    });
+
     test(
       'nothing goes while chat isn\'t running, and texts are checked',
       () async {
@@ -411,6 +476,21 @@ void main() {
           'k': 'poll',
           'i': ChatContent.newId(Random(2)),
           't': t,
+        });
+        // A time no DateTime can hold: dropped, and it holds up nothing.
+        await send(_alice, <String, Object?>{
+          'v': 1,
+          'k': 'text',
+          'i': ChatContent.newId(Random(4)),
+          't': 8640000000000001,
+          'b': 'from beyond',
+        });
+        await send(_alice, <String, Object?>{
+          'v': 1,
+          'k': 'text',
+          'i': ChatContent.newId(Random(5)),
+          't': -1e300,
+          'b': 'from before',
         });
         await alice.fetch();
         final List<ChatMessage> got = await alice.history.messages(_bob);

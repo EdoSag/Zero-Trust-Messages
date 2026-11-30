@@ -47,6 +47,9 @@ class ChatContent {
   /// The longest text a message may carry, in characters.
   static const int maxBody = 8000;
 
+  /// The furthest time from 1970, in milliseconds, a DateTime can hold.
+  static const int maxTime = 8640000000000000;
+
   final String id;
   final DateTime sentAt;
 
@@ -110,6 +113,10 @@ class ChatContent {
     if (id is! String || !isId(id) || kind is! String || at is! num) {
       return null;
     }
+    // DateTime can't hold more than 100,000,000 days either side of 1970;
+    // a time past that isn't a message (and mustn't throw, or it would
+    // stay on the relay and hold up everything after it).
+    if (!at.isFinite || at.abs() > maxTime) return null;
     final Object? body = json['b'] ?? '';
     final Object? replyTo = json['r'];
     final Object? to = json['to'];
