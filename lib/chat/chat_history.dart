@@ -288,6 +288,14 @@ class ChatHistory {
     return c != 0 ? c : a.id.compareTo(b.id);
   }
 
+  /// This account's messages that still say "sending" and were written
+  /// before [before]: their send was cut short (the app was closed).
+  Future<List<ChatMessage>> stuck(DateTime before) async => <ChatMessage>[
+    for (final ChatMessage m in await _all())
+      if (m.mine && m.status == ChatStatus.sending && m.order.isBefore(before))
+        m,
+  ];
+
   /// The conversation with [peer], oldest first.
   Future<List<ChatMessage>> messages(String peer) async => <ChatMessage>[
     for (final ChatMessage m in await _all())

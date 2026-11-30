@@ -182,8 +182,31 @@ class ChatService extends Notifier<ChatServiceState> {
       });
     }
     state = state.copyWith(running: true, version: state.version + 1);
+    await _unstick(history);
     await inbox.start();
   }
+
+  /// Messages left "sending" when the app was closed mid-send: marked as
+  /// failed, so they can be sent again with a tap (under the same id, so
+  /// one that did go is kept once). Recent ones are left alone: another
+  /// phone of the account may be sending them right now.
+  Future<void> _unstick(ChatHistory history) async {
+    try {
+      final List<ChatMessage> stuck = await history.stuck(
+        _now.toUtc().subtract(stuckAfter),
+      );
+      for (final ChatMessage m in stuck) {
+        await history.put(
+          m.withStatus(ChatStatus.failed, problem: ChatSendProblem.failed.name),
+        );
+      }
+    } on Object {
+      // Tried again on the next start.
+    }
+  }
+
+  /// How long a message may say "sending" before it counts as cut short.
+  static const Duration stuckAfter = Duration(minutes: 2);
 
   Future<void> _stop() async {
     final ChatInbox? inbox = _inbox;
