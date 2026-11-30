@@ -986,7 +986,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get privateChatIntro =>
-      'Private chat will carry messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps. This version gets this phone\'s keys ready; sending and reading messages comes next.';
+      'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps: conversations work now; finding each other (invite links) comes next.';
 
   @override
   String get privateChatSwitch => 'Private chat on this phone';
@@ -1043,4 +1043,72 @@ class AppL10nEn extends AppL10n {
   @override
   String get chatWhatServerKeeps =>
       'What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can\'t read a message with them.';
+
+  @override
+  String get privateChats => 'Private chats';
+
+  @override
+  String privateChatsNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+      one: '1 new',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get privateChatEncrypted => 'Private chat · end-to-end encrypted';
+
+  @override
+  String get ztUser => 'ZT user';
+
+  @override
+  String get chatNoneYet => 'No private chats yet';
+
+  @override
+  String get chatNoneYetBody =>
+      'Private chats go between people who use ZT Messages with private chat on. They travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.';
+
+  @override
+  String get chatNeedsNewer =>
+      'This message needs a newer version of ZT Messages.';
+
+  @override
+  String get chatKeyChanged =>
+      'This came from a new account key for this person. Compare keys with them before you trust it.';
+
+  @override
+  String get chatNotRunning =>
+      'Private chat is off on this phone, or the app is locked.';
+
+  @override
+  String get chatWriteHint => 'Private message';
+
+  @override
+  String get chatTooLong => 'This message is too long.';
+
+  @override
+  String get chatProblemNoPrivateChat =>
+      'They don\'t use private chat (any more).';
+
+  @override
+  String get chatProblemIdentityChanged =>
+      'Their account key changed, so nothing was sent. Compare keys with them first.';
+
+  @override
+  String get chatProblemTooMany =>
+      'Too many messages right now. Try again later.';
+
+  @override
+  String get chatProblemNotOn => 'Private chat is off on this phone.';
+
+  @override
+  String get chatProblemFailed => 'No connection.';
+
+  @override
+  String chatYou(String text) {
+    return 'You: $text';
+  }
 }

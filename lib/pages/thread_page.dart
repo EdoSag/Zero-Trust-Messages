@@ -1398,9 +1398,13 @@ class MessageComposer extends StatelessWidget {
     this.picture,
     this.onAttach,
     this.onRemovePicture,
+    this.hint,
   });
 
   final TextEditingController controller;
+
+  /// What the empty box says; "Text message" when not given.
+  final String? hint;
   final bool sending;
   final VoidCallback onSend;
 
@@ -1507,7 +1511,7 @@ class MessageComposer extends StatelessWidget {
             textCapitalization: TextCapitalization.sentences,
             keyboardType: TextInputType.multiline,
             decoration: InputDecoration(
-              hintText: context.l10n.textMessage,
+              hintText: hint ?? context.l10n.textMessage,
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),

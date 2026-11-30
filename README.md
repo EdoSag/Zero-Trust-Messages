@@ -317,8 +317,7 @@ Texting (SMS), nothing else yet.
     opened text is kept sealed on the phone until the app has stored it
     and the relay deleted the message (at most 30 days), so a message
     whose storing failed opens again instead of being lost.
-- **Private chat, fourth step: conversations kept in the account (no
-  screens yet).** `lib/chat/chat_service.dart`, `chat_history.dart`,
+- **Private chat, fourth step: conversations kept in the account.** `lib/chat/chat_service.dart`, `chat_history.dart`,
   `chat_content.dart`:
   - While the app is unlocked and private chat is on, the phone listens
     to the relay, opens what arrives and keeps it; it also looks when
@@ -336,6 +335,16 @@ Texting (SMS), nothing else yet.
   - A message is kept as "sending" at once, then "sent", or "failed" with
     the reason; a failed one can be sent again under the same id. What
     is sent is copied to the account's other phones.
+- **Private chat screens** (`lib/chat/chat_pages.dart`): while private
+  chat runs, a "Private chats" row sits at the top of the conversation
+  list, with how many have something new. The list of private chats,
+  and a conversation: a lock and "end-to-end encrypted" under the name,
+  your messages in the accent colour with a lock beside the time, a
+  message that wasn't sent in red with the reason (tap to send it
+  again), a note on a message from a new account key, and "needs a
+  newer version" for a kind this one can't show. Opening a conversation
+  marks it read. A person shows as "ZT user" until invite links give
+  names.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -356,11 +365,11 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** has no screens yet: its keys, the relay, the sealing
-  and the conversations are there (above). Next come the chat screens,
-  invite links to start a chat, waking a closed app when a message
-  waits (without Google's push service), comparing keys with a person,
-  receipts, reactions, replies, editing and deleting.
+- **Private chat** can't start a conversation yet: invite links (and
+  finding people by number) come next. Then waking a closed app when a
+  message waits (without Google's push service), notifications for
+  private messages, comparing keys with a person, receipts, typing,
+  reactions, replies, editing and deleting.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   until the sender looks the person up again (within the hour), its
