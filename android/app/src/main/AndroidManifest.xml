@@ -1,0 +1,219 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sign-in and sync with the shared Zero-Trust account. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- Reading, sending and receiving text messages. Google Play only
+         allows these for the default Messages app (see README). -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <uses-permission android:name="android.permission.SEND_SMS"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <!-- Picture and group messages reach the default Messages app this
+         way: the network's notice arrives, and the app has Android fetch
+         the message (see MmsIncoming). -->
+    <uses-permission android:name="android.permission.RECEIVE_MMS"/>
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH"/>
+    <!-- Sender names while the vault is locked can come from the phone's
+         contacts, which hold ZT Contacts' opt-in copies. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Which SIMs are in the phone, to choose the one a text goes out
+         from. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <!-- The phone's own number, read from the SIM. A group message lists
+         everyone it went to, this phone among them; the number tells the
+         phone from the others, so the message lands in the group's
+         conversation. It stays on the phone (see OwnNumbers). -->
+    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS"/>
+    <!-- Scheduled messages wait for their time again after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Scheduled messages go out on the minute, once the user allows
+         "Alarms & reminders"; a few minutes late at most without it. Not
+         USE_EXACT_ALARM, which Play keeps for alarm clock and calendar
+         apps. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <!-- Scanning a private-chat invite's QR code. Asked only when scanning. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+
+    <application
+        android:supportsRtl="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="ZT Messages"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Links are handled by the app's own code (supabase_flutter's app_links, and the
+                 native intent handling in MainActivity), not Flutter's router: AppGate has no
+                 route for them. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <!-- Password-reset emails: https://zerotrust.bz/auth/messages/#token_hash=… (see EmailLinks). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="zerotrust.bz" android:pathPrefix="/auth/messages/"/>
+            </intent-filter>
+            <!-- Private-chat invites: https://zerotrust.bz/join/messages#zc1.… (see ChatInviteLinks). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="zerotrust.bz" android:pathPrefix="/join/messages"/>
+            </intent-filter>
+            <!-- Required for the default Messages app role: write a text to
+                 a number another app hands over ("Message" in ZT Phone and
+                 ZT Contacts, sms: links on web pages). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SENDTO"/>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sms"/>
+                <data android:scheme="smsto"/>
+                <data android:scheme="mms"/>
+                <data android:scheme="mmsto"/>
+            </intent-filter>
+            <!-- Share text from any app into a new message. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
+
+        <!-- Android hands every incoming text to the default Messages app
+             only, which must save it and show the notification. -->
+        <receiver
+            android:name=".SmsReceiver"
+            android:permission="android.permission.BROADCAST_SMS"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_DELIVER"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Picture and group messages (MMS). Required for the role. -->
+        <receiver
+            android:name=".MmsReceiver"
+            android:permission="android.permission.BROADCAST_WAP_PUSH"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER"/>
+                <data android:mimeType="application/vnd.wap.mms-message"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Android's answer when it fetched a picture message ZT Messages
+             asked for. Not exported: only ZT Messages' own requests report
+             here. -->
+        <receiver
+            android:name=".MmsDownloadedReceiver"
+            android:exported="false"/>
+
+        <!-- Android's answer when it sent a picture message for ZT
+             Messages. Not exported: only ZT Messages' own sends report
+             here. -->
+        <receiver
+            android:name=".MmsSentReceiver"
+            android:exported="false"/>
+
+        <!-- "Reply with a message" when declining a call: the Phone app
+             asks the default Messages app to send the text. Required for
+             the role. -->
+        <service
+            android:name=".HeadlessSmsSendService"
+            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="sms"/>
+                <data android:scheme="smsto"/>
+                <data android:scheme="mms"/>
+                <data android:scheme="mmsto"/>
+            </intent-filter>
+        </service>
+
+        <!-- Whether a text went out. Not exported: only ZT Messages' own
+             sends report here. -->
+        <receiver
+            android:name=".SmsStatusReceiver"
+            android:exported="false"/>
+        <!-- Whether a text of a private conversation went out. Such a
+             text is not in Android's message store, so its answer comes
+             here. Not exported. -->
+        <receiver
+            android:name=".PrivateSentReceiver"
+            android:exported="false"/>
+        <!-- Scheduled messages: the alarm that sends one at its time, and
+             setting the alarms again after a restart or an app update.
+             They go out while ZT Messages is locked or closed. -->
+        <receiver
+            android:name=".ScheduledSendReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <!-- Reply and Mark as read on a message notification. They work
+             while ZT Messages is locked. -->
+        <receiver
+            android:name=".NotificationActionReceiver"
+            android:exported="false"/>
+
+        <!-- A video, sound or contact card from a picture message is
+             copied to the app's cache and handed to the app that opens
+             it, with read access to that one file only. A picture message
+             Android fetches is written the same way: into one file of the
+             cache, which is read and removed at once. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files"/>
+        </provider>
+
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="market"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+    </queries>
+</manifest>

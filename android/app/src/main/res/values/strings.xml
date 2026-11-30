@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Used until the app has run once; after that ZT Messages saves these
+         in the language picked in its settings (NativeStrings.kt). -->
+    <string name="messages_channel">Messages</string>
+    <string name="not_sent_channel">Messages not sent</string>
+    <string name="new_message">New message</string>
+    <string name="new_messages">%d new messages</string>
+    <string name="reply">Reply</string>
+    <string name="mark_as_read">Mark as read</string>
+    <string name="you">You</string>
+    <string name="not_sent">Message not sent</string>
+    <string name="not_sent_to">To %s. Tap to try again.</string>
+    <string name="mms_waiting">A picture message is waiting. Open the conversation to download it.</string>
+    <string name="picture_message">Picture message</string>
+    <string name="unknown_sender">Unknown sender</string>
+    <string name="scheduled_missed">Scheduled message not sent</string>
+    <string name="scheduled_missed_to">To %s. The phone was off at its time. Tap to send it now or delete it.</string>
+    <string name="private_message">New private message</string>
+    <string name="private_not_sent">A private message wasn\'t sent</string>
+    <string name="copy_code">Copy %s</string>
+    <string name="code_copied">Code copied</string>
+    <string name="private_open">Open ZT Messages to see it.</string>
+</resources>

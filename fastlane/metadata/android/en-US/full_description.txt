@@ -1,0 +1,36 @@
+Zero-Trust Messages replaces your texting app. It shows names from your encrypted Zero-Trust Contacts and keeps your texts on your phone.
+
+WHAT IT DOES
+• Send and receive text messages (SMS) as your default Messages app.
+• Names from Zero-Trust Contacts, without giving other apps your address book.
+• Search every conversation by name or number, and inside the words of every text.
+• Pin conversations to the top, archive the ones you are done with, mute the noisy ones, and star texts to find them again.
+• Notifications with Reply and Mark as read, even while the app is locked.
+• A text that didn't go out is marked, and one tap sends it again.
+• Two SIMs: pick the SIM a text goes out from, and see which SIM each text used.
+• Optional delivery reports.
+• Picture messages (MMS): receive them and send them.
+• Group conversations: write to several people together, and their answers come back to the group. For this the app reads your phone number from the SIM; it stays on your phone.
+• Send later: write a message now and pick when it goes out. It waits encrypted on your phone and goes out at its time, even while the app is locked.
+• Encrypted backup, off until you turn it on: keeps your texts in your account, sealed on your phone with a key only you hold, and brings them back on a new phone.
+• Private conversations: move a person's texts out of the phone's shared message store into your account, sealed with a key only you hold. They show only behind the app's lock, and their notifications hide the name and the words. Your carrier and the other person still have the messages.
+• Block a number: it goes on your phone's own blocked list, shared with your Phone app.
+• Spam rules you choose, all off until you turn them on: senders that are a name, short numbers, numbers from abroad, and words you pick. Caught texts are kept quietly under "Spam and blocked", never deleted. People in your contacts and people you wrote to are never caught.
+• Unknown senders can get a tab of their own.
+• Links from unknown senders stay plain words until you tap "Show link". The app never loads link previews.
+• One-time codes: copy the code with one tap, from the notification or the conversation. If you like, texts with a code are deleted a day later.
+• Tabs by kind, if you turn them on: Personal, Transactions, Codes and Offers.
+• Everything about spam is decided on your phone. Nothing is looked up or reported anywhere.
+• Your other texts stay in Android's own store. Nothing is uploaded unless you turn the backup on or make a conversation private.
+
+NOT YET
+• RCS chat features belong to Google Messages only, so they are off while another app is the default.
+
+WHY ZERO-TRUST
+• One private account for every Zero-Trust app, unlocked with your fingerprint or face.
+• No ads, no trackers, no analytics, no data sold. Ever.
+• Open source (AGPL-3.0), so anyone can check what the app does.
+• English and Hebrew, with full right-to-left support.
+
+Privacy policy: https://zerotrust.bz/privacy/
+Support: support@zerotrust.bz

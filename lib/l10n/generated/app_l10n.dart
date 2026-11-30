@@ -1,0 +1,2238 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_l10n_en.dart';
+import 'app_l10n_he.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppL10n
+/// returned by `AppL10n.of(context)`.
+///
+/// Applications need to include `AppL10n.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_l10n.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppL10n.localizationsDelegates,
+///   supportedLocales: AppL10n.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppL10n.supportedLocales
+/// property.
+abstract class AppL10n {
+  AppL10n(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppL10n of(BuildContext context) {
+    return Localizations.of<AppL10n>(context, AppL10n)!;
+  }
+
+  static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('he'),
+  ];
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @allow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get allow;
+
+  /// No description provided for @setAsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get setAsDefault;
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearch;
+
+  /// No description provided for @searchMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get searchMessages;
+
+  /// No description provided for @newMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get newMessage;
+
+  /// No description provided for @makeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Make ZT Messages your Messages app to get and send texts here.'**
+  String get makeDefault;
+
+  /// No description provided for @makeDefaultNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Good to know: Android\'s chat features (RCS) only work in Google Messages.'**
+  String get makeDefaultNote;
+
+  /// No description provided for @notificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.'**
+  String get notificationsOff;
+
+  /// No description provided for @showMyMessagesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only show my messages'**
+  String get showMyMessagesOnly;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your texts, in a private app'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages shows the texts already on this phone and, as your Messages app, gets and sends new ones. Texts stay in Android\'s own message store, so nothing is lost if you switch back.'**
+  String get welcomeBody;
+
+  /// No description provided for @noMessagesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet.\nTexts you send and get show up here.'**
+  String get noMessagesYet;
+
+  /// No description provided for @noMessagesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages match \"{query}\"'**
+  String noMessagesMatch(String query);
+
+  /// No description provided for @couldntReadMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the messages on this phone.'**
+  String get couldntReadMessages;
+
+  /// No description provided for @unreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unread message} other{{count} unread messages}}'**
+  String unreadCount(int count);
+
+  /// No description provided for @markAsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get markAsRead;
+
+  /// No description provided for @deleteConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete conversation'**
+  String get deleteConversation;
+
+  /// No description provided for @deleteConversationQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the conversation with {name}?'**
+  String deleteConversationQuestion(String name);
+
+  /// No description provided for @deleteConversationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts are removed from this phone, for every app. This can\'t be undone.'**
+  String get deleteConversationBody;
+
+  /// No description provided for @needDefaultToChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can change or delete texts. Set ZT Messages as default first.'**
+  String get needDefaultToChange;
+
+  /// No description provided for @unknownSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown sender'**
+  String get unknownSender;
+
+  /// No description provided for @pictureOrGroupMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture or group message'**
+  String get pictureOrGroupMessage;
+
+  /// No description provided for @you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get you;
+
+  /// No description provided for @youPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {text}'**
+  String youPrefix(String text);
+
+  /// No description provided for @textMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Text message'**
+  String get textMessage;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @sending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get sending;
+
+  /// No description provided for @notSentTapToRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. Tap to try again.'**
+  String get notSentTapToRetry;
+
+  /// No description provided for @couldntSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send. Check that the phone has a SIM and signal.'**
+  String get couldntSend;
+
+  /// No description provided for @cantReplyToSender.
+  ///
+  /// In en, this message translates to:
+  /// **'This sender can\'t get replies.'**
+  String get cantReplyToSender;
+
+  /// No description provided for @noTextsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No texts in this conversation yet.'**
+  String get noTextsHere;
+
+  /// No description provided for @call.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get call;
+
+  /// No description provided for @copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copied;
+
+  /// No description provided for @deleteMessageQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this message?'**
+  String get deleteMessageQuestion;
+
+  /// No description provided for @deleteMessageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from this phone, for every app.'**
+  String get deleteMessageBody;
+
+  /// No description provided for @nameOrNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or number'**
+  String get nameOrNumber;
+
+  /// No description provided for @sendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to {number}'**
+  String sendTo(String number);
+
+  /// No description provided for @noContactsMatchTypeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts match. Type a number to send to.'**
+  String get noContactsMatchTypeNumber;
+
+  /// No description provided for @typeNameOrNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name from ZT Contacts, or a number.'**
+  String get typeNameOrNumber;
+
+  /// No description provided for @defaultMessagesApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Messages app'**
+  String get defaultMessagesApp;
+
+  /// No description provided for @defaultMessagesAppOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages gets and sends your texts'**
+  String get defaultMessagesAppOn;
+
+  /// No description provided for @defaultMessagesAppOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Another app handles texts. Tap to switch to ZT Messages'**
+  String get defaultMessagesAppOff;
+
+  /// No description provided for @namesFromContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Names from ZT Contacts'**
+  String get namesFromContacts;
+
+  /// No description provided for @namesFromContactsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 contact, encrypted on this phone. Edit them in ZT Contacts} other{{count} contacts, encrypted on this phone. Edit them in ZT Contacts}}'**
+  String namesFromContactsBody(int count);
+
+  /// No description provided for @namesWhileLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Names on notifications while locked'**
+  String get namesWhileLocked;
+
+  /// No description provided for @namesWhileLockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it\'s from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone\'s own contacts.'**
+  String get namesWhileLockedBody;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound, lock screen and more, in Android\'s settings'**
+  String get notificationsBody;
+
+  /// No description provided for @simNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM {slot}'**
+  String simNumber(int slot);
+
+  /// No description provided for @sendFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Send from {sim}'**
+  String sendFrom(String sim);
+
+  /// No description provided for @sendFromTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send from'**
+  String get sendFromTitle;
+
+  /// No description provided for @delivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get delivered;
+
+  /// No description provided for @notDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get notDelivered;
+
+  /// No description provided for @deliveryReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery reports'**
+  String get deliveryReports;
+
+  /// No description provided for @deliveryReportsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.'**
+  String get deliveryReportsBody;
+
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
+
+  /// No description provided for @archived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archived;
+
+  /// No description provided for @starred.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred'**
+  String get starred;
+
+  /// No description provided for @pin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to top'**
+  String get pin;
+
+  /// No description provided for @unpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpin;
+
+  /// No description provided for @pinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get pinned;
+
+  /// No description provided for @archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archive;
+
+  /// No description provided for @unarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back to the list'**
+  String get unarchive;
+
+  /// No description provided for @mute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute notifications'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn notifications back on'**
+  String get unmute;
+
+  /// No description provided for @muted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications muted'**
+  String get muted;
+
+  /// No description provided for @star.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get star;
+
+  /// No description provided for @unstar.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove star'**
+  String get unstar;
+
+  /// No description provided for @starredText.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred'**
+  String get starredText;
+
+  /// No description provided for @noArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived conversations.\nAn archived conversation comes back to the list when a new text arrives in it.'**
+  String get noArchived;
+
+  /// No description provided for @noStarred.
+  ///
+  /// In en, this message translates to:
+  /// **'No starred messages.\nPress and hold a text to star it.'**
+  String get noStarred;
+
+  /// No description provided for @conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversations;
+
+  /// No description provided for @messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get messages;
+
+  /// No description provided for @showingOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing older messages'**
+  String get showingOlder;
+
+  /// No description provided for @latest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to newest'**
+  String get latest;
+
+  /// No description provided for @picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get picture;
+
+  /// No description provided for @pictureCantShow.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture can\'t be shown.'**
+  String get pictureCantShow;
+
+  /// No description provided for @video.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get video;
+
+  /// No description provided for @sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get sound;
+
+  /// No description provided for @contactCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact card'**
+  String get contactCard;
+
+  /// No description provided for @file.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get file;
+
+  /// No description provided for @noAppToOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone can open this file.'**
+  String get noAppToOpen;
+
+  /// No description provided for @notDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture message is waiting to be downloaded.'**
+  String get notDownloaded;
+
+  /// No description provided for @attachPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a picture'**
+  String get attachPicture;
+
+  /// No description provided for @removePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the picture'**
+  String get removePicture;
+
+  /// No description provided for @pictureUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be read as a picture.'**
+  String get pictureUnreadable;
+
+  /// No description provided for @pictureNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To send a picture, make ZT Messages your default Messages app.'**
+  String get pictureNeedsDefault;
+
+  /// No description provided for @couldntSendPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the picture. Check that mobile data is on, then try again.'**
+  String get couldntSendPicture;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
+
+  /// No description provided for @downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get downloading;
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download this picture message. Check that mobile data is on, then try again.'**
+  String get downloadFailed;
+
+  /// No description provided for @pictureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture message'**
+  String get pictureMessage;
+
+  /// No description provided for @notSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get notSent;
+
+  /// No description provided for @peopleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String peopleCount(int count);
+
+  /// No description provided for @groupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People in this conversation'**
+  String get groupPeople;
+
+  /// No description provided for @groupNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To write to a group, make ZT Messages your default Messages app.'**
+  String get groupNeedsDefault;
+
+  /// No description provided for @groupNeedsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages doesn\'t know your number, so answers may show up outside this group. Add it in Settings.'**
+  String get groupNeedsNumber;
+
+  /// No description provided for @continueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueLabel;
+
+  /// No description provided for @removePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removePerson;
+
+  /// No description provided for @addToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to a group message'**
+  String get addToGroup;
+
+  /// No description provided for @addMorePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Add more people, then tap Continue.'**
+  String get addMorePeople;
+
+  /// No description provided for @yourNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Your number'**
+  String get yourNumber;
+
+  /// No description provided for @yourNumberOnSim.
+  ///
+  /// In en, this message translates to:
+  /// **'Your number on {sim}'**
+  String yourNumberOnSim(String sim);
+
+  /// No description provided for @yourNumberMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The SIM doesn\'t say its number. Tap to type it, so group messages land in the right conversation. It stays on this phone.'**
+  String get yourNumberMissing;
+
+  /// No description provided for @yourNumberFromSim.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}, read from the SIM. It stays on this phone and tells you apart from the others in a group message.'**
+  String yourNumberFromSim(String number);
+
+  /// No description provided for @yourNumberTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}, typed by you. It stays on this phone and tells you apart from the others in a group message. Tap to change.'**
+  String yourNumberTyped(String number);
+
+  /// No description provided for @yourNumberWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'A group message lists everyone it went to, you included. Your number lets ZT Messages tell you apart from the others. It stays on this phone.'**
+  String get yourNumberWhy;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @notAPhoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a phone number.'**
+  String get notAPhoneNumber;
+
+  /// No description provided for @nativeMessagesChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get nativeMessagesChannel;
+
+  /// No description provided for @nativeNotSentChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages not sent'**
+  String get nativeNotSentChannel;
+
+  /// No description provided for @nativeNewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get nativeNewMessage;
+
+  /// No description provided for @nativeReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get nativeReply;
+
+  /// No description provided for @nativeNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Message not sent'**
+  String get nativeNotSent;
+
+  /// No description provided for @nativeNotSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To %s. Tap to try again.'**
+  String get nativeNotSentTo;
+
+  /// No description provided for @nativeMmsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture message is waiting. Open the conversation to download it.'**
+  String get nativeMmsWaiting;
+
+  /// No description provided for @scheduleSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send later'**
+  String get scheduleSend;
+
+  /// No description provided for @scheduleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When should it go out?'**
+  String get scheduleTitle;
+
+  /// No description provided for @in1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 1 hour'**
+  String get in1Hour;
+
+  /// No description provided for @tonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get tonight;
+
+  /// No description provided for @tomorrowMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow morning'**
+  String get tomorrowMorning;
+
+  /// No description provided for @pickDateAndTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick date and time'**
+  String get pickDateAndTime;
+
+  /// No description provided for @scheduleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'It waits on this phone and goes out at its time, also while ZT Messages is locked.'**
+  String get scheduleNote;
+
+  /// No description provided for @scheduleMayBeLate.
+  ///
+  /// In en, this message translates to:
+  /// **'May be a few minutes late'**
+  String get scheduleMayBeLate;
+
+  /// No description provided for @scheduleMayBeLateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to allow \"Alarms & reminders\" for exact times'**
+  String get scheduleMayBeLateBody;
+
+  /// No description provided for @scheduleWriteFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the message first, then pick when it goes out.'**
+  String get scheduleWriteFirst;
+
+  /// No description provided for @scheduleNoPictures.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture can\'t be sent later yet. Remove it, or send it now.'**
+  String get scheduleNoPictures;
+
+  /// No description provided for @scheduleInFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time that hasn\'t passed yet.'**
+  String get scheduleInFuture;
+
+  /// No description provided for @couldntSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t keep the message for later.'**
+  String get couldntSchedule;
+
+  /// No description provided for @whenToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today at {time}'**
+  String whenToday(String time);
+
+  /// No description provided for @whenTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow at {time}'**
+  String whenTomorrow(String time);
+
+  /// No description provided for @whenDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} at {time}'**
+  String whenDay(String day, String time);
+
+  /// No description provided for @scheduledFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes out {when}'**
+  String scheduledFor(String when);
+
+  /// No description provided for @scheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the phone was off at its time. Tap to send or delete.'**
+  String get scheduledMissed;
+
+  /// No description provided for @scheduledFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t be sent at its time. Tap to try again.'**
+  String get scheduledFailed;
+
+  /// No description provided for @sendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get sendNow;
+
+  /// No description provided for @changeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Change time'**
+  String get changeTime;
+
+  /// No description provided for @editText.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text'**
+  String get editText;
+
+  /// No description provided for @scheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get scheduled;
+
+  /// No description provided for @noScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages waiting to go out. To send one later, write it and tap the clock.'**
+  String get noScheduled;
+
+  /// No description provided for @exactSchedulingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages on the minute'**
+  String get exactSchedulingTitle;
+
+  /// No description provided for @exactSchedulingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android can send a scheduled message a few minutes late. Tap to allow \"Alarms & reminders\" for ZT Messages.'**
+  String get exactSchedulingBody;
+
+  /// No description provided for @nativeScheduledMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled message not sent'**
+  String get nativeScheduledMissed;
+
+  /// No description provided for @nativeScheduledMissedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To %s. The phone was off at its time. Tap to send it now or delete it.'**
+  String get nativeScheduledMissedTo;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backupRowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Your texts are only on this phone'**
+  String get backupRowOff;
+
+  /// No description provided for @backupRowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Your texts are kept in your account, encrypted'**
+  String get backupRowOn;
+
+  /// No description provided for @backupSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up texts to my account'**
+  String get backupSwitch;
+
+  /// No description provided for @backupSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your texts are encrypted on this phone with your account\'s key before they are sent, so nobody else can read them, not even us. Picture and group messages aren\'t backed up yet.'**
+  String get backupSwitchBody;
+
+  /// No description provided for @backupWhileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup runs while ZT Messages is open and unlocked.'**
+  String get backupWhileOpen;
+
+  /// No description provided for @backupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backupNow;
+
+  /// No description provided for @backupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up…'**
+  String get backupRunning;
+
+  /// No description provided for @backupRunningCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up… {done} of {total} conversations'**
+  String backupRunningCount(int done, int total);
+
+  /// No description provided for @backupUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get backupUpToDate;
+
+  /// No description provided for @backupHolds.
+  ///
+  /// In en, this message translates to:
+  /// **'{texts, plural, =1{1 text} other{{texts} texts}} in {conversations, plural, =1{1 conversation} other{{conversations} conversations}}'**
+  String backupHolds(int texts, int conversations);
+
+  /// No description provided for @backupNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing backed up yet.'**
+  String get backupNotYet;
+
+  /// No description provided for @backupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backed up {when}'**
+  String backupLast(String when);
+
+  /// No description provided for @backupOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. The backup goes on when it can.'**
+  String get backupOffline;
+
+  /// No description provided for @backupStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. New texts aren\'t backed up until there is room.'**
+  String get backupStorageFull;
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup couldn\'t finish. It tries again when your texts change or the app opens.'**
+  String get backupFailed;
+
+  /// No description provided for @backupCantRead.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages isn\'t allowed to read texts on this phone yet.'**
+  String get backupCantRead;
+
+  /// No description provided for @backupDeletedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s backup was deleted from another device, so the backup was turned off here.'**
+  String get backupDeletedElsewhere;
+
+  /// No description provided for @backupsInAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups in your account'**
+  String get backupsInAccount;
+
+  /// No description provided for @noBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups in your account yet.'**
+  String get noBackups;
+
+  /// No description provided for @thisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get thisPhone;
+
+  /// No description provided for @backupUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'A phone'**
+  String get backupUnnamed;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring these texts back to this phone'**
+  String get restoreBackup;
+
+  /// No description provided for @restoreBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts that are already here aren\'t added twice.'**
+  String get restoreBackupBody;
+
+  /// No description provided for @deleteBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this backup'**
+  String get deleteBackup;
+
+  /// No description provided for @deleteBackupQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this backup?'**
+  String get deleteBackupQuestion;
+
+  /// No description provided for @deleteBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from your account. The texts on your phones stay where they are.'**
+  String get deleteBackupBody;
+
+  /// No description provided for @deleteOwnBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from your account, and the backup is turned off on this phone. The texts on this phone stay where they are.'**
+  String get deleteOwnBackupBody;
+
+  /// No description provided for @restoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Bringing texts back…'**
+  String get restoring;
+
+  /// No description provided for @restoringCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Bringing texts back… {done} of {total} conversations'**
+  String restoringCount(int done, int total);
+
+  /// No description provided for @restored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Every text in this backup is already on this phone.} =1{1 text brought back.} other{{count} texts brought back.}}'**
+  String restored(int count);
+
+  /// No description provided for @restoreNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can add texts. Set ZT Messages as default first.'**
+  String get restoreNeedsDefault;
+
+  /// No description provided for @restoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The texts couldn\'t be brought back.'**
+  String get restoreFailed;
+
+  /// No description provided for @backupDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup deleted.'**
+  String get backupDeleted;
+
+  /// No description provided for @backupDeletedLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on this phone. It leaves your account when this page is opened with a connection.'**
+  String get backupDeletedLater;
+
+  /// No description provided for @private.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get private;
+
+  /// No description provided for @makePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make private'**
+  String get makePrivate;
+
+  /// No description provided for @makePrivateQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the conversation with {name} private?'**
+  String makePrivateQuestion(String name);
+
+  /// No description provided for @makePrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts move out of the phone\'s message store, where other apps can read them, into your Zero-Trust account, encrypted so that only you can read them. You find them under Private, behind the app\'s lock, and notifications no longer show who wrote or what.\n\nYour carrier and the other person still have these messages. Picture and group messages stay where they are.'**
+  String get makePrivateBody;
+
+  /// No description provided for @movingTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving texts…'**
+  String get movingTexts;
+
+  /// No description provided for @movingTextsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving texts… {count}'**
+  String movingTextsCount(int count);
+
+  /// No description provided for @privateOfflineNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. Nothing was changed.'**
+  String get privateOfflineNothing;
+
+  /// No description provided for @privateFullNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. Nothing was changed.'**
+  String get privateFullNothing;
+
+  /// No description provided for @privateTooManyPhones.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account already has private conversations on 16 phones.'**
+  String get privateTooManyPhones;
+
+  /// No description provided for @privateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Nothing was lost. Try again.'**
+  String get privateFailed;
+
+  /// No description provided for @privateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No private conversations'**
+  String get privateEmpty;
+
+  /// No description provided for @privateEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a conversation and choose \"Make private\" from its menu. Its texts are then kept encrypted in your Zero-Trust account, and not in the phone\'s message store.'**
+  String get privateEmptyBody;
+
+  /// No description provided for @privateLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Your carrier and the other person still have these messages. Picture and group messages are not private yet.'**
+  String get privateLimits;
+
+  /// No description provided for @privateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. New private texts wait on this phone.'**
+  String get privateOffline;
+
+  /// No description provided for @privateStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account\'s storage is full. New private texts stay on this phone only until there is room.'**
+  String get privateStorageFull;
+
+  /// No description provided for @makeNotPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make not private'**
+  String get makeNotPrivate;
+
+  /// No description provided for @makeNotPrivateQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the conversation with {name} not private?'**
+  String makeNotPrivateQuestion(String name);
+
+  /// No description provided for @makeNotPrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts go back into this phone\'s message store, where other apps can read them, and leave your account.'**
+  String get makeNotPrivateBody;
+
+  /// No description provided for @privateBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts with this person are private.'**
+  String get privateBanner;
+
+  /// No description provided for @openPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openPrivate;
+
+  /// No description provided for @deletePrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its texts are deleted from your account, on all your phones. This can\'t be undone. New texts stay private.'**
+  String get deletePrivateBody;
+
+  /// No description provided for @privateNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can keep a conversation private. Set ZT Messages as default first.'**
+  String get privateNeedsDefault;
+
+  /// No description provided for @privateWriteNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set ZT Messages as the default Messages app to write here.'**
+  String get privateWriteNeedsDefault;
+
+  /// No description provided for @noPrivateTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'No texts yet.'**
+  String get noPrivateTexts;
+
+  /// No description provided for @nativePrivateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'New private message'**
+  String get nativePrivateMessage;
+
+  /// No description provided for @nativePrivateNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'A private message wasn\'t sent'**
+  String get nativePrivateNotSent;
+
+  /// No description provided for @nativePrivateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ZT Messages to see it.'**
+  String get nativePrivateOpen;
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @blockQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String blockQuestion(String name);
+
+  /// No description provided for @blockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Their texts will arrive without a notification, under Spam and blocked. Android keeps one list of blocked numbers for the whole phone, so their calls are blocked too.'**
+  String get blockBody;
+
+  /// No description provided for @blockDeleteToo.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this conversation too'**
+  String get blockDeleteToo;
+
+  /// No description provided for @blockedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked. Their texts are under Spam and blocked.'**
+  String get blockedNow;
+
+  /// No description provided for @unblockedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblocked.'**
+  String get unblockedNow;
+
+  /// No description provided for @couldntBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Android didn\'t change the list of blocked numbers.'**
+  String get couldntBlock;
+
+  /// No description provided for @needDefaultToBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the default Messages app can block numbers. Set ZT Messages as default first.'**
+  String get needDefaultToBlock;
+
+  /// No description provided for @blockedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked this sender. New texts arrive here without a notification.'**
+  String get blockedBanner;
+
+  /// No description provided for @spamBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your rules caught a text here. New texts arrive without a notification.'**
+  String get spamBanner;
+
+  /// No description provided for @notSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Not spam'**
+  String get notSpam;
+
+  /// No description provided for @spamAndBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam and blocked'**
+  String get spamAndBlocked;
+
+  /// No description provided for @noSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here.\nTexts from blocked numbers and texts your rules catch are kept here, without a notification. Nothing is deleted.'**
+  String get noSpam;
+
+  /// No description provided for @spamProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam protection'**
+  String get spamProtection;
+
+  /// No description provided for @spamProtectionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders, your own rules and blocked numbers. All on this phone.'**
+  String get spamProtectionBody;
+
+  /// No description provided for @unknownApart.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep unknown senders apart'**
+  String get unknownApart;
+
+  /// No description provided for @unknownApartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations with people who aren\'t in your contacts get a list of their own. They still notify you.'**
+  String get unknownApartBody;
+
+  /// No description provided for @unknownSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders'**
+  String get unknownSenders;
+
+  /// No description provided for @unknownSendersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown senders · {count}'**
+  String unknownSendersCount(int count);
+
+  /// No description provided for @noUnknownSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations with unknown senders.'**
+  String get noUnknownSenders;
+
+  /// No description provided for @blockedNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked numbers'**
+  String get blockedNumbers;
+
+  /// No description provided for @blockedNumbersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s own list, shared with the Phone app.'**
+  String get blockedNumbersBody;
+
+  /// No description provided for @spamRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rules'**
+  String get spamRules;
+
+  /// No description provided for @spamRulesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text a rule catches arrives without a notification and is kept under Spam and blocked. Nothing is deleted, and nothing about your texts leaves this phone. A rule never catches your contacts, people you wrote to, or senders you marked as not spam.'**
+  String get spamRulesBody;
+
+  /// No description provided for @ruleNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders that are a name'**
+  String get ruleNames;
+
+  /// No description provided for @ruleNamesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Like \"MyBank\" instead of a number. Banks, couriers and login codes often come this way.'**
+  String get ruleNamesBody;
+
+  /// No description provided for @ruleShortCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Short numbers'**
+  String get ruleShortCodes;
+
+  /// No description provided for @ruleShortCodesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders with up to six digits. Login codes and service notices often come this way.'**
+  String get ruleShortCodesBody;
+
+  /// No description provided for @ruleAbroad.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers from abroad'**
+  String get ruleAbroad;
+
+  /// No description provided for @ruleAbroadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers with another country code than yours ({code}).'**
+  String ruleAbroadBody(String code);
+
+  /// No description provided for @ruleAbroadNeedsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'For this the app needs your own number with its country code. Type it in Settings, under Your number.'**
+  String get ruleAbroadNeedsNumber;
+
+  /// No description provided for @ruleWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get ruleWords;
+
+  /// No description provided for @ruleWordsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text with one of these words in it is caught.'**
+  String get ruleWordsBody;
+
+  /// No description provided for @ruleWordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A word or a phrase'**
+  String get ruleWordHint;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @allowedSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Not spam'**
+  String get allowedSenders;
+
+  /// No description provided for @allowedSendersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders you marked as not spam. No rule catches them.'**
+  String get allowedSendersBody;
+
+  /// No description provided for @linkFromUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Link from an unknown sender'**
+  String get linkFromUnknown;
+
+  /// No description provided for @showLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Show link'**
+  String get showLink;
+
+  /// No description provided for @copyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {code}'**
+  String copyCode(String code);
+
+  /// No description provided for @codeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied'**
+  String get codeCopied;
+
+  /// No description provided for @nativeCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy %s'**
+  String get nativeCopyCode;
+
+  /// No description provided for @kindAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get kindAll;
+
+  /// No description provided for @kindPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get kindPersonal;
+
+  /// No description provided for @kindTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get kindTransactions;
+
+  /// No description provided for @kindCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes'**
+  String get kindCodes;
+
+  /// No description provided for @kindOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get kindOffers;
+
+  /// No description provided for @nothingOfKind.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations of this kind.'**
+  String get nothingOfKind;
+
+  /// No description provided for @sortByKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort conversations by kind'**
+  String get sortByKind;
+
+  /// No description provided for @sortByKindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds tabs above the list: Personal, Transactions, Codes and Offers. Decided on this phone, by the newest text of each conversation.'**
+  String get sortByKindBody;
+
+  /// No description provided for @deleteCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete one-time codes after a day'**
+  String get deleteCodes;
+
+  /// No description provided for @deleteCodesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.'**
+  String get deleteCodesBody;
+
+  /// No description provided for @privateChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat'**
+  String get privateChat;
+
+  /// No description provided for @privateChatOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On for this phone'**
+  String get privateChatOn;
+
+  /// No description provided for @privateChatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get privateChatOff;
+
+  /// No description provided for @privateChatIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. To start one, send someone your invite (a link or QR code), or use theirs.'**
+  String get privateChatIntro;
+
+  /// No description provided for @privateChatSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat on this phone'**
+  String get privateChatSwitch;
+
+  /// No description provided for @privateChatSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes this phone\'s chat keys and lists their public halves under your account, so people can start a private conversation with you. The private halves never leave this phone.'**
+  String get privateChatSwitchBody;
+
+  /// No description provided for @chatKeysListed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This phone\'s keys are listed. 1 one-time key is waiting to be used.} other{This phone\'s keys are listed. {count} one-time keys are waiting to be used.}}'**
+  String chatKeysListed(int count);
+
+  /// No description provided for @chatKeysNotListed.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys are on this phone but not listed under your account yet.'**
+  String get chatKeysNotListed;
+
+  /// No description provided for @chatTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get chatTryAgain;
+
+  /// No description provided for @chatProblemOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account. Check the connection and try again.'**
+  String get chatProblemOffline;
+
+  /// No description provided for @chatProblemNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat isn\'t open for accounts yet. Try again after the next update.'**
+  String get chatProblemNotSetUp;
+
+  /// No description provided for @chatProblemTooManyDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is on five phones of this account already. Turn it off on one of them first.'**
+  String get chatProblemTooManyDevices;
+
+  /// No description provided for @chatProblemPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat couldn\'t start on this phone.'**
+  String get chatProblemPhone;
+
+  /// No description provided for @chatTurnOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn private chat off?'**
+  String get chatTurnOffTitle;
+
+  /// No description provided for @chatTurnOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s chat keys are deleted and taken off your account\'s list. Nobody can start a private conversation with this phone until you turn it on again, and it gets new keys then.'**
+  String get chatTurnOffBody;
+
+  /// No description provided for @chatTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get chatTurnOff;
+
+  /// No description provided for @chatWhatServerKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can\'t read a message with them.'**
+  String get chatWhatServerKeeps;
+
+  /// No description provided for @privateChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chats'**
+  String get privateChats;
+
+  /// No description provided for @privateChatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new} other{{count} new}}'**
+  String privateChatsNew(int count);
+
+  /// No description provided for @privateChatEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat · end-to-end encrypted'**
+  String get privateChatEncrypted;
+
+  /// No description provided for @ztUser.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT user'**
+  String get ztUser;
+
+  /// No description provided for @chatNoneYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No private chats yet'**
+  String get chatNoneYet;
+
+  /// No description provided for @chatNoneYetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chats go between people who use ZT Messages with private chat on. To start one, tap New chat and send your invite, or use someone else\'s. Messages travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.'**
+  String get chatNoneYetBody;
+
+  /// No description provided for @chatNeedsNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This message needs a newer version of ZT Messages.'**
+  String get chatNeedsNewer;
+
+  /// No description provided for @chatKeyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This came from a new account key for this person. Compare keys with them before you trust it.'**
+  String get chatKeyChanged;
+
+  /// No description provided for @chatNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is off on this phone, or the app is locked.'**
+  String get chatNotRunning;
+
+  /// No description provided for @chatWriteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Private message'**
+  String get chatWriteHint;
+
+  /// No description provided for @chatTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This message is too long.'**
+  String get chatTooLong;
+
+  /// No description provided for @chatProblemNoPrivateChat.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t use private chat (any more).'**
+  String get chatProblemNoPrivateChat;
+
+  /// No description provided for @chatProblemIdentityChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Their account key changed, so nothing was sent. Compare keys with them first.'**
+  String get chatProblemIdentityChanged;
+
+  /// No description provided for @chatProblemTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many messages right now. Try again later.'**
+  String get chatProblemTooMany;
+
+  /// No description provided for @chatProblemNotOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is off on this phone.'**
+  String get chatProblemNotOn;
+
+  /// No description provided for @chatProblemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection.'**
+  String get chatProblemFailed;
+
+  /// No description provided for @chatYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {text}'**
+  String chatYou(String text);
+
+  /// No description provided for @chatNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get chatNewChat;
+
+  /// No description provided for @chatMyInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my invite'**
+  String get chatMyInvite;
+
+  /// No description provided for @chatMyInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A link or QR code others use to write to you privately'**
+  String get chatMyInviteHint;
+
+  /// No description provided for @chatUseInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an invite'**
+  String get chatUseInvite;
+
+  /// No description provided for @chatUseInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste someone\'s invite link, or scan their QR code.'**
+  String get chatUseInviteHint;
+
+  /// No description provided for @chatInviteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My invite'**
+  String get chatInviteTitle;
+
+  /// No description provided for @chatInviteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name in the invite'**
+  String get chatInviteName;
+
+  /// No description provided for @chatInviteNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Whoever opens the invite sees it.'**
+  String get chatInviteNameHint;
+
+  /// No description provided for @chatInviteQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite as a QR code'**
+  String get chatInviteQr;
+
+  /// No description provided for @chatInviteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get chatInviteCopy;
+
+  /// No description provided for @chatInviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get chatInviteCopied;
+
+  /// No description provided for @chatInviteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send link'**
+  String get chatInviteSend;
+
+  /// No description provided for @chatInviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to me privately in ZT Messages: {link}'**
+  String chatInviteMessage(String link);
+
+  /// No description provided for @chatInviteExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever opens this link or scans this code can write to you privately in ZT Messages. It carries your account\'s key, so their chat with you is checked from the first message. Send it only to people you want to hear from.'**
+  String get chatInviteExplain;
+
+  /// No description provided for @chatInviteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link'**
+  String get chatInviteLink;
+
+  /// No description provided for @chatScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get chatScanQr;
+
+  /// No description provided for @chatInviteFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite from {name}'**
+  String chatInviteFrom(String name);
+
+  /// No description provided for @chatStartChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Start chat'**
+  String get chatStartChat;
+
+  /// No description provided for @chatInviteInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t a ZT Messages invite. Check that the whole link was copied.'**
+  String get chatInviteInvalid;
+
+  /// No description provided for @chatInviteOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your own invite. Send it to the person you want to chat with.'**
+  String get chatInviteOwn;
+
+  /// No description provided for @chatInviteNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t have private chat on right now. Ask them to turn it on in ZT Messages, then try again.'**
+  String get chatInviteNoChat;
+
+  /// No description provided for @chatInviteKeysDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The key the server has for them doesn\'t match this invite, so the chat wasn\'t started. Ask them for a new invite, in person if you can.'**
+  String get chatInviteKeysDiffer;
+
+  /// No description provided for @chatInviteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the invite. Check the connection and try again.'**
+  String get chatInviteFailed;
+
+  /// No description provided for @chatVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Key checked with their invite'**
+  String get chatVerified;
+
+  /// No description provided for @chatVerifiedEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat · key checked'**
+  String get chatVerifiedEncrypted;
+
+  /// No description provided for @chatRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get chatRename;
+
+  /// No description provided for @chatRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What to call them'**
+  String get chatRenameTitle;
+
+  /// No description provided for @chatFindMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people find me by my number'**
+  String get chatFindMe;
+
+  /// No description provided for @chatFindMeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On: people who have your number can start a private chat'**
+  String get chatFindMeOn;
+
+  /// No description provided for @chatFindMeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: only people with your invite can find you'**
+  String get chatFindMeOff;
+
+  /// No description provided for @chatFindMeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this on so people who already have your phone number can find you in private chat, without an invite. We text you a one-time code to check the number is yours.'**
+  String get chatFindMeIntro;
+
+  /// No description provided for @chatFindMeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get chatFindMeNumber;
+
+  /// No description provided for @chatFindMeSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Text me a code'**
+  String get chatFindMeSend;
+
+  /// No description provided for @chatFindMeCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We texted a code to {number}. It works for 10 minutes.'**
+  String chatFindMeCodeSent(String number);
+
+  /// No description provided for @chatFindMeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get chatFindMeCode;
+
+  /// No description provided for @chatFindMeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the code'**
+  String get chatFindMeCheck;
+
+  /// No description provided for @chatFindMeOtherNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another number'**
+  String get chatFindMeOtherNumber;
+
+  /// No description provided for @chatFindMeListed.
+  ///
+  /// In en, this message translates to:
+  /// **'People who have your number can find you in private chat. Your messages stay end-to-end encrypted either way.'**
+  String get chatFindMeListed;
+
+  /// No description provided for @chatFindMeStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and delete my number'**
+  String get chatFindMeStop;
+
+  /// No description provided for @chatFindMeLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.'**
+  String get chatFindMeLimits;
+
+  /// No description provided for @chatFindNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Find by phone number'**
+  String get chatFindNumber;
+
+  /// No description provided for @chatFindNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For people who let others find them by number'**
+  String get chatFindNumberHint;
+
+  /// No description provided for @chatFindNumberIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.'**
+  String get chatFindNumberIntro;
+
+  /// No description provided for @chatFindNumberGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get chatFindNumberGo;
+
+  /// No description provided for @chatFindNumberNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody with that number lets others find them yet. Send them your invite instead.'**
+  String get chatFindNumberNone;
+
+  /// No description provided for @chatFindNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding people by number isn\'t set up on the server yet.'**
+  String get chatFindNotSetUp;
+
+  /// No description provided for @chatFindBadNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a phone number.'**
+  String get chatFindBadNumber;
+
+  /// No description provided for @chatFindNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes go to Israeli numbers only, for now.'**
+  String get chatFindNotAllowed;
+
+  /// No description provided for @chatFindTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s today\'s limit. Try again tomorrow.'**
+  String get chatFindTooMany;
+
+  /// No description provided for @chatFindWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is wrong or ran out. Check it, or ask for a new one.'**
+  String get chatFindWrongCode;
+
+  /// No description provided for @chatFindFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check the connection and try again.'**
+  String get chatFindFailed;
+}
+
+class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
+  const _AppL10nDelegate();
+
+  @override
+  Future<AppL10n> load(Locale locale) {
+    return SynchronousFuture<AppL10n>(lookupAppL10n(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'he'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppL10nDelegate old) => false;
+}
+
+AppL10n lookupAppL10n(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppL10nEn();
+    case 'he':
+      return AppL10nHe();
+  }
+
+  throw FlutterError(
+    'AppL10n.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

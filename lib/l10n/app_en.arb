@@ -1,0 +1,604 @@
+{
+  "@@locale": "en",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "copy": "Copy",
+  "settings": "Settings",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "allow": "Allow",
+  "setAsDefault": "Set as default",
+  "clearSearch": "Clear search",
+  "searchMessages": "Search messages",
+  "newMessage": "New message",
+  "makeDefault": "Make ZT Messages your Messages app to get and send texts here.",
+  "makeDefaultNote": "Good to know: Android's chat features (RCS) only work in Google Messages.",
+  "notificationsOff": "Notifications for ZT Messages are off, so new texts arrive without a sound or a banner.",
+  "showMyMessagesOnly": "Only show my messages",
+  "welcomeTitle": "Your texts, in a private app",
+  "welcomeBody": "ZT Messages shows the texts already on this phone and, as your Messages app, gets and sends new ones. Texts stay in Android's own message store, so nothing is lost if you switch back.",
+  "noMessagesYet": "No messages yet.\nTexts you send and get show up here.",
+  "noMessagesMatch": "No messages match \"{query}\"",
+  "@noMessagesMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "couldntReadMessages": "Couldn't read the messages on this phone.",
+  "unreadCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markAsRead": "Mark as read",
+  "deleteConversation": "Delete conversation",
+  "deleteConversationQuestion": "Delete the conversation with {name}?",
+  "@deleteConversationQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteConversationBody": "Its texts are removed from this phone, for every app. This can't be undone.",
+  "needDefaultToChange": "Only the default Messages app can change or delete texts. Set ZT Messages as default first.",
+  "unknownSender": "Unknown sender",
+  "pictureOrGroupMessage": "Picture or group message",
+  "you": "You",
+  "youPrefix": "You: {text}",
+  "@youPrefix": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "textMessage": "Text message",
+  "send": "Send",
+  "sending": "Sending…",
+  "notSentTapToRetry": "Not sent. Tap to try again.",
+  "couldntSend": "Couldn't send. Check that the phone has a SIM and signal.",
+  "cantReplyToSender": "This sender can't get replies.",
+  "noTextsHere": "No texts in this conversation yet.",
+  "call": "Call",
+  "copied": "Copied",
+  "deleteMessageQuestion": "Delete this message?",
+  "deleteMessageBody": "It is removed from this phone, for every app.",
+  "nameOrNumber": "Name or number",
+  "sendTo": "Send to {number}",
+  "@sendTo": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noContactsMatchTypeNumber": "No contacts match. Type a number to send to.",
+  "typeNameOrNumber": "Type a name from ZT Contacts, or a number.",
+  "defaultMessagesApp": "Default Messages app",
+  "defaultMessagesAppOn": "ZT Messages gets and sends your texts",
+  "defaultMessagesAppOff": "Another app handles texts. Tap to switch to ZT Messages",
+  "namesFromContacts": "Names from ZT Contacts",
+  "namesFromContactsBody": "{count, plural, =1{1 contact, encrypted on this phone. Edit them in ZT Contacts} other{{count} contacts, encrypted on this phone. Edit them in ZT Contacts}}",
+  "@namesFromContactsBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "namesWhileLocked": "Names on notifications while locked",
+  "namesWhileLockedBody": "Keeps the names from ZT Contacts on this phone, encrypted, so a new text shows who it's from before you unlock. When off, a locked ZT Messages shows the number, or the name from the phone's own contacts.",
+  "notifications": "Notifications",
+  "notificationsBody": "Sound, lock screen and more, in Android's settings",
+  "simNumber": "SIM {slot}",
+  "@simNumber": {
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "sendFrom": "Send from {sim}",
+  "@sendFrom": {
+    "placeholders": {
+      "sim": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFromTitle": "Send from",
+  "delivered": "Delivered",
+  "notDelivered": "Not delivered",
+  "deliveryReports": "Delivery reports",
+  "deliveryReportsBody": "Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don't support it.",
+  "more": "More",
+  "archived": "Archived",
+  "starred": "Starred",
+  "pin": "Pin to top",
+  "unpin": "Unpin",
+  "pinned": "Pinned",
+  "archive": "Archive",
+  "unarchive": "Move back to the list",
+  "mute": "Mute notifications",
+  "unmute": "Turn notifications back on",
+  "muted": "Notifications muted",
+  "star": "Star",
+  "unstar": "Remove star",
+  "starredText": "Starred",
+  "noArchived": "No archived conversations.\nAn archived conversation comes back to the list when a new text arrives in it.",
+  "noStarred": "No starred messages.\nPress and hold a text to star it.",
+  "conversations": "Conversations",
+  "messages": "Messages",
+  "showingOlder": "Showing older messages",
+  "latest": "Go to newest",
+  "picture": "Picture",
+  "pictureCantShow": "This picture can't be shown.",
+  "video": "Video",
+  "sound": "Sound",
+  "contactCard": "Contact card",
+  "file": "File",
+  "noAppToOpen": "No app on this phone can open this file.",
+  "notDownloaded": "A picture message is waiting to be downloaded.",
+  "attachPicture": "Attach a picture",
+  "removePicture": "Remove the picture",
+  "pictureUnreadable": "This file can't be read as a picture.",
+  "pictureNeedsDefault": "To send a picture, make ZT Messages your default Messages app.",
+  "couldntSendPicture": "Couldn't send the picture. Check that mobile data is on, then try again.",
+  "download": "Download",
+  "downloading": "Downloading…",
+  "downloadFailed": "Couldn't download this picture message. Check that mobile data is on, then try again.",
+  "pictureMessage": "Picture message",
+  "notSent": "Not sent",
+  "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupPeople": "People in this conversation",
+  "groupNeedsDefault": "To write to a group, make ZT Messages your default Messages app.",
+  "groupNeedsNumber": "ZT Messages doesn't know your number, so answers may show up outside this group. Add it in Settings.",
+  "continueLabel": "Continue",
+  "removePerson": "Remove",
+  "addToGroup": "Add to a group message",
+  "addMorePeople": "Add more people, then tap Continue.",
+  "yourNumber": "Your number",
+  "yourNumberOnSim": "Your number on {sim}",
+  "@yourNumberOnSim": {
+    "placeholders": {
+      "sim": {
+        "type": "String"
+      }
+    }
+  },
+  "yourNumberMissing": "The SIM doesn't say its number. Tap to type it, so group messages land in the right conversation. It stays on this phone.",
+  "yourNumberFromSim": "{number}, read from the SIM. It stays on this phone and tells you apart from the others in a group message.",
+  "@yourNumberFromSim": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "yourNumberTyped": "{number}, typed by you. It stays on this phone and tells you apart from the others in a group message. Tap to change.",
+  "@yourNumberTyped": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "yourNumberWhy": "A group message lists everyone it went to, you included. Your number lets ZT Messages tell you apart from the others. It stays on this phone.",
+  "save": "Save",
+  "notAPhoneNumber": "That doesn't look like a phone number.",
+  "nativeMessagesChannel": "Messages",
+  "nativeNotSentChannel": "Messages not sent",
+  "nativeNewMessage": "New message",
+  "nativeReply": "Reply",
+  "nativeNotSent": "Message not sent",
+  "nativeNotSentTo": "To %s. Tap to try again.",
+  "nativeMmsWaiting": "A picture message is waiting. Open the conversation to download it.",
+  "scheduleSend": "Send later",
+  "scheduleTitle": "When should it go out?",
+  "in1Hour": "In 1 hour",
+  "tonight": "Tonight",
+  "tomorrowMorning": "Tomorrow morning",
+  "pickDateAndTime": "Pick date and time",
+  "scheduleNote": "It waits on this phone and goes out at its time, also while ZT Messages is locked.",
+  "scheduleMayBeLate": "May be a few minutes late",
+  "scheduleMayBeLateBody": "Tap to allow \"Alarms & reminders\" for exact times",
+  "scheduleWriteFirst": "Write the message first, then pick when it goes out.",
+  "scheduleNoPictures": "A picture can't be sent later yet. Remove it, or send it now.",
+  "scheduleInFuture": "Pick a time that hasn't passed yet.",
+  "couldntSchedule": "Couldn't keep the message for later.",
+  "whenToday": "today at {time}",
+  "@whenToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenTomorrow": "tomorrow at {time}",
+  "@whenTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenDay": "{day} at {time}",
+  "@whenDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledFor": "Goes out {when}",
+  "@scheduledFor": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledMissed": "Not sent: the phone was off at its time. Tap to send or delete.",
+  "scheduledFailed": "Couldn't be sent at its time. Tap to try again.",
+  "sendNow": "Send now",
+  "changeTime": "Change time",
+  "editText": "Edit text",
+  "scheduled": "Scheduled",
+  "noScheduled": "No messages waiting to go out. To send one later, write it and tap the clock.",
+  "exactSchedulingTitle": "Scheduled messages on the minute",
+  "exactSchedulingBody": "Android can send a scheduled message a few minutes late. Tap to allow \"Alarms & reminders\" for ZT Messages.",
+  "nativeScheduledMissed": "Scheduled message not sent",
+  "nativeScheduledMissedTo": "To %s. The phone was off at its time. Tap to send it now or delete it.",
+  "backup": "Backup",
+  "backupRowOff": "Off. Your texts are only on this phone",
+  "backupRowOn": "On. Your texts are kept in your account, encrypted",
+  "backupSwitch": "Back up texts to my account",
+  "backupSwitchBody": "Your texts are encrypted on this phone with your account's key before they are sent, so nobody else can read them, not even us. Picture and group messages aren't backed up yet.",
+  "backupWhileOpen": "The backup runs while ZT Messages is open and unlocked.",
+  "backupNow": "Back up now",
+  "backupRunning": "Backing up…",
+  "backupRunningCount": "Backing up… {done} of {total} conversations",
+  "@backupRunningCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupUpToDate": "Up to date",
+  "backupHolds": "{texts, plural, =1{1 text} other{{texts} texts}} in {conversations, plural, =1{1 conversation} other{{conversations} conversations}}",
+  "@backupHolds": {
+    "placeholders": {
+      "texts": {
+        "type": "int"
+      },
+      "conversations": {
+        "type": "int"
+      }
+    }
+  },
+  "backupNotYet": "Nothing backed up yet.",
+  "backupLast": "Last backed up {when}",
+  "@backupLast": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "backupOffline": "Couldn't reach your account. The backup goes on when it can.",
+  "backupStorageFull": "Your account's storage is full. New texts aren't backed up until there is room.",
+  "backupFailed": "The backup couldn't finish. It tries again when your texts change or the app opens.",
+  "backupCantRead": "ZT Messages isn't allowed to read texts on this phone yet.",
+  "backupDeletedElsewhere": "This phone's backup was deleted from another device, so the backup was turned off here.",
+  "backupsInAccount": "Backups in your account",
+  "noBackups": "No backups in your account yet.",
+  "thisPhone": "This phone",
+  "backupUnnamed": "A phone",
+  "restoreBackup": "Bring these texts back to this phone",
+  "restoreBackupBody": "Texts that are already here aren't added twice.",
+  "deleteBackup": "Delete this backup",
+  "deleteBackupQuestion": "Delete this backup?",
+  "deleteBackupBody": "It is removed from your account. The texts on your phones stay where they are.",
+  "deleteOwnBackupBody": "It is removed from your account, and the backup is turned off on this phone. The texts on this phone stay where they are.",
+  "restoring": "Bringing texts back…",
+  "restoringCount": "Bringing texts back… {done} of {total} conversations",
+  "@restoringCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "restored": "{count, plural, =0{Every text in this backup is already on this phone.} =1{1 text brought back.} other{{count} texts brought back.}}",
+  "@restored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreNeedsDefault": "Only the default Messages app can add texts. Set ZT Messages as default first.",
+  "restoreFailed": "The texts couldn't be brought back.",
+  "backupDeleted": "Backup deleted.",
+  "backupDeletedLater": "Deleted on this phone. It leaves your account when this page is opened with a connection.",
+  "private": "Private",
+  "makePrivate": "Make private",
+  "makePrivateQuestion": "Make the conversation with {name} private?",
+  "@makePrivateQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makePrivateBody": "Its texts move out of the phone's message store, where other apps can read them, into your Zero-Trust account, encrypted so that only you can read them. You find them under Private, behind the app's lock, and notifications no longer show who wrote or what.\n\nYour carrier and the other person still have these messages. Picture and group messages stay where they are.",
+  "movingTexts": "Moving texts…",
+  "movingTextsCount": "Moving texts… {count}",
+  "@movingTextsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "privateOfflineNothing": "Couldn't reach your account. Nothing was changed.",
+  "privateFullNothing": "Your account's storage is full. Nothing was changed.",
+  "privateTooManyPhones": "Your account already has private conversations on 16 phones.",
+  "privateFailed": "That didn't work. Nothing was lost. Try again.",
+  "privateEmpty": "No private conversations",
+  "privateEmptyBody": "Open a conversation and choose \"Make private\" from its menu. Its texts are then kept encrypted in your Zero-Trust account, and not in the phone's message store.",
+  "privateLimits": "Your carrier and the other person still have these messages. Picture and group messages are not private yet.",
+  "privateOffline": "Couldn't reach your account. New private texts wait on this phone.",
+  "privateStorageFull": "Your account's storage is full. New private texts stay on this phone only until there is room.",
+  "makeNotPrivate": "Make not private",
+  "makeNotPrivateQuestion": "Make the conversation with {name} not private?",
+  "@makeNotPrivateQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeNotPrivateBody": "Its texts go back into this phone's message store, where other apps can read them, and leave your account.",
+  "privateBanner": "Texts with this person are private.",
+  "openPrivate": "Open",
+  "deletePrivateBody": "Its texts are deleted from your account, on all your phones. This can't be undone. New texts stay private.",
+  "privateNeedsDefault": "Only the default Messages app can keep a conversation private. Set ZT Messages as default first.",
+  "privateWriteNeedsDefault": "Set ZT Messages as the default Messages app to write here.",
+  "noPrivateTexts": "No texts yet.",
+  "nativePrivateMessage": "New private message",
+  "nativePrivateNotSent": "A private message wasn't sent",
+  "nativePrivateOpen": "Open ZT Messages to see it.",
+  "block": "Block",
+  "unblock": "Unblock",
+  "blockQuestion": "Block {name}?",
+  "@blockQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockBody": "Their texts will arrive without a notification, under Spam and blocked. Android keeps one list of blocked numbers for the whole phone, so their calls are blocked too.",
+  "blockDeleteToo": "Delete this conversation too",
+  "blockedNow": "Blocked. Their texts are under Spam and blocked.",
+  "unblockedNow": "Unblocked.",
+  "couldntBlock": "Android didn't change the list of blocked numbers.",
+  "needDefaultToBlock": "Only the default Messages app can block numbers. Set ZT Messages as default first.",
+  "blockedBanner": "You blocked this sender. New texts arrive here without a notification.",
+  "spamBanner": "One of your rules caught a text here. New texts arrive without a notification.",
+  "notSpam": "Not spam",
+  "spamAndBlocked": "Spam and blocked",
+  "noSpam": "Nothing here.\nTexts from blocked numbers and texts your rules catch are kept here, without a notification. Nothing is deleted.",
+  "spamProtection": "Spam protection",
+  "spamProtectionBody": "Unknown senders, your own rules and blocked numbers. All on this phone.",
+  "unknownApart": "Keep unknown senders apart",
+  "unknownApartBody": "Conversations with people who aren't in your contacts get a list of their own. They still notify you.",
+  "unknownSenders": "Unknown senders",
+  "unknownSendersCount": "Unknown senders · {count}",
+  "@unknownSendersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noUnknownSenders": "No conversations with unknown senders.",
+  "blockedNumbers": "Blocked numbers",
+  "blockedNumbersBody": "The phone's own list, shared with the Phone app.",
+  "spamRules": "Your rules",
+  "spamRulesBody": "A text a rule catches arrives without a notification and is kept under Spam and blocked. Nothing is deleted, and nothing about your texts leaves this phone. A rule never catches your contacts, people you wrote to, or senders you marked as not spam.",
+  "ruleNames": "Senders that are a name",
+  "ruleNamesBody": "Like \"MyBank\" instead of a number. Banks, couriers and login codes often come this way.",
+  "ruleShortCodes": "Short numbers",
+  "ruleShortCodesBody": "Senders with up to six digits. Login codes and service notices often come this way.",
+  "ruleAbroad": "Numbers from abroad",
+  "ruleAbroadBody": "Numbers with another country code than yours ({code}).",
+  "@ruleAbroadBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleAbroadNeedsNumber": "For this the app needs your own number with its country code. Type it in Settings, under Your number.",
+  "ruleWords": "Words",
+  "ruleWordsBody": "A text with one of these words in it is caught.",
+  "ruleWordHint": "A word or a phrase",
+  "add": "Add",
+  "remove": "Remove",
+  "allowedSenders": "Not spam",
+  "allowedSendersBody": "Senders you marked as not spam. No rule catches them.",
+  "linkFromUnknown": "Link from an unknown sender",
+  "showLink": "Show link",
+  "copyCode": "Copy {code}",
+  "@copyCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "codeCopied": "Code copied",
+  "nativeCopyCode": "Copy %s",
+  "kindAll": "All",
+  "kindPersonal": "Personal",
+  "kindTransactions": "Transactions",
+  "kindCodes": "Codes",
+  "kindOffers": "Offers",
+  "nothingOfKind": "No conversations of this kind.",
+  "sortByKind": "Sort conversations by kind",
+  "sortByKindBody": "Adds tabs above the list: Personal, Transactions, Codes and Offers. Decided on this phone, by the newest text of each conversation.",
+  "deleteCodes": "Delete one-time codes after a day",
+  "deleteCodesBody": "A text with a one-time code is deleted 24 hours after it arrives, unless you starred it. Only codes that arrive from now on, and only while ZT Messages is the default app.",
+  "privateChat": "Private chat",
+  "privateChatOn": "On for this phone",
+  "privateChatOff": "Off",
+  "privateChatIntro": "Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. To start one, send someone your invite (a link or QR code), or use theirs.",
+  "privateChatSwitch": "Private chat on this phone",
+  "privateChatSwitchBody": "Makes this phone's chat keys and lists their public halves under your account, so people can start a private conversation with you. The private halves never leave this phone.",
+  "chatKeysListed": "{count, plural, =1{This phone's keys are listed. 1 one-time key is waiting to be used.} other{This phone's keys are listed. {count} one-time keys are waiting to be used.}}",
+  "@chatKeysListed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatKeysNotListed": "The keys are on this phone but not listed under your account yet.",
+  "chatTryAgain": "Try again",
+  "chatProblemOffline": "Couldn't reach your account. Check the connection and try again.",
+  "chatProblemNotSetUp": "Private chat isn't open for accounts yet. Try again after the next update.",
+  "chatProblemTooManyDevices": "Private chat is on five phones of this account already. Turn it off on one of them first.",
+  "chatProblemPhone": "Private chat couldn't start on this phone.",
+  "chatTurnOffTitle": "Turn private chat off?",
+  "chatTurnOffBody": "This phone's chat keys are deleted and taken off your account's list. Nobody can start a private conversation with this phone until you turn it on again, and it gets new keys then.",
+  "chatTurnOff": "Turn off",
+  "chatWhatServerKeeps": "What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can't read a message with them.",
+  "privateChats": "Private chats",
+  "privateChatsNew": "{count, plural, =1{1 new} other{{count} new}}",
+  "@privateChatsNew": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "privateChatEncrypted": "Private chat · end-to-end encrypted",
+  "ztUser": "ZT user",
+  "chatNoneYet": "No private chats yet",
+  "chatNoneYetBody": "Private chats go between people who use ZT Messages with private chat on. To start one, tap New chat and send your invite, or use someone else's. Messages travel over the internet, encrypted on this phone, and only the other person's phones can open them.",
+  "chatNeedsNewer": "This message needs a newer version of ZT Messages.",
+  "chatKeyChanged": "This came from a new account key for this person. Compare keys with them before you trust it.",
+  "chatNotRunning": "Private chat is off on this phone, or the app is locked.",
+  "chatWriteHint": "Private message",
+  "chatTooLong": "This message is too long.",
+  "chatProblemNoPrivateChat": "They don't use private chat (any more).",
+  "chatProblemIdentityChanged": "Their account key changed, so nothing was sent. Compare keys with them first.",
+  "chatProblemTooMany": "Too many messages right now. Try again later.",
+  "chatProblemNotOn": "Private chat is off on this phone.",
+  "chatProblemFailed": "No connection.",
+  "chatYou": "You: {text}",
+  "@chatYou": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "chatNewChat": "New chat",
+  "chatMyInvite": "Show my invite",
+  "chatMyInviteHint": "A link or QR code others use to write to you privately",
+  "chatUseInvite": "Use an invite",
+  "chatUseInviteHint": "Paste someone's invite link, or scan their QR code.",
+  "chatInviteTitle": "My invite",
+  "chatInviteName": "Your name in the invite",
+  "chatInviteNameHint": "Optional. Whoever opens the invite sees it.",
+  "chatInviteQr": "Your invite as a QR code",
+  "chatInviteCopy": "Copy link",
+  "chatInviteCopied": "Link copied",
+  "chatInviteSend": "Send link",
+  "chatInviteMessage": "Write to me privately in ZT Messages: {link}",
+  "@chatInviteMessage": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "chatInviteExplain": "Whoever opens this link or scans this code can write to you privately in ZT Messages. It carries your account's key, so their chat with you is checked from the first message. Send it only to people you want to hear from.",
+  "chatInviteLink": "Invite link",
+  "chatScanQr": "Scan QR code",
+  "chatInviteFrom": "Invite from {name}",
+  "@chatInviteFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatStartChat": "Start chat",
+  "chatInviteInvalid": "This isn't a ZT Messages invite. Check that the whole link was copied.",
+  "chatInviteOwn": "This is your own invite. Send it to the person you want to chat with.",
+  "chatInviteNoChat": "They don't have private chat on right now. Ask them to turn it on in ZT Messages, then try again.",
+  "chatInviteKeysDiffer": "The key the server has for them doesn't match this invite, so the chat wasn't started. Ask them for a new invite, in person if you can.",
+  "chatInviteFailed": "Couldn't check the invite. Check the connection and try again.",
+  "chatVerified": "Key checked with their invite",
+  "chatVerifiedEncrypted": "Private chat · key checked",
+  "chatRename": "Name",
+  "chatRenameTitle": "What to call them",
+  "chatFindMe": "Let people find me by my number",
+  "chatFindMeOn": "On: people who have your number can start a private chat",
+  "chatFindMeOff": "Off: only people with your invite can find you",
+  "chatFindMeIntro": "Turn this on so people who already have your phone number can find you in private chat, without an invite. We text you a one-time code to check the number is yours.",
+  "chatFindMeNumber": "Phone number",
+  "chatFindMeSend": "Text me a code",
+  "chatFindMeCodeSent": "We texted a code to {number}. It works for 10 minutes.",
+  "@chatFindMeCodeSent": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "chatFindMeCode": "Code",
+  "chatFindMeCheck": "Check the code",
+  "chatFindMeOtherNumber": "Use another number",
+  "chatFindMeListed": "People who have your number can find you in private chat. Your messages stay end-to-end encrypted either way.",
+  "chatFindMeStop": "Stop and delete my number",
+  "chatFindMeLimits": "What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.",
+  "chatFindNumber": "Find by phone number",
+  "chatFindNumberHint": "For people who let others find them by number",
+  "chatFindNumberIntro": "Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.",
+  "chatFindNumberGo": "Find",
+  "chatFindNumberNone": "Nobody with that number lets others find them yet. Send them your invite instead.",
+  "chatFindNotSetUp": "Finding people by number isn't set up on the server yet.",
+  "chatFindBadNumber": "That doesn't look like a phone number.",
+  "chatFindNotAllowed": "Codes go to Israeli numbers only, for now.",
+  "chatFindTooMany": "That's today's limit. Try again tomorrow.",
+  "chatFindWrongCode": "That code is wrong or ran out. Check it, or ask for a new one.",
+  "chatFindFailed": "Couldn't reach the server. Check the connection and try again."
+}

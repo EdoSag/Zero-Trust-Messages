@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_channel">הודעות</string>
+    <string name="not_sent_channel">הודעות שלא נשלחו</string>
+    <string name="new_message">הודעה חדשה</string>
+    <string name="new_messages">%d הודעות חדשות</string>
+    <string name="reply">תשובה</string>
+    <string name="mark_as_read">סימון כנקראה</string>
+    <string name="you">אני</string>
+    <string name="not_sent">ההודעה לא נשלחה</string>
+    <string name="not_sent_to">אל %s. אפשר להקיש כדי לנסות שוב.</string>
+    <string name="mms_waiting">הודעת תמונה ממתינה. אפשר לפתוח את השיחה כדי להוריד אותה.</string>
+    <string name="picture_message">הודעת תמונה</string>
+    <string name="unknown_sender">שולח לא ידוע</string>
+    <string name="scheduled_missed">הודעה מתוזמנת לא נשלחה</string>
+    <string name="scheduled_missed_to">אל %s. הטלפון היה כבוי בזמן שנקבע. אפשר להקיש כדי לשלוח אותה עכשיו או למחוק אותה.</string>
+    <string name="private_message">הודעה פרטית חדשה</string>
+    <string name="private_not_sent">הודעה פרטית לא נשלחה</string>
+    <string name="copy_code">העתקת %s</string>
+    <string name="code_copied">הקוד הועתק</string>
+    <string name="private_open">אפשר לפתוח את ZT Messages כדי לראות אותה.</string>
+</resources>

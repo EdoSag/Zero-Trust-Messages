@@ -1,0 +1,60 @@
+name: zerotrust_messages
+description: "Zero-Trust Messages: private texting for Android, with names from your encrypted ZT Contacts."
+publish_to: none
+version: 0.16.1+21
+
+environment:
+  sdk: ^3.9.0
+
+# Builds SQLite3MultipleCiphers instead of plain SQLite, so the core's local
+# store is encrypted as a whole file (see Zero-Trust-Core README, "Sync").
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Shared account, keys, sync, settings and look of every Zero-Trust app.
+  # Never add cryptography_flutter: it breaks the core's key derivation.
+  zero_trust_core:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zero_trust_core
+      ref: v1.0.1
+  intl: any
+  flutter_riverpod: ^3.5.0
+  supabase_flutter: ^2.9.0
+  # Reset links from account emails (EmailLinks).
+  app_links: ">=6.4.0 <8.0.0"
+  flutter_dotenv: ^6.0.1
+  url_launcher: ^6.3.1
+  # Private-chat invites: the QR code, scanning one, and sending the link
+  # (the same versions as zt_sharing_ui in Zero-Trust-Core).
+  qr_flutter: ^4.1.0
+  qr_code_scanner_plus: ">=2.1.2 <2.2.0"
+  share_plus: ^13.3.1
+  # SHA-256 of a phone number, to look people up by number.
+  crypto: ^3.0.6
+
+dev_dependencies:
+  # Release checks every Zero-Trust app runs in CI (keys, sync, sign-in, app
+  # setup, database). Independent of zero_trust_core, so it may be newer:
+  # this commit is the first that knows the "messages" app id.
+  zt_release_checks:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_release_checks
+      ref: 8ee3446f51d66e91ce76cbf4ee786aa8dd8b7c08
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+  assets:
+    - .env
