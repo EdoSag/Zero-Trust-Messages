@@ -8,6 +8,7 @@ import 'package:zerotrust_messages/sms/sms.dart';
 import 'chat_finder.dart';
 import 'chat_history.dart';
 import 'chat_invite_pages.dart';
+import 'chat_keys_controller.dart';
 import 'chat_pages.dart';
 import 'chat_service.dart';
 
@@ -23,15 +24,19 @@ String chatFindProblemText(AppL10n l, ChatFindProblem p) => switch (p) {
 };
 
 /// Whether this account can be found by its number (null while unknown).
-final FutureProvider<bool?> chatFindMeProvider = FutureProvider<bool?>((
-  Ref ref,
-) async {
-  try {
-    return await ref.read(chatFinderProvider).listed();
-  } on ChatFindException {
-    return null;
-  }
-});
+/// Read again whenever the screen comes back, the account changes, or
+/// private chat goes off or on (turning it off on the last phone deletes
+/// the listing on the server).
+final FutureProvider<bool?> chatFindMeProvider =
+    FutureProvider.autoDispose<bool?>((Ref ref) async {
+      ref.watch(chatIdentityProvider);
+      ref.watch(chatKeysProvider.select((ChatKeysState s) => (s.on, s.listed)));
+      try {
+        return await ref.read(chatFinderProvider).listed();
+      } on ChatFindException {
+        return null;
+      }
+    });
 
 /// The row on private chat's settings that leads to [ChatFindMePage].
 class ChatFindMeTile extends ConsumerWidget {

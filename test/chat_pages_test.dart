@@ -429,6 +429,39 @@ void main() {
     );
   });
 
+  testWidgets('turning private chat off and on again shows the number is '
+      'no longer listed', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const ChatFindMePage());
+    await tester.runAsync(() async {
+      await w.alice.finder.sendCode('+972501234567');
+      await w.alice.finder.checkCode('+972501234567', FakeChatFinder.code);
+    });
+    await _settle(tester, () async {
+      w.app.invalidate(chatFindMeProvider);
+    });
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-me-listed')),
+      findsOneWidget,
+    );
+
+    await _settle(tester, () async {
+      await w.app.read(chatKeysProvider.notifier).turnOff();
+    });
+    await _settle(tester, () async {
+      await w.app.read(chatKeysProvider.notifier).turnOn();
+    });
+    await _settle(tester, () async {});
+    expect(w.server.numbers, isEmpty);
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-me-listed')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-me-send')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('New chat finds someone by number and opens the chat; '
       'nobody found offers the invite', (WidgetTester tester) async {
     final _World w = await _world(tester, home: const ChatListPage());
