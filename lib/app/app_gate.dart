@@ -6,6 +6,7 @@ import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_service.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
@@ -50,9 +51,19 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
       if (mounted && ref.read(vaultControllerProvider) is VaultUnlocked) {
         ref.read(backupProvider.notifier).unlocked().ignore();
         ref.read(privateProvider.notifier).unlocked().ignore();
-        ref.read(chatKeysProvider.notifier).unlocked().ignore();
+        _chatUnlocked();
       }
     });
+  }
+
+  /// Private chat, when it is on: this phone's keys check in, then
+  /// messages are received while the app is unlocked.
+  void _chatUnlocked() {
+    ref
+        .read(chatKeysProvider.notifier)
+        .unlocked()
+        .whenComplete(() => ref.read(chatServiceProvider.notifier).update())
+        .ignore();
   }
 
   @override
@@ -120,8 +131,9 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
         // The private texts the phone held back meanwhile move into the
         // account's items.
         ref.read(privateProvider.notifier).unlocked().ignore();
-        // Private chat, when it is on: this phone's keys check in.
-        ref.read(chatKeysProvider.notifier).unlocked().ignore();
+        // Private chat, when it is on: this phone's keys check in, and
+        // messages are received.
+        _chatUnlocked();
       }
     });
     ref.listen(currentUserProvider, (_, user) {
@@ -230,6 +242,8 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
       // settings, and texts may have arrived meanwhile.
       ref.invalidate(defaultSmsAppProvider);
       _platform.changes.value++;
+      // Private messages that waited while the app was away.
+      ref.read(chatServiceProvider.notifier).fetch().ignore();
     }
   }
 
