@@ -142,7 +142,13 @@ class ChatMessage {
 /// What the account keeps about one person it chats with.
 @immutable
 class ChatPeer {
-  const ChatPeer({required this.userId, this.identity, this.name, this.read});
+  const ChatPeer({
+    required this.userId,
+    this.identity,
+    this.name,
+    this.read,
+    this.verified = false,
+  });
 
   final String userId;
 
@@ -155,15 +161,21 @@ class ChatPeer {
   /// Everything they sent up to here was read.
   final DateTime? read;
 
+  /// [identity] came with their invite (or was compared), not only from
+  /// the server.
+  final bool verified;
+
   ChatPeer copyWith({
     ZtPublicIdentity? identity,
     String? name,
     DateTime? read,
+    bool? verified,
   }) => ChatPeer(
     userId: userId,
     identity: identity ?? this.identity,
     name: name ?? this.name,
     read: read ?? this.read,
+    verified: verified ?? this.verified,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -172,6 +184,7 @@ class ChatPeer {
     if (identity != null) 'identity': identity!.toJson(),
     'name': ?name,
     if (read != null) 'read': read!.millisecondsSinceEpoch,
+    if (verified) 'verified': true,
   };
 
   static ChatPeer? fromJson(Map<String, Object?>? json) {
@@ -196,6 +209,7 @@ class ChatPeer {
       read: read is num
           ? DateTime.fromMillisecondsSinceEpoch(read.toInt(), isUtc: true)
           : null,
+      verified: identity != null && json['verified'] == true,
     );
   }
 }
@@ -347,10 +361,12 @@ class VaultChatTrust implements ChatTrust {
   @override
   Future<void> remember(String user, ZtPublicIdentity identity) async {
     final ChatPeer known = await history.peer(user) ?? ChatPeer(userId: user);
-    await history.savePeer(known.copyWith(identity: identity));
+    await history.savePeer(known.copyWith(identity: identity, verified: false));
   }
 
-  /// The user compared keys and takes the new one.
-  Future<void> accept(String user, ZtPublicIdentity identity) =>
-      remember(user, identity);
+  /// The user compared keys, or opened their invite, and takes this one.
+  Future<void> accept(String user, ZtPublicIdentity identity) async {
+    final ChatPeer known = await history.peer(user) ?? ChatPeer(userId: user);
+    await history.savePeer(known.copyWith(identity: identity, verified: true));
+  }
 }

@@ -9,6 +9,7 @@ import 'chat_content.dart';
 import 'chat_directory.dart';
 import 'chat_history.dart';
 import 'chat_inbox.dart';
+import 'chat_invite.dart';
 import 'chat_keys_controller.dart';
 import 'chat_messenger.dart';
 import 'chat_platform.dart';
@@ -26,6 +27,33 @@ enum ChatSendOutcome {
 
   /// It is kept as failed, and can be sent again (the reason is on it).
   failed,
+}
+
+/// Why an invite didn't start a chat.
+enum ChatInviteProblem {
+  /// Private chat isn't running here.
+  notRunning,
+
+  /// It is this account's own invite.
+  own,
+
+  /// They have no private chat on (any more).
+  noPrivateChat,
+
+  /// The server's key for them isn't the one in the invite.
+  keysDiffer,
+
+  /// No connection, or anything else.
+  failed,
+}
+
+class ChatInviteException implements Exception {
+  const ChatInviteException(this.problem);
+
+  final ChatInviteProblem problem;
+
+  @override
+  String toString() => 'ChatInviteException(${problem.name})';
 }
 
 @immutable
@@ -373,6 +401,103 @@ class ChatService extends Notifier<ChatServiceState> {
       // See above.
     }
     return ChatSendOutcome.sent;
+  }
+
+  /// The item that holds the name this account goes by in what it shares:
+  /// the same one zt_sharing_ui uses, so it stays one name.
+  static const String sharingNameId = 'zt.sharing-name';
+  static const String sharingNameKind = 'zt.sharing_name';
+
+  /// The name this account last put in an invite (or a shared space).
+  Future<String> myName() async {
+    final ChatHistory? history = _history;
+    if (history == null) return '';
+    final LocalItem? item = await history.store.get(sharingNameId);
+    if (item == null || item.deleted) return '';
+    final Object? name = item.json?['name'];
+    return name is String ? name : '';
+  }
+
+  Future<void> saveMyName(String name) async {
+    final ChatHistory? history = _history;
+    final String clean = ChatInviteLink.cleanName(name) ?? '';
+    if (history == null || clean == await myName()) return;
+    await history.engine.save(sharingNameId, <String, Object?>{
+      'kind': sharingNameKind,
+      'name': clean,
+    });
+  }
+
+  /// This account's invite: anyone who opens it can write to it. Null
+  /// while private chat isn't running (the account's key may not be on
+  /// the list yet, and the invite would lead nowhere).
+  Future<ChatInviteLink?> myInvite({String? name}) async {
+    final ZtIdentity? identity = ref.read(chatIdentityProvider);
+    final String? me = _relay.userId;
+    if (_history == null || identity == null || me == null) return null;
+    return ChatInviteLink(
+      userId: me,
+      fingerprint: await identity.public.fingerprint(),
+      name: name,
+    );
+  }
+
+  /// Opens someone's invite: checks that the key the server has for them
+  /// is the one in the invite, and keeps it as theirs (checked), with the
+  /// name in the invite unless they have one here already. Nothing is
+  /// sent. Throws [ChatInviteException].
+  Future<ChatPeer> acceptInvite(ChatInviteLink link) async {
+    final ChatHistory? history = _history;
+    final ChatMessenger? messenger = _messenger;
+    final String? me = _relay.userId;
+    if (history == null || messenger == null || me == null) {
+      throw const ChatInviteException(ChatInviteProblem.notRunning);
+    }
+    if (link.userId == me) {
+      throw const ChatInviteException(ChatInviteProblem.own);
+    }
+    final ChatPeerKeys? keys;
+    try {
+      keys = await ref.read(chatDirectoryProvider).identityOf(link.userId);
+    } on Object {
+      throw const ChatInviteException(ChatInviteProblem.failed);
+    }
+    if (keys == null || keys.userId != link.userId) {
+      throw const ChatInviteException(ChatInviteProblem.noPrivateChat);
+    }
+    if (!sameBytes(await keys.identity.fingerprint(), link.fingerprint)) {
+      throw const ChatInviteException(ChatInviteProblem.keysDiffer);
+    }
+    if (!identical(history, _history)) {
+      throw const ChatInviteException(ChatInviteProblem.notRunning);
+    }
+    final ChatPeer had =
+        await history.peer(link.userId) ?? ChatPeer(userId: link.userId);
+    final ChatPeer peer = had.copyWith(
+      identity: keys.identity,
+      name: had.name ?? link.name,
+      verified: true,
+    );
+    await history.savePeer(peer);
+    _bump();
+    return peer;
+  }
+
+  /// What [peer] is called here; null clears it.
+  Future<void> rename(String peer, String? name) async {
+    final ChatHistory? history = _history;
+    if (history == null) return;
+    final ChatPeer had = await history.peer(peer) ?? ChatPeer(userId: peer);
+    await history.savePeer(
+      ChatPeer(
+        userId: had.userId,
+        identity: had.identity,
+        name: ChatInviteLink.cleanName(name),
+        read: had.read,
+        verified: had.verified,
+      ),
+    );
+    _bump();
   }
 
   /// The conversation with [peer] was looked at, up to its newest message.

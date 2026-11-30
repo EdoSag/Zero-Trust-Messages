@@ -974,7 +974,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get privateChatIntro =>
-      'הצ\'אט הפרטי מעביר הודעות בין משתמשי Zero-Trust בהצפנה מקצה לקצה, דרך האינטרנט ולא כהודעות SMS, בפרוטוקול Signal. הוא נבנה בשלבים: שיחות כבר עובדות; מציאת אנשים (קישורי הזמנה) תגיע בהמשך.';
+      'הצ\'אט הפרטי מעביר הודעות בין משתמשי Zero-Trust בהצפנה מקצה לקצה, דרך האינטרנט ולא כהודעות SMS, בפרוטוקול Signal. כדי להתחיל צ\'אט, שלחו למישהו את ההזמנה שלכם (קישור או קוד QR), או השתמשו בהזמנה שלו.';
 
   @override
   String get privateChatSwitch => 'צ\'אט פרטי בטלפון הזה';
@@ -1056,7 +1056,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatNoneYetBody =>
-      'צ\'אטים פרטיים עוברים בין אנשים שמשתמשים ב-ZT Messages עם צ\'אט פרטי פעיל. הם עוברים דרך האינטרנט, מוצפנים בטלפון הזה, ורק הטלפונים של האדם השני יכולים לפתוח אותם.';
+      'צ\'אטים פרטיים עוברים בין אנשים שמשתמשים ב-ZT Messages עם צ\'אט פרטי פעיל. כדי להתחיל צ\'אט, הקישו על \"צ\'אט חדש\" ושלחו את ההזמנה שלכם, או השתמשו בהזמנה של מישהו אחר. ההודעות עוברות דרך האינטרנט, מוצפנות בטלפון הזה, ורק הטלפונים של האדם השני יכולים לפתוח אותן.';
 
   @override
   String get chatNeedsNewer =>
@@ -1096,4 +1096,96 @@ class AppL10nHe extends AppL10n {
   String chatYou(String text) {
     return 'אני: $text';
   }
+
+  @override
+  String get chatNewChat => 'צ\'אט חדש';
+
+  @override
+  String get chatMyInvite => 'הצגת ההזמנה שלי';
+
+  @override
+  String get chatMyInviteHint =>
+      'קישור או קוד QR שאחרים משתמשים בו כדי לכתוב לכם באופן פרטי';
+
+  @override
+  String get chatUseInvite => 'שימוש בהזמנה';
+
+  @override
+  String get chatUseInviteHint => 'הדביקו קישור הזמנה שקיבלתם, או סרקו קוד QR.';
+
+  @override
+  String get chatInviteTitle => 'ההזמנה שלי';
+
+  @override
+  String get chatInviteName => 'השם שלכם בהזמנה';
+
+  @override
+  String get chatInviteNameHint => 'לא חובה. מי שפותח את ההזמנה רואה אותו.';
+
+  @override
+  String get chatInviteQr => 'ההזמנה שלכם כקוד QR';
+
+  @override
+  String get chatInviteCopy => 'העתקת הקישור';
+
+  @override
+  String get chatInviteCopied => 'הקישור הועתק';
+
+  @override
+  String get chatInviteSend => 'שליחת הקישור';
+
+  @override
+  String chatInviteMessage(String link) {
+    return 'כתבו לי באופן פרטי ב-ZT Messages: $link';
+  }
+
+  @override
+  String get chatInviteExplain =>
+      'כל מי שפותח את הקישור הזה או סורק את הקוד יכול לכתוב לכם באופן פרטי ב-ZT Messages. הקישור נושא את המפתח של החשבון שלכם, כך שהצ\'אט איתכם נבדק כבר מההודעה הראשונה. שלחו אותו רק למי שאתם רוצים לשמוע ממנו.';
+
+  @override
+  String get chatInviteLink => 'קישור ההזמנה';
+
+  @override
+  String get chatScanQr => 'סריקת קוד QR';
+
+  @override
+  String chatInviteFrom(String name) {
+    return 'הזמנה מ-$name';
+  }
+
+  @override
+  String get chatStartChat => 'התחלת צ\'אט';
+
+  @override
+  String get chatInviteInvalid =>
+      'זו לא הזמנה של ZT Messages. בדקו שהקישור הועתק במלואו.';
+
+  @override
+  String get chatInviteOwn =>
+      'זו ההזמנה שלכם. שלחו אותה למי שאתם רוצים לשוחח איתו.';
+
+  @override
+  String get chatInviteNoChat =>
+      'הצ\'אט הפרטי לא פעיל אצלם כרגע. בקשו מהם להפעיל אותו ב-ZT Messages ונסו שוב.';
+
+  @override
+  String get chatInviteKeysDiffer =>
+      'המפתח שיש לשרת עבורם לא תואם להזמנה הזו, ולכן הצ\'אט לא התחיל. בקשו מהם הזמנה חדשה, אם אפשר פנים אל פנים.';
+
+  @override
+  String get chatInviteFailed =>
+      'לא הצלחנו לבדוק את ההזמנה. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatVerified => 'המפתח נבדק מול ההזמנה שלהם';
+
+  @override
+  String get chatVerifiedEncrypted => 'צ\'אט פרטי · המפתח נבדק';
+
+  @override
+  String get chatRename => 'שם';
+
+  @override
+  String get chatRenameTitle => 'איך לקרוא להם';
 }

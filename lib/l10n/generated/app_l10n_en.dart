@@ -986,7 +986,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get privateChatIntro =>
-      'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps: conversations work now; finding each other (invite links) comes next.';
+      'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. To start one, send someone your invite (a link or QR code), or use theirs.';
 
   @override
   String get privateChatSwitch => 'Private chat on this phone';
@@ -1069,7 +1069,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatNoneYetBody =>
-      'Private chats go between people who use ZT Messages with private chat on. They travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.';
+      'Private chats go between people who use ZT Messages with private chat on. To start one, tap New chat and send your invite, or use someone else\'s. Messages travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.';
 
   @override
   String get chatNeedsNewer =>
@@ -1111,4 +1111,98 @@ class AppL10nEn extends AppL10n {
   String chatYou(String text) {
     return 'You: $text';
   }
+
+  @override
+  String get chatNewChat => 'New chat';
+
+  @override
+  String get chatMyInvite => 'Show my invite';
+
+  @override
+  String get chatMyInviteHint =>
+      'A link or QR code others use to write to you privately';
+
+  @override
+  String get chatUseInvite => 'Use an invite';
+
+  @override
+  String get chatUseInviteHint =>
+      'Paste someone\'s invite link, or scan their QR code.';
+
+  @override
+  String get chatInviteTitle => 'My invite';
+
+  @override
+  String get chatInviteName => 'Your name in the invite';
+
+  @override
+  String get chatInviteNameHint =>
+      'Optional. Whoever opens the invite sees it.';
+
+  @override
+  String get chatInviteQr => 'Your invite as a QR code';
+
+  @override
+  String get chatInviteCopy => 'Copy link';
+
+  @override
+  String get chatInviteCopied => 'Link copied';
+
+  @override
+  String get chatInviteSend => 'Send link';
+
+  @override
+  String chatInviteMessage(String link) {
+    return 'Write to me privately in ZT Messages: $link';
+  }
+
+  @override
+  String get chatInviteExplain =>
+      'Whoever opens this link or scans this code can write to you privately in ZT Messages. It carries your account\'s key, so their chat with you is checked from the first message. Send it only to people you want to hear from.';
+
+  @override
+  String get chatInviteLink => 'Invite link';
+
+  @override
+  String get chatScanQr => 'Scan QR code';
+
+  @override
+  String chatInviteFrom(String name) {
+    return 'Invite from $name';
+  }
+
+  @override
+  String get chatStartChat => 'Start chat';
+
+  @override
+  String get chatInviteInvalid =>
+      'This isn\'t a ZT Messages invite. Check that the whole link was copied.';
+
+  @override
+  String get chatInviteOwn =>
+      'This is your own invite. Send it to the person you want to chat with.';
+
+  @override
+  String get chatInviteNoChat =>
+      'They don\'t have private chat on right now. Ask them to turn it on in ZT Messages, then try again.';
+
+  @override
+  String get chatInviteKeysDiffer =>
+      'The key the server has for them doesn\'t match this invite, so the chat wasn\'t started. Ask them for a new invite, in person if you can.';
+
+  @override
+  String get chatInviteFailed =>
+      'Couldn\'t check the invite. Check the connection and try again.';
+
+  @override
+  String get chatVerified => 'Key checked with their invite';
+
+  @override
+  String get chatVerifiedEncrypted => 'Private chat · key checked';
+
+  @override
+  String get chatRename => 'Name';
+
+  @override
+  String get chatRenameTitle => 'What to call them';
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zerotrust_messages/chat/chat_invite_links.dart';
 
 /// Where the links in account emails lead. Both addresses must be allowed in
 /// Supabase (Authentication > URL Configuration > Redirect URLs:
@@ -27,7 +28,7 @@ abstract final class EmailLinks {
   static StreamSubscription<Uri>? _links;
   static final _used = <String>{};
 
-  /// Starts handling reset links. Call once, after Supabase.initialize.
+  /// Starts handling reset links (and chat invites, see ChatInviteLinks). Call once, after Supabase.initialize.
   /// (Links that carry `?code=` instead, from the default email template,
   /// are handled by supabase_flutter itself.)
   static Future<void> listen() async {
@@ -43,6 +44,8 @@ abstract final class EmailLinks {
   }
 
   static Future<void> _handle(Uri uri) async {
+    // Private-chat invites come the same way.
+    if (ChatInviteLinks.take(uri)) return;
     if (uri.host != 'zerotrust.bz' || !uri.path.startsWith('/auth/')) return;
     // The token is after the # so it never reaches a web server.
     final params = Uri.splitQueryString(uri.fragment);

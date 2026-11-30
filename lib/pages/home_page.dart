@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zerotrust_messages/chat/chat_invite_links.dart';
+import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
@@ -145,10 +147,28 @@ class _HomePageState extends ConsumerState<HomePage> {
             if (!book.inContacts(a)) a,
       ]);
     }, fireImmediately: true);
+    // A private-chat invite opened as a link, now or while locked.
+    ChatInviteLinks.pending.addListener(_inviteArrived);
+    _inviteArrived();
+  }
+
+  void _inviteArrived() {
+    if (ChatInviteLinks.pending.value == null) return;
+    Future<void>.microtask(() {
+      if (!mounted) return;
+      final String? link = ChatInviteLinks.claim();
+      if (link == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatUseInvitePage(initialLink: link),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
+    ChatInviteLinks.pending.removeListener(_inviteArrived);
     _search.dispose();
     super.dispose();
   }

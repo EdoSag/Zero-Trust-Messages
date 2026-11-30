@@ -34,6 +34,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <!-- Scanning a private-chat invite's QR code. Asked only when scanning. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
     <application
         android:supportsRtl="true"
@@ -68,6 +71,13 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="zerotrust.bz" android:pathPrefix="/auth/messages/"/>
+            </intent-filter>
+            <!-- Private-chat invites: https://zerotrust.bz/join/messages#zc1.… (see ChatInviteLinks). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="zerotrust.bz" android:pathPrefix="/join/messages"/>
             </intent-filter>
             <!-- Required for the default Messages app role: write a text to
                  a number another app hands over ("Message" in ZT Phone and
