@@ -1,0 +1,348 @@
+import 'package:flutter/foundation.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
+
+import 'chat_messenger.dart';
+
+/// Where a private message stands.
+enum ChatStatus {
+  /// Written here, on its way.
+  sending,
+
+  /// The relay took it for every phone of the other person.
+  sent,
+
+  /// It couldn't be sent (see [ChatMessage.problem]); it can be sent again.
+  failed,
+
+  /// It came from the other person.
+  received,
+}
+
+/// One private message, as the account's items keep it.
+@immutable
+class ChatMessage {
+  const ChatMessage({
+    required this.peer,
+    required this.id,
+    required this.mine,
+    required this.at,
+    required this.order,
+    required this.status,
+    this.kind = 'text',
+    this.body = '',
+    this.replyTo,
+    this.fromDevice,
+    this.problem,
+    this.keyChanged = false,
+  });
+
+  /// The other person's account.
+  final String peer;
+
+  /// The message's own id (`ChatContent.id`).
+  final String id;
+
+  /// Written by this account (on this phone or another of its phones).
+  final bool mine;
+
+  /// When it was written, by the writer's clock.
+  final DateTime at;
+
+  /// Where it goes in the conversation: when it was written, or when it
+  /// arrived, by this account's clock.
+  final DateTime order;
+  final ChatStatus status;
+
+  /// `text`, or a kind this version can't show.
+  final String kind;
+  final String body;
+  final String? replyTo;
+
+  /// The other person's phone it came from.
+  final int? fromDevice;
+
+  /// Why it couldn't be sent (a [ChatSendProblem] name).
+  final String? problem;
+
+  /// It came from an account key other than the one seen first.
+  final bool keyChanged;
+
+  bool get known => kind == 'text';
+
+  String get itemId => ChatHistory.messageId(peer, id, mine: mine);
+
+  ChatMessage withStatus(ChatStatus status, {String? problem}) => ChatMessage(
+    peer: peer,
+    id: id,
+    mine: mine,
+    at: at,
+    order: order,
+    status: status,
+    kind: kind,
+    body: body,
+    replyTo: replyTo,
+    fromDevice: fromDevice,
+    problem: status == ChatStatus.failed ? problem : null,
+    keyChanged: keyChanged,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.messageKind,
+    'peer': peer,
+    'id': id,
+    'mine': mine,
+    'at': at.millisecondsSinceEpoch,
+    'order': order.millisecondsSinceEpoch,
+    'status': status.name,
+    if (kind != 'text') 'type': kind,
+    if (body.isNotEmpty) 'body': body,
+    'reply': ?replyTo,
+    'device': ?fromDevice,
+    'problem': ?problem,
+    if (keyChanged) 'keyChanged': true,
+  };
+
+  static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(
+    ms is num ? ms.toInt() : 0,
+    isUtc: true,
+  );
+
+  static ChatMessage? fromJson(Map<String, Object?>? json) {
+    if (json == null || json['kind'] != ChatHistory.messageKind) return null;
+    final Object? peer = json['peer'];
+    final Object? id = json['id'];
+    final Object? mine = json['mine'];
+    if (peer is! String || id is! String || mine is! bool) return null;
+    ChatStatus status = mine ? ChatStatus.sent : ChatStatus.received;
+    for (final ChatStatus s in ChatStatus.values) {
+      if (s.name == json['status']) status = s;
+    }
+    final Object? body = json['body'];
+    final Object? type = json['type'];
+    final Object? reply = json['reply'];
+    final Object? device = json['device'];
+    final Object? problem = json['problem'];
+    return ChatMessage(
+      peer: peer,
+      id: id,
+      mine: mine,
+      at: _time(json['at']),
+      order: _time(json['order'] ?? json['at']),
+      status: status,
+      kind: type is String ? type : 'text',
+      body: body is String ? body : '',
+      replyTo: reply is String ? reply : null,
+      fromDevice: device is num ? device.toInt() : null,
+      problem: problem is String ? problem : null,
+      keyChanged: json['keyChanged'] == true,
+    );
+  }
+}
+
+/// What the account keeps about one person it chats with.
+@immutable
+class ChatPeer {
+  const ChatPeer({required this.userId, this.identity, this.name, this.read});
+
+  final String userId;
+
+  /// Their account key as first seen (see [ChatTrust]).
+  final ZtPublicIdentity? identity;
+
+  /// What they are called here, until they are linked to a contact.
+  final String? name;
+
+  /// Everything they sent up to here was read.
+  final DateTime? read;
+
+  ChatPeer copyWith({
+    ZtPublicIdentity? identity,
+    String? name,
+    DateTime? read,
+  }) => ChatPeer(
+    userId: userId,
+    identity: identity ?? this.identity,
+    name: name ?? this.name,
+    read: read ?? this.read,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.peerKind,
+    'peer': userId,
+    if (identity != null) 'identity': identity!.toJson(),
+    'name': ?name,
+    if (read != null) 'read': read!.millisecondsSinceEpoch,
+  };
+
+  static ChatPeer? fromJson(Map<String, Object?>? json) {
+    if (json == null || json['kind'] != ChatHistory.peerKind) return null;
+    final Object? userId = json['peer'];
+    if (userId is! String) return null;
+    ZtPublicIdentity? identity;
+    final Object? id = json['identity'];
+    if (id is Map) {
+      try {
+        identity = ZtPublicIdentity.fromJson(Map<String, dynamic>.from(id));
+      } on Object {
+        identity = null;
+      }
+    }
+    final Object? name = json['name'];
+    final Object? read = json['read'];
+    return ChatPeer(
+      userId: userId,
+      identity: identity,
+      name: name is String && name.isNotEmpty ? name : null,
+      read: read is num
+          ? DateTime.fromMillisecondsSinceEpoch(read.toInt(), isUtc: true)
+          : null,
+    );
+  }
+}
+
+/// A conversation, as the list of them shows it.
+@immutable
+class ChatConversation {
+  const ChatConversation({
+    required this.peer,
+    required this.newest,
+    required this.unread,
+    this.name,
+  });
+
+  final String peer;
+  final String? name;
+  final ChatMessage newest;
+
+  /// Messages from them after the last one read.
+  final int unread;
+}
+
+/// Private conversations in the account's encrypted items, so they reach
+/// the account's other devices (and a new phone) like everything else.
+///
+/// One item per message (`chat-m-<peer>-<o|i>-<id>`), named by who it is
+/// with, whether it was written by this account, and the message's own
+/// id. Every phone of the account receives each message itself and
+/// writes the same item, so the copies agree; a message that comes again
+/// is kept once. The other person can only ever name items of their own
+/// messages in their own conversation.
+///
+/// One item per person (`chat-p-<peer>`): their account key as first
+/// seen, the name they go by here, and how far their messages were read.
+class ChatHistory {
+  ChatHistory({required this.store, required this.engine});
+
+  final LocalItemStore store;
+  final ItemSyncEngine engine;
+
+  static const String messageKind = 'chat-message';
+  static const String peerKind = 'chat-peer';
+
+  static String messageId(String peer, String id, {required bool mine}) =>
+      'chat-m-$peer-${mine ? 'o' : 'i'}-$id';
+
+  static String peerId(String peer) => 'chat-p-$peer';
+
+  Future<Map<String, Object?>?> _json(String itemId) async {
+    final LocalItem? item = await store.get(itemId);
+    if (item == null || item.deleted) return null;
+    return item.json;
+  }
+
+  /// Keeps [message] unless it is there already. False when it was.
+  Future<bool> add(ChatMessage message) async {
+    if (await _json(message.itemId) != null) return false;
+    await engine.save(message.itemId, message.toJson());
+    return true;
+  }
+
+  Future<ChatMessage?> message(String peer, String id, {required bool mine}) =>
+      _json(messageId(peer, id, mine: mine)).then(ChatMessage.fromJson);
+
+  /// Writes [message] over what is there.
+  Future<void> put(ChatMessage message) =>
+      engine.save(message.itemId, message.toJson());
+
+  Future<List<ChatMessage>> _all() async => <ChatMessage>[
+    for (final LocalItem item in await store.all())
+      if (!item.deleted) ?ChatMessage.fromJson(item.json),
+  ];
+
+  static int _byOrder(ChatMessage a, ChatMessage b) {
+    final int c = a.order.compareTo(b.order);
+    return c != 0 ? c : a.id.compareTo(b.id);
+  }
+
+  /// The conversation with [peer], oldest first.
+  Future<List<ChatMessage>> messages(String peer) async => <ChatMessage>[
+    for (final ChatMessage m in await _all())
+      if (m.peer == peer) m,
+  ]..sort(_byOrder);
+
+  /// Every conversation, newest first.
+  Future<List<ChatConversation>> conversations() async {
+    final Map<String, List<ChatMessage>> byPeer = <String, List<ChatMessage>>{};
+    for (final ChatMessage m in await _all()) {
+      (byPeer[m.peer] ??= <ChatMessage>[]).add(m);
+    }
+    final List<ChatConversation> out = <ChatConversation>[];
+    for (final MapEntry<String, List<ChatMessage>> e in byPeer.entries) {
+      e.value.sort(_byOrder);
+      final ChatPeer? p = await peer(e.key);
+      final DateTime? read = p?.read;
+      out.add(
+        ChatConversation(
+          peer: e.key,
+          name: p?.name,
+          newest: e.value.last,
+          unread: e.value
+              .where(
+                (ChatMessage m) =>
+                    !m.mine && (read == null || m.order.isAfter(read)),
+              )
+              .length,
+        ),
+      );
+    }
+    return out..sort(
+      (ChatConversation a, ChatConversation b) => _byOrder(b.newest, a.newest),
+    );
+  }
+
+  Future<ChatPeer?> peer(String userId) =>
+      _json(peerId(userId)).then(ChatPeer.fromJson);
+
+  Future<void> savePeer(ChatPeer peer) =>
+      engine.save(peerId(peer.userId), peer.toJson());
+
+  /// Everything [peer] sent up to [upTo] was read.
+  Future<void> markRead(String peer, DateTime upTo) async {
+    final ChatPeer known = await this.peer(peer) ?? ChatPeer(userId: peer);
+    final DateTime? read = known.read;
+    if (read != null && !upTo.isAfter(read)) return;
+    await savePeer(known.copyWith(read: upTo));
+  }
+}
+
+/// [ChatTrust] in the account's items: the account key first seen for a
+/// person is kept with them, on every device of the account.
+class VaultChatTrust implements ChatTrust {
+  VaultChatTrust(this.history);
+
+  final ChatHistory history;
+
+  @override
+  Future<ZtPublicIdentity?> seen(String user) async =>
+      (await history.peer(user))?.identity;
+
+  @override
+  Future<void> remember(String user, ZtPublicIdentity identity) async {
+    final ChatPeer known = await history.peer(user) ?? ChatPeer(userId: user);
+    await history.savePeer(known.copyWith(identity: identity));
+  }
+
+  /// The user compared keys and takes the new one.
+  Future<void> accept(String user, ZtPublicIdentity identity) =>
+      remember(user, identity);
+}

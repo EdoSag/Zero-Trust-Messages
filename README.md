@@ -317,6 +317,25 @@ Texting (SMS), nothing else yet.
     opened text is kept sealed on the phone until the app has stored it
     and the relay deleted the message (at most 30 days), so a message
     whose storing failed opens again instead of being lost.
+- **Private chat, fourth step: conversations kept in the account (no
+  screens yet).** `lib/chat/chat_service.dart`, `chat_history.dart`,
+  `chat_content.dart`:
+  - While the app is unlocked and private chat is on, the phone listens
+    to the relay, opens what arrives and keeps it; it also looks when
+    the app comes back to the front.
+  - Each message is one encrypted item of the account
+    (`chat-m-<person>-<o|i>-<id>`), so it reaches the account's other
+    devices and a new phone. Every phone of the account receives each
+    message itself and writes the same item; a message that comes again
+    is kept once. One item per person (`chat-p-<person>`) holds their
+    account key as first seen, their name here, and how far their
+    messages were read.
+  - What a message carries is a small versioned object: its own id, when
+    it was written, the text, and what it answers. A kind this version
+    doesn't know is kept and shown as such later.
+  - A message is kept as "sending" at once, then "sent", or "failed" with
+    the reason; a failed one can be sent again under the same id. What
+    is sent is copied to the account's other phones.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -337,17 +356,16 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** can't send or read a message in the app yet: its
-  keys, the relay and the sealing are there (above). Next come the
-  conversations themselves (kept in the vault, with the remembered
-  account keys, which live only while the app runs for now), waking a
-  closed app when a message waits (without Google's push service),
-  comparing keys with a person, and finding each other.
+- **Private chat** has no screens yet: its keys, the relay, the sealing
+  and the conversations are there (above). Next come the chat screens,
+  invite links to start a chat, waking a closed app when a message
+  waits (without Google's push service), comparing keys with a person,
+  receipts, reactions, replies, editing and deleting.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   until the sender looks the person up again (within the hour), its
-  messages to that phone can't be opened there. The conversations step
-  adds a "couldn't open, start over" note that closes this.
+  messages to that phone can't be opened there. A later step adds a
+  "couldn't open, start over" note that closes this.
 - The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
   Signal's library inside the built app haven't run on a phone yet. The
   keys themselves are tested with the real library on the build machine.

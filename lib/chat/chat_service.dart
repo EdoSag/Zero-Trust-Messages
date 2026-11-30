@@ -1,0 +1,365 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zerotrust_messages/backup/backup_controller.dart';
+
+import 'chat_content.dart';
+import 'chat_directory.dart';
+import 'chat_history.dart';
+import 'chat_inbox.dart';
+import 'chat_keys_controller.dart';
+import 'chat_messenger.dart';
+import 'chat_platform.dart';
+import 'chat_relay.dart';
+
+/// How a send ended, for the screen that asked.
+enum ChatSendOutcome {
+  sent,
+
+  /// Private chat isn't running here (off, locked, or not set up).
+  notRunning,
+
+  /// The text is empty or too long.
+  badText,
+
+  /// It is kept as failed, and can be sent again (the reason is on it).
+  failed,
+}
+
+@immutable
+class ChatServiceState {
+  const ChatServiceState({this.running = false, this.version = 0});
+
+  /// Messages are being received (the app is unlocked and chat is on).
+  final bool running;
+
+  /// Rises whenever a message was added or changed, for open screens to
+  /// read again.
+  final int version;
+
+  ChatServiceState copyWith({bool? running, int? version}) => ChatServiceState(
+    running: running ?? this.running,
+    version: version ?? this.version,
+  );
+}
+
+final NotifierProvider<ChatService, ChatServiceState> chatServiceProvider =
+    NotifierProvider<ChatService, ChatServiceState>(ChatService.new);
+
+/// How long after a change the account's items are sent.
+final Provider<Duration> chatSyncDelayProvider = Provider<Duration>(
+  (Ref ref) => const Duration(seconds: 2),
+);
+
+/// Private conversations while the app is unlocked and private chat is on
+/// for this phone: takes what arrives off the relay, opens it and keeps
+/// it in the account's items ([ChatHistory]); sends, and copies what is
+/// sent to this account's other phones.
+class ChatService extends Notifier<ChatServiceState> {
+  ChatHistory? _history;
+  ChatMessenger? _messenger;
+  ChatInbox? _inbox;
+  int? _deviceId;
+  Future<void> _sends = Future<void>.value();
+  Future<void> _turns = Future<void>.value();
+  Timer? _syncSoon;
+  StreamSubscription<Set<String>>? _itemChanges;
+
+  ChatRelay get _relay => ref.read(chatRelayProvider);
+  DateTime get _now => ref.read(chatClockProvider)();
+
+  @override
+  ChatServiceState build() {
+    ref.listen<ChatKeysState>(chatKeysProvider, (_, _) => _changed());
+    ref.listen<Object?>(chatIdentityProvider, (_, _) => _changed());
+    ref.onDispose(() {
+      _syncSoon?.cancel();
+      _itemChanges?.cancel();
+      final ChatInbox? inbox = _inbox;
+      _inbox = null;
+      inbox?.stop().ignore();
+    });
+    return const ChatServiceState();
+  }
+
+  /// The conversations, once running.
+  ChatHistory? get history => _history;
+
+  void _changed() {
+    _turns = _turns.then((_) => _update()).catchError((Object _) {});
+  }
+
+  /// Starts or stops receiving to match the keys and the lock. The app
+  /// calls it after unlocking; it also follows changes on its own.
+  Future<void> update() {
+    _changed();
+    return _turns;
+  }
+
+  Future<void> _update() async {
+    final ChatKeysState keys = ref.read(chatKeysProvider);
+    final bool unlocked = ref.read(chatIdentityProvider) != null;
+    final int? deviceId = keys.deviceId;
+    if (keys.on && keys.listed && deviceId != null && unlocked) {
+      await _start(deviceId);
+    } else {
+      await _stop();
+    }
+  }
+
+  Future<void> _start(int deviceId) async {
+    final BackupVault? vault;
+    try {
+      vault = await ref.read(backupVaultProvider.future);
+    } on Object {
+      return;
+    }
+    if (vault == null) return;
+    if (_inbox != null &&
+        _deviceId == deviceId &&
+        identical(_history?.engine, vault.engine)) {
+      return;
+    }
+    await _stop();
+    final ChatHistory history = ChatHistory(
+      store: vault.store,
+      engine: vault.engine,
+    );
+    final ChatMessenger messenger = ChatMessenger(
+      platform: ref.read(chatPlatformProvider),
+      directory: ref.read(chatDirectoryProvider),
+      relay: _relay,
+      trust: VaultChatTrust(history),
+      now: () => _now,
+    );
+    final ChatInbox inbox = ChatInbox(
+      _relay,
+      deviceId: deviceId,
+      handle: _arrived,
+      onTaken: messenger.stored,
+    );
+    _history = history;
+    _messenger = messenger;
+    _inbox = inbox;
+    _deviceId = deviceId;
+    final LocalItemStore store = vault.store;
+    if (store is ZtLocalStore) {
+      // Messages another device of the account kept, after a sync.
+      _itemChanges = store.changes.listen((Set<String> ids) {
+        if (ids.any((String id) => id.startsWith('chat-'))) {
+          state = state.copyWith(version: state.version + 1);
+        }
+      });
+    }
+    state = state.copyWith(running: true, version: state.version + 1);
+    await inbox.start();
+  }
+
+  Future<void> _stop() async {
+    final ChatInbox? inbox = _inbox;
+    _inbox = null;
+    _messenger = null;
+    _history = null;
+    _deviceId = null;
+    await _itemChanges?.cancel();
+    _itemChanges = null;
+    if (inbox != null) await inbox.stop();
+    if (state.running) state = state.copyWith(running: false);
+  }
+
+  /// Fetches what waits now (the app was opened, or woken).
+  Future<void> fetch() async {
+    final ChatInbox? inbox = _inbox;
+    if (inbox == null) return;
+    try {
+      await inbox.drain();
+    } on Object {
+      // Comes on the next ring or fetch.
+    }
+  }
+
+  void _bump() {
+    state = state.copyWith(version: state.version + 1);
+    _syncSoon?.cancel();
+    _syncSoon = Timer(ref.read(chatSyncDelayProvider), () {
+      _syncNow().ignore();
+    });
+  }
+
+  Future<void> _syncNow() async {
+    final BackupVault? vault = await ref.read(backupVaultProvider.future);
+    await vault?.engine.sync();
+  }
+
+  /// One message from the relay: opened, and kept. Throws when it can't
+  /// be kept now, so it stays on the relay.
+  Future<void> _arrived(ChatIncoming incoming) async {
+    final ChatMessenger? messenger = _messenger;
+    final ChatHistory? history = _history;
+    final String? me = _relay.userId;
+    if (messenger == null || history == null || me == null) {
+      throw StateError('not running');
+    }
+    final ChatReceived? opened = await messenger.open(incoming);
+    if (opened == null) return;
+    final ChatContent? content = ChatContent.decode(opened.plain);
+    // Not a message at all (a broken or hostile sender): nothing to keep.
+    if (content == null) return;
+    final bool mine = opened.fromUser == me;
+    final String? peer = mine ? content.to : opened.fromUser;
+    // A copy from one's own phone must say whom it was for.
+    if (peer == null || peer == me) return;
+    final bool added = await history.add(
+      ChatMessage(
+        peer: peer,
+        id: content.id,
+        mine: mine,
+        at: content.sentAt,
+        // In the order this phone got them, by its own clock, like what
+        // it sends: the other side's clock may be off.
+        order: mine ? content.sentAt : _now.toUtc(),
+        status: mine ? ChatStatus.sent : ChatStatus.received,
+        kind: content.kind,
+        body: content.body,
+        replyTo: content.replyTo,
+        fromDevice: mine ? null : opened.fromDevice,
+        keyChanged: !mine && opened.identityChanged,
+      ),
+    );
+    if (!added && mine) {
+      // This phone's own copy of a message another phone of the account
+      // sent, which may still say "sending" here after a sync.
+      final ChatMessage? had = await history.message(
+        peer,
+        content.id,
+        mine: true,
+      );
+      if (had != null && had.status != ChatStatus.sent) {
+        await history.put(had.withStatus(ChatStatus.sent));
+      }
+    }
+    _bump();
+  }
+
+  /// Sends [text] to [peer]. The message is kept at once (as "sending"),
+  /// so it shows before it went; a failure stays on it.
+  Future<ChatSendOutcome> send(
+    String peer,
+    String text, {
+    String? replyTo,
+  }) async {
+    final ChatHistory? history = _history;
+    final String body = text.trim();
+    if (history == null || _messenger == null) {
+      return ChatSendOutcome.notRunning;
+    }
+    if (body.isEmpty || body.length > ChatContent.maxBody) {
+      return ChatSendOutcome.badText;
+    }
+    final DateTime now = _now.toUtc();
+    final ChatContent content = ChatContent.text(
+      body,
+      sentAt: now,
+      replyTo: replyTo,
+    );
+    final ChatMessage message = ChatMessage(
+      peer: peer,
+      id: content.id,
+      mine: true,
+      at: now,
+      order: now,
+      status: ChatStatus.sending,
+      body: body,
+      replyTo: replyTo,
+    );
+    await history.put(message);
+    _bump();
+    return _queue(() => _deliver(history, message, content));
+  }
+
+  /// Sends a message that failed again, under the same id.
+  Future<ChatSendOutcome> resend(String peer, String id) async {
+    final ChatHistory? history = _history;
+    if (history == null || _messenger == null) {
+      return ChatSendOutcome.notRunning;
+    }
+    final ChatMessage? had = await history.message(peer, id, mine: true);
+    if (had == null || had.status == ChatStatus.sent || !had.known) {
+      return ChatSendOutcome.badText;
+    }
+    final ChatMessage message = had.withStatus(ChatStatus.sending);
+    await history.put(message);
+    _bump();
+    return _queue(
+      () => _deliver(
+        history,
+        message,
+        ChatContent(
+          id: had.id,
+          sentAt: had.at,
+          kind: ChatContent.textKind,
+          body: had.body,
+          replyTo: had.replyTo,
+        ),
+      ),
+    );
+  }
+
+  /// One send at a time: conversations with a phone are started in turn.
+  Future<ChatSendOutcome> _queue(Future<ChatSendOutcome> Function() work) {
+    final Future<ChatSendOutcome> run = _sends.then((_) => work());
+    _sends = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<ChatSendOutcome> _deliver(
+    ChatHistory history,
+    ChatMessage message,
+    ChatContent content,
+  ) async {
+    final ChatMessenger? messenger = _messenger;
+    final String? me = _relay.userId;
+    if (messenger == null || me == null || !identical(history, _history)) {
+      await history.put(
+        message.withStatus(
+          ChatStatus.failed,
+          problem: ChatSendProblem.notOn.name,
+        ),
+      );
+      _bump();
+      return ChatSendOutcome.failed;
+    }
+    try {
+      await messenger.send(message.peer, content.encode());
+    } on ChatSendException catch (e) {
+      await history.put(
+        message.withStatus(ChatStatus.failed, problem: e.problem.name),
+      );
+      _bump();
+      return ChatSendOutcome.failed;
+    }
+    await history.put(message.withStatus(ChatStatus.sent));
+    _bump();
+    // A copy for this account's other phones. When it can't go, they
+    // still get the message through the account's items.
+    try {
+      await messenger.send(me, content.copyFor(message.peer).encode());
+    } on ChatSendException {
+      // See above.
+    }
+    return ChatSendOutcome.sent;
+  }
+
+  /// The conversation with [peer] was looked at, up to its newest message.
+  Future<void> markRead(String peer) async {
+    final ChatHistory? history = _history;
+    if (history == null) return;
+    final List<ChatMessage> all = await history.messages(peer);
+    final Iterable<ChatMessage> theirs = all.where((ChatMessage m) => !m.mine);
+    if (theirs.isEmpty) return;
+    await history.markRead(peer, theirs.last.order);
+    _bump();
+  }
+}
