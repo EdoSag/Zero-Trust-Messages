@@ -465,6 +465,8 @@ class FakeChatDirectory implements ChatDirectory {
     _mine.remove(deviceId);
     if (_mine.isEmpty) {
       server.accounts.remove(userId);
+      // The number listing goes with the account row (on delete cascade).
+      server.numbers.removeWhere((_, String u) => u == userId);
       server.devices.remove(userId);
     }
   }
