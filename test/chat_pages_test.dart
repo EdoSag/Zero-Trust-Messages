@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:zerotrust_messages/chat/chat_find_pages.dart';
+import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
@@ -10,6 +12,7 @@ import 'package:zerotrust_messages/chat/chat_service.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
+import 'support/fake_chat_finder.dart';
 import 'support/fake_sms_platform.dart';
 import 'support/fake_sync_backend.dart';
 
@@ -368,5 +371,133 @@ void main() {
     });
     expect(find.textContaining('This is your own invite'), findsOneWidget);
     expect(find.byType(ChatUseInvitePage), findsOneWidget);
+  });
+
+  testWidgets('find me by my number: a code proves it, Stop deletes it', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatFindMePage());
+    await _settle(tester, () async {});
+    expect(find.text('Let people find me by my number'), findsOneWidget);
+    expect(find.textContaining('Twilio'), findsOneWidget);
+    // The SIM's number is offered; codes go to Israel only.
+    expect(find.text('+15550100'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-me-send')));
+    await _settle(tester, () async {});
+    expect(find.text('Codes go to Israeli numbers only, for now.'), findsOne);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-me-number')),
+      '050-123-4567',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-me-send')));
+    await _settle(tester, () async {});
+    expect(w.alice.finder.sent, <String>['+972501234567']);
+    expect(find.textContaining('+972501234567'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-me-code')),
+      '000000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-me-check')));
+    await _settle(tester, () async {});
+    expect(find.textContaining('That code is wrong'), findsOneWidget);
+    expect(w.server.numbers, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-me-code')),
+      FakeChatFinder.code,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-me-check')));
+    await _settle(tester, () async {});
+    expect(w.server.numbers, <String, String>{'+972501234567': _alice});
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-me-listed')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('chat-find-error')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-me-stop')));
+    await _settle(tester, () async {});
+    expect(w.server.numbers, isEmpty);
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-me-send')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('New chat finds someone by number and opens the chat; '
+      'nobody found offers the invite', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const ChatListPage());
+    await tester.runAsync(() async {
+      await w.bob.parts.finder.sendCode('+972521112222');
+      await w.bob.parts.finder.checkCode('+972521112222', FakeChatFinder.code);
+    });
+    await tester.tap(find.byKey(const ValueKey<String>('chat-new')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Find by phone number'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-number')),
+      '0530000000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-number-go')));
+    await _settle(tester, () async {});
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-none')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-find-invite')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-number')),
+      'not a number',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-number-go')));
+    await _settle(tester, () async {});
+    expect(find.text("That doesn't look like a phone number."), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-number')),
+      '052-111-2222',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-number-go')));
+    await _settle(tester, () async {});
+    await _settle(tester, () async {});
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+    expect(find.text('+972521112222'), findsOneWidget);
+    final ChatPeer? peer = await tester.runAsync<ChatPeer?>(
+      () => w.service.history!.peer(_bob),
+    );
+    expect(peer?.name, '+972521112222');
+    expect(peer?.verified, isFalse);
+  });
+
+  testWidgets('find by number says when the server is not set up', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatFindNumberPage());
+    w.alice.finder.failing = ChatFindProblem.notSetUp;
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-find-number')),
+      '0521112222',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-find-number-go')));
+    await _settle(tester, () async {});
+    expect(
+      find.text("Finding people by number isn't set up on the server yet."),
+      findsOneWidget,
+    );
   });
 }

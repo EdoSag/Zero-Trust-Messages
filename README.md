@@ -359,6 +359,24 @@ Texting (SMS), nothing else yet.
   people write to you; it also settles a key that changed. The part
   after `#` never reaches a server. The name is kept in the same
   synced item as the name for shared spaces.
+- **Finding people by number** (opt-in; `lib/chat/chat_finder.dart`,
+  `chat_find_pages.dart`, edge function `supabase/functions/chat-find`,
+  `supabase/migrations/20261130090000_chat_numbers.sql`). "Let people
+  find me by my number" on the private chat settings texts a one-time
+  code (Twilio Verify, Israeli numbers only for now, 3 codes a day) and,
+  on the right code, keeps HMAC-SHA256(server secret, SHA-256(number))
+  with the account: never the number. "Find by phone number" under New
+  chat sends SHA-256 of the number typed; the server adds its secret and
+  answers with the account, at most 200 numbers a day. A chat found this
+  way isn't "key checked": only an invite checks the key. Stopping
+  deletes the row, and so does turning private chat off. The screen
+  says plainly what this protects and what it doesn't (numbers are few,
+  so anyone holding the server secret could work them back out; Twilio
+  sees the number it texts). Setting it up: run the migration, deploy
+  `chat-find`, and add the secrets `TWILIO_ACCOUNT_SID`,
+  `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`,
+  `TWILIO_VERIFY_SERVICE_SID` and `CHAT_NUMBER_PEPPER` (a long random
+  string, never changed). Until then both screens say it isn't set up.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -379,8 +397,8 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** starts only from an invite: finding people by
-  number, and matching ZT Contacts, come next. Then waking a closed app
+- **Private chat** starts from an invite or a number; matching ZT
+  Contacts comes next. Then waking a closed app
   when a message waits (without Google's push service), notifications for
   private messages, comparing keys with a person, receipts, typing,
   reactions, replies, editing and deleting.

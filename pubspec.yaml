@@ -1,7 +1,7 @@
 name: zerotrust_messages
 description: "Zero-Trust Messages: private texting for Android, with names from your encrypted ZT Contacts."
 publish_to: none
-version: 0.15.0+19
+version: 0.16.0+20
 
 environment:
   sdk: ^3.9.0
@@ -37,6 +37,8 @@ dependencies:
   qr_flutter: ^4.1.0
   qr_code_scanner_plus: ">=2.1.2 <2.2.0"
   share_plus: ^13.3.1
+  # SHA-256 of a phone number, to look people up by number.
+  crypto: ^3.0.6
 
 dev_dependencies:
   # Release checks every Zero-Trust app runs in CI (keys, sync, sign-in, app

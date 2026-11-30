@@ -2058,6 +2058,150 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'What to call them'**
   String get chatRenameTitle;
+
+  /// No description provided for @chatFindMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people find me by my number'**
+  String get chatFindMe;
+
+  /// No description provided for @chatFindMeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On: people who have your number can start a private chat'**
+  String get chatFindMeOn;
+
+  /// No description provided for @chatFindMeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: only people with your invite can find you'**
+  String get chatFindMeOff;
+
+  /// No description provided for @chatFindMeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this on so people who already have your phone number can find you in private chat, without an invite. We text you a one-time code to check the number is yours.'**
+  String get chatFindMeIntro;
+
+  /// No description provided for @chatFindMeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get chatFindMeNumber;
+
+  /// No description provided for @chatFindMeSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Text me a code'**
+  String get chatFindMeSend;
+
+  /// No description provided for @chatFindMeCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We texted a code to {number}. It works for 10 minutes.'**
+  String chatFindMeCodeSent(String number);
+
+  /// No description provided for @chatFindMeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get chatFindMeCode;
+
+  /// No description provided for @chatFindMeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the code'**
+  String get chatFindMeCheck;
+
+  /// No description provided for @chatFindMeOtherNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another number'**
+  String get chatFindMeOtherNumber;
+
+  /// No description provided for @chatFindMeListed.
+  ///
+  /// In en, this message translates to:
+  /// **'People who have your number can find you in private chat. Your messages stay end-to-end encrypted either way.'**
+  String get chatFindMeListed;
+
+  /// No description provided for @chatFindMeStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and delete my number'**
+  String get chatFindMeStop;
+
+  /// No description provided for @chatFindMeLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.'**
+  String get chatFindMeLimits;
+
+  /// No description provided for @chatFindNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Find by phone number'**
+  String get chatFindNumber;
+
+  /// No description provided for @chatFindNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For people who let others find them by number'**
+  String get chatFindNumberHint;
+
+  /// No description provided for @chatFindNumberIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.'**
+  String get chatFindNumberIntro;
+
+  /// No description provided for @chatFindNumberGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get chatFindNumberGo;
+
+  /// No description provided for @chatFindNumberNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody with that number lets others find them yet. Send them your invite instead.'**
+  String get chatFindNumberNone;
+
+  /// No description provided for @chatFindNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding people by number isn\'t set up on the server yet.'**
+  String get chatFindNotSetUp;
+
+  /// No description provided for @chatFindBadNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a phone number.'**
+  String get chatFindBadNumber;
+
+  /// No description provided for @chatFindNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes go to Israeli numbers only, for now.'**
+  String get chatFindNotAllowed;
+
+  /// No description provided for @chatFindTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s today\'s limit. Try again tomorrow.'**
+  String get chatFindTooMany;
+
+  /// No description provided for @chatFindWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is wrong or ran out. Check it, or ask for a new one.'**
+  String get chatFindWrongCode;
+
+  /// No description provided for @chatFindFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check the connection and try again.'**
+  String get chatFindFailed;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

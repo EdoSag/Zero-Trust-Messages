@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
+import 'chat_find_pages.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_pages.dart';
@@ -51,6 +52,13 @@ Future<void> showNewChatSheet(BuildContext context) =>
                 title: Text(l.chatUseInvite),
                 subtitle: Text(l.chatUseInviteHint),
                 onTap: () => open(const ChatUseInvitePage()),
+              ),
+              ListTile(
+                key: const ValueKey<String>('chat-find-by-number'),
+                leading: const Icon(Icons.dialpad),
+                title: Text(l.chatFindNumber),
+                subtitle: Text(l.chatFindNumberHint),
+                onTap: () => open(const ChatFindNumberPage()),
               ),
               const SizedBox(height: 8),
             ],
