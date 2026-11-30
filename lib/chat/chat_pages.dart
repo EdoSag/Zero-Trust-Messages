@@ -6,6 +6,8 @@ import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
 import 'chat_history.dart';
+import 'chat_invite.dart';
+import 'chat_invite_pages.dart';
 import 'chat_keys_controller.dart';
 import 'chat_service.dart';
 
@@ -29,6 +31,17 @@ final chatMessagesProvider = FutureProvider.autoDispose
           .history;
       return await history?.messages(peer) ?? <ChatMessage>[];
     });
+
+/// What the account keeps about one person: their name here, and whether
+/// their key was checked.
+final chatPeerProvider = FutureProvider.autoDispose.family<ChatPeer?, String>((
+  Ref ref,
+  String peer,
+) async {
+  ref.watch(chatServiceProvider.select((ChatServiceState s) => s.version));
+  final ChatHistory? history = ref.read(chatServiceProvider.notifier).history;
+  return history?.peer(peer);
+});
 
 /// What a person is called in private chat until they are linked to a
 /// contact: the name they go by here, or "ZT user" and the start of
@@ -102,6 +115,14 @@ class ChatListPage extends ConsumerWidget {
     final List<ChatConversation> list = all.value ?? <ChatConversation>[];
     return Scaffold(
       appBar: AppBar(title: Text(l.privateChats)),
+      floatingActionButton: running
+          ? FloatingActionButton.extended(
+              key: const ValueKey<String>('chat-new'),
+              onPressed: () => showNewChatSheet(context),
+              icon: const Icon(Icons.add_comment_outlined),
+              label: Text(l.chatNewChat),
+            )
+          : null,
       body: !running
           ? _Empty(title: l.privateChats, body: l.chatNotRunning)
           : list.isEmpty
@@ -275,6 +296,15 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     }
   }
 
+  Future<void> _rename(String? current) async {
+    final String? name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(initial: current ?? ''),
+    );
+    if (name == null || !mounted) return;
+    await ref.read(chatServiceProvider.notifier).rename(widget.peer, name);
+  }
+
   /// What arrived was looked at: it no longer counts as unread.
   void _markRead(List<ChatMessage> messages) {
     final int theirs = messages.where((ChatMessage m) => !m.mine).length;
@@ -298,9 +328,25 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     final List<ChatMessage> messages =
         ref.watch(chatMessagesProvider(widget.peer)).value ?? <ChatMessage>[];
     if (running) _markRead(messages);
-    final String name = chatName(l, widget.peer, widget.name);
+    final AsyncValue<ChatPeer?> about = ref.watch(
+      chatPeerProvider(widget.peer),
+    );
+    final ChatPeer? peer = about.value;
+    // Their record, once there is one (a name cleared there stays cleared).
+    final String? called = peer != null ? peer.name : widget.name;
+    final String name = chatName(l, widget.peer, called);
+    final bool verified = peer?.verified ?? false;
     return Scaffold(
       appBar: AppBar(
+        actions: <Widget>[
+          if (running)
+            IconButton(
+              key: const ValueKey<String>('chat-rename'),
+              tooltip: l.chatRename,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _rename(called),
+            ),
+        ],
         title: Row(
           children: <Widget>[
             Flexible(
@@ -312,14 +358,20 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(
-                        Icons.lock,
+                        verified ? Icons.verified_user : Icons.lock,
+                        key: ValueKey<String>(
+                          verified ? 'chat-verified' : 'chat-lock',
+                        ),
                         size: 12,
                         color: theme.colorScheme.tertiary,
+                        semanticLabel: verified ? l.chatVerified : null,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          l.privateChatEncrypted,
+                          verified
+                              ? l.chatVerifiedEncrypted
+                              : l.privateChatEncrypted,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall,
@@ -376,6 +428,54 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppL10n l = context.l10n;
+    return AlertDialog(
+      title: Text(l.chatRenameTitle),
+      content: TextField(
+        key: const ValueKey<String>('chat-rename-field'),
+        controller: _name,
+        autofocus: true,
+        maxLength: ChatInviteLink.maxName,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (String v) => Navigator.of(context).pop(v),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.cancel),
+        ),
+        TextButton(
+          key: const ValueKey<String>('chat-rename-save'),
+          onPressed: () => Navigator.of(context).pop(_name.text),
+          child: Text(l.save),
+        ),
+      ],
     );
   }
 }

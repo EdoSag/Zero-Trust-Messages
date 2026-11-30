@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
+import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
@@ -228,5 +230,143 @@ void main() {
       Directionality.of(tester.element(find.text('הודעה פרטית'))),
       TextDirection.rtl,
     );
+  });
+
+  testWidgets('New chat shows my invite, with my name in it', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatListPage());
+    await _settle(tester, () => w.service.saveMyName('Alice'));
+    await tester.tap(find.byKey(const ValueKey<String>('chat-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('Show my invite'), findsOneWidget);
+    expect(find.text('Use an invite'), findsOneWidget);
+    await tester.tap(find.text('Show my invite'));
+    await _settle(tester, () async {});
+    await _settle(tester, () async {});
+
+    expect(find.text('My invite'), findsOneWidget);
+    expect(find.text('Alice'), findsOneWidget);
+    expect(
+      tester
+          .widget<QrImageView>(
+            find.byKey(const ValueKey<String>('chat-invite-qr')),
+          )
+          .semanticsLabel,
+      'Your invite as a QR code',
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-invite-copy')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-invite-send')),
+      findsOneWidget,
+    );
+    // Copy and Send sit side by side, under the code.
+    final Offset copy = tester.getCenter(
+      find.byKey(const ValueKey<String>('chat-invite-copy')),
+    );
+    final Offset send = tester.getCenter(
+      find.byKey(const ValueKey<String>('chat-invite-send')),
+    );
+    expect(copy.dy, send.dy);
+    expect(
+      copy.dy,
+      greaterThan(
+        tester
+            .getBottomLeft(find.byKey(const ValueKey<String>('chat-invite-qr')))
+            .dy,
+      ),
+    );
+  });
+
+  testWidgets('an invite opened as a link starts a checked chat, which can '
+      'be renamed', (WidgetTester tester) async {
+    late final String link;
+    final _World w = await _world(tester, home: const SizedBox());
+    await tester.runAsync(() async {
+      link = (await w.bob.service.myInvite(name: 'Bob')).toString();
+    });
+    final NavigatorState nav = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatUseInvitePage(initialLink: link),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Invite from Bob'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-invite-start')));
+    await _settle(tester, () async {
+      await pumpEventQueue();
+    });
+    await _settle(tester, () async {});
+    // The conversation, under the invite's name, with its key checked.
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('chat-verified')), findsOneWidget);
+    expect(find.text('Private chat · key checked'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('message-box')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-rename-field')),
+      'Bobby',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-rename-save')));
+    await _settle(tester, () async {
+      await pumpEventQueue();
+    });
+    await _settle(tester, () async {});
+    expect(find.text('Bobby'), findsOneWidget);
+    final ChatPeer peer = (await tester.runAsync<ChatPeer?>(
+      () => w.service.history!.peer(_bob),
+    ))!;
+    expect(peer.name, 'Bobby');
+    expect(peer.verified, isTrue);
+  });
+
+  testWidgets('a broken or own invite says why, and starts nothing', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatUseInvitePage());
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-invite-link')),
+      'https://zerotrust.bz/join/messages#zc1.cut',
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey<String>('chat-invite-from')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-invite-start')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining("This isn't a ZT Messages invite"),
+      findsOneWidget,
+    );
+
+    late final String own;
+    await tester.runAsync(() async {
+      own = (await w.service.myInvite()).toString();
+    });
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-invite-link')),
+      own,
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey<String>('chat-invite-error')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-invite-start')));
+    await _settle(tester, () async {
+      await pumpEventQueue();
+    });
+    expect(find.textContaining('This is your own invite'), findsOneWidget);
+    expect(find.byType(ChatUseInvitePage), findsOneWidget);
   });
 }

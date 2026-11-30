@@ -343,8 +343,22 @@ Texting (SMS), nothing else yet.
   message that wasn't sent in red with the reason (tap to send it
   again), a note on a message from a new account key, and "needs a
   newer version" for a kind this one can't show. Opening a conversation
-  marks it read. A person shows as "ZT user" until invite links give
-  names.
+  marks it read. The pencil gives a person a name here; until then
+  they are "ZT user" and the start of their account id.
+- **Private chat invites** (`lib/chat/chat_invite.dart`,
+  `chat_invite_pages.dart`): "New chat" on the private chats shows
+  this account's invite, a QR code and a link
+  (`https://zerotrust.bz/join/messages#zc1.<account>.<fingerprint>[.<name>]`)
+  with the name you choose, or opens someone else's (pasted, scanned,
+  or tapped as a link: Android opens those in the app). Opening an
+  invite fetches their account key from the list and starts the chat
+  only when it matches the fingerprint in the invite, so a key the
+  server swapped is caught before the first message; the key is kept
+  as checked ("key checked" under their name). Nothing is sent until
+  you write. An invite can be used any number of times and only lets
+  people write to you; it also settles a key that changed. The part
+  after `#` never reaches a server. The name is kept in the same
+  synced item as the name for shared spaces.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -365,9 +379,9 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** can't start a conversation yet: invite links (and
-  finding people by number) come next. Then waking a closed app when a
-  message waits (without Google's push service), notifications for
+- **Private chat** starts only from an invite: finding people by
+  number, and matching ZT Contacts, come next. Then waking a closed app
+  when a message waits (without Google's push service), notifications for
   private messages, comparing keys with a person, receipts, typing,
   reactions, replies, editing and deleting.
 - A phone set up again under the same number that also drew the same

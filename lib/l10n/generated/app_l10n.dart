@@ -1714,7 +1714,7 @@ abstract class AppL10n {
   /// No description provided for @privateChatIntro.
   ///
   /// In en, this message translates to:
-  /// **'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps: conversations work now; finding each other (invite links) comes next.'**
+  /// **'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. To start one, send someone your invite (a link or QR code), or use theirs.'**
   String get privateChatIntro;
 
   /// No description provided for @privateChatSwitch.
@@ -1828,7 +1828,7 @@ abstract class AppL10n {
   /// No description provided for @chatNoneYetBody.
   ///
   /// In en, this message translates to:
-  /// **'Private chats go between people who use ZT Messages with private chat on. They travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.'**
+  /// **'Private chats go between people who use ZT Messages with private chat on. To start one, tap New chat and send your invite, or use someone else\'s. Messages travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.'**
   String get chatNoneYetBody;
 
   /// No description provided for @chatNeedsNewer.
@@ -1896,6 +1896,168 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'You: {text}'**
   String chatYou(String text);
+
+  /// No description provided for @chatNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get chatNewChat;
+
+  /// No description provided for @chatMyInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my invite'**
+  String get chatMyInvite;
+
+  /// No description provided for @chatMyInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A link or QR code others use to write to you privately'**
+  String get chatMyInviteHint;
+
+  /// No description provided for @chatUseInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an invite'**
+  String get chatUseInvite;
+
+  /// No description provided for @chatUseInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste someone\'s invite link, or scan their QR code.'**
+  String get chatUseInviteHint;
+
+  /// No description provided for @chatInviteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My invite'**
+  String get chatInviteTitle;
+
+  /// No description provided for @chatInviteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name in the invite'**
+  String get chatInviteName;
+
+  /// No description provided for @chatInviteNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Whoever opens the invite sees it.'**
+  String get chatInviteNameHint;
+
+  /// No description provided for @chatInviteQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite as a QR code'**
+  String get chatInviteQr;
+
+  /// No description provided for @chatInviteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get chatInviteCopy;
+
+  /// No description provided for @chatInviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get chatInviteCopied;
+
+  /// No description provided for @chatInviteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send link'**
+  String get chatInviteSend;
+
+  /// No description provided for @chatInviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to me privately in ZT Messages: {link}'**
+  String chatInviteMessage(String link);
+
+  /// No description provided for @chatInviteExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever opens this link or scans this code can write to you privately in ZT Messages. It carries your account\'s key, so their chat with you is checked from the first message. Send it only to people you want to hear from.'**
+  String get chatInviteExplain;
+
+  /// No description provided for @chatInviteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link'**
+  String get chatInviteLink;
+
+  /// No description provided for @chatScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get chatScanQr;
+
+  /// No description provided for @chatInviteFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite from {name}'**
+  String chatInviteFrom(String name);
+
+  /// No description provided for @chatStartChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Start chat'**
+  String get chatStartChat;
+
+  /// No description provided for @chatInviteInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t a ZT Messages invite. Check that the whole link was copied.'**
+  String get chatInviteInvalid;
+
+  /// No description provided for @chatInviteOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your own invite. Send it to the person you want to chat with.'**
+  String get chatInviteOwn;
+
+  /// No description provided for @chatInviteNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t have private chat on right now. Ask them to turn it on in ZT Messages, then try again.'**
+  String get chatInviteNoChat;
+
+  /// No description provided for @chatInviteKeysDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The key the server has for them doesn\'t match this invite, so the chat wasn\'t started. Ask them for a new invite, in person if you can.'**
+  String get chatInviteKeysDiffer;
+
+  /// No description provided for @chatInviteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the invite. Check the connection and try again.'**
+  String get chatInviteFailed;
+
+  /// No description provided for @chatVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Key checked with their invite'**
+  String get chatVerified;
+
+  /// No description provided for @chatVerifiedEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat · key checked'**
+  String get chatVerifiedEncrypted;
+
+  /// No description provided for @chatRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get chatRename;
+
+  /// No description provided for @chatRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What to call them'**
+  String get chatRenameTitle;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
