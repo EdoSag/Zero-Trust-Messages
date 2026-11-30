@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
+import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
@@ -13,6 +14,7 @@ import 'package:zerotrust_messages/chat/chat_relay.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 
 import 'fake_chat.dart';
+import 'fake_chat_finder.dart';
 import 'fake_sync_backend.dart';
 
 /// The time every test phone's chat sees; tests move it.
@@ -42,6 +44,7 @@ class ChatPhoneParts {
     this.store,
     this.engine,
     this.identity,
+    this.finder,
   );
 
   static Future<ChatPhoneParts> make(
@@ -71,6 +74,7 @@ class ChatPhoneParts {
         backend: vaults.putIfAbsent(user, FakeSyncBackend.new),
       ),
       await ZtIdentity.fromDek(List<int>.filled(32, seed)),
+      FakeChatFinder(server, user),
     );
   }
 
@@ -82,8 +86,10 @@ class ChatPhoneParts {
   final InMemoryItemStore store;
   final ItemSyncEngine engine;
   final ZtIdentity identity;
+  final FakeChatFinder finder;
 
   List<Override> get overrides => <Override>[
+    chatFinderProvider.overrideWithValue(finder),
     chatPlatformProvider.overrideWithValue(platform),
     chatDirectoryProvider.overrideWithValue(directory),
     chatRelayProvider.overrideWithValue(relay),

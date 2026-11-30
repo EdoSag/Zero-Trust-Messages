@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
@@ -105,6 +106,7 @@ class ChatSettingsPage extends ConsumerWidget {
               l.chatKeysListed(chat.oneTimeKeys),
               key: const ValueKey<String>('chat-listed'),
             ),
+          if (chat.on && chat.listed) const ChatFindMeTile(),
           if (chat.on && !chat.listed && !chat.busy)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

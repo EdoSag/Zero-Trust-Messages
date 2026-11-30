@@ -1188,4 +1188,85 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatRenameTitle => 'איך לקרוא להם';
+
+  @override
+  String get chatFindMe => 'לאפשר למצוא אותי לפי המספר';
+
+  @override
+  String get chatFindMeOn =>
+      'פעיל: מי שיש לו את המספר שלכם יכול לפתוח צ\'אט פרטי';
+
+  @override
+  String get chatFindMeOff => 'כבוי: רק מי שקיבל הזמנה מכם יכול למצוא אתכם';
+
+  @override
+  String get chatFindMeIntro =>
+      'הפעילו כדי שמי שכבר יש לו את מספר הטלפון שלכם יוכל למצוא אתכם בצ\'אט הפרטי בלי הזמנה. נשלח לכם קוד חד-פעמי ב-SMS כדי לבדוק שהמספר שלכם.';
+
+  @override
+  String get chatFindMeNumber => 'מספר טלפון';
+
+  @override
+  String get chatFindMeSend => 'שלחו לי קוד';
+
+  @override
+  String chatFindMeCodeSent(String number) {
+    return 'שלחנו קוד אל $number. הוא תקף ל-10 דקות.';
+  }
+
+  @override
+  String get chatFindMeCode => 'קוד';
+
+  @override
+  String get chatFindMeCheck => 'בדיקת הקוד';
+
+  @override
+  String get chatFindMeOtherNumber => 'מספר אחר';
+
+  @override
+  String get chatFindMeListed =>
+      'מי שיש לו את המספר שלכם יכול למצוא אתכם בצ\'אט הפרטי. ההודעות נשארות מוצפנות מקצה לקצה בכל מקרה.';
+
+  @override
+  String get chatFindMeStop => 'הפסקה ומחיקת המספר';
+
+  @override
+  String get chatFindMeLimits =>
+      'מה זה אומר: Zero Trust שומרת צורה מעורבלת של המספר (גיבוב עם מפתח), אף פעם לא את המספר עצמו. מספרי טלפון הם מעטים, ולכן מי שישיג גם את המפתח הסודי שלנו יוכל לשחזר את המספר; זה מגן מפני העתק גנוב של הטבלה, לא מפנינו. Twilio, החברה ששולחת את הקוד, רואה את המספר כשהיא שולחת אותו. כל מי שיש לו את המספר שלכם יכול לראות שאתם משתמשים בצ\'אט הפרטי. בינתיים הקודים נשלחים רק למספרים ישראליים, עד 3 ביום. הפסקה מוחקת את המספר המעורבל מיד.';
+
+  @override
+  String get chatFindNumber => 'חיפוש לפי מספר טלפון';
+
+  @override
+  String get chatFindNumberHint => 'למי שמאפשרים למצוא אותם לפי המספר';
+
+  @override
+  String get chatFindNumberIntro =>
+      'הקלידו את המספר. תמצאו אותם רק אם הפעילו \"לאפשר למצוא אותי לפי המספר\"; אם לא, שלחו להם את ההזמנה שלכם. עד 200 חיפושים ביום.';
+
+  @override
+  String get chatFindNumberGo => 'חיפוש';
+
+  @override
+  String get chatFindNumberNone =>
+      'אף אחד עם המספר הזה עדיין לא מאפשר למצוא אותו. שלחו לו את ההזמנה שלכם.';
+
+  @override
+  String get chatFindNotSetUp => 'החיפוש לפי מספר עוד לא הוגדר בשרת.';
+
+  @override
+  String get chatFindBadNumber => 'זה לא נראה כמו מספר טלפון.';
+
+  @override
+  String get chatFindNotAllowed => 'בינתיים הקודים נשלחים רק למספרים ישראליים.';
+
+  @override
+  String get chatFindTooMany => 'הגעתם למגבלה של היום. נסו שוב מחר.';
+
+  @override
+  String get chatFindWrongCode =>
+      'הקוד שגוי או שפג תוקפו. בדקו אותו או בקשו קוד חדש.';
+
+  @override
+  String get chatFindFailed => 'לא הצלחנו להגיע לשרת. בדקו את החיבור ונסו שוב.';
 }

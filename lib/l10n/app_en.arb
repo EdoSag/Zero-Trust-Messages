@@ -569,5 +569,36 @@
   "chatVerified": "Key checked with their invite",
   "chatVerifiedEncrypted": "Private chat · key checked",
   "chatRename": "Name",
-  "chatRenameTitle": "What to call them"
+  "chatRenameTitle": "What to call them",
+  "chatFindMe": "Let people find me by my number",
+  "chatFindMeOn": "On: people who have your number can start a private chat",
+  "chatFindMeOff": "Off: only people with your invite can find you",
+  "chatFindMeIntro": "Turn this on so people who already have your phone number can find you in private chat, without an invite. We text you a one-time code to check the number is yours.",
+  "chatFindMeNumber": "Phone number",
+  "chatFindMeSend": "Text me a code",
+  "chatFindMeCodeSent": "We texted a code to {number}. It works for 10 minutes.",
+  "@chatFindMeCodeSent": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "chatFindMeCode": "Code",
+  "chatFindMeCheck": "Check the code",
+  "chatFindMeOtherNumber": "Use another number",
+  "chatFindMeListed": "People who have your number can find you in private chat. Your messages stay end-to-end encrypted either way.",
+  "chatFindMeStop": "Stop and delete my number",
+  "chatFindMeLimits": "What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.",
+  "chatFindNumber": "Find by phone number",
+  "chatFindNumberHint": "For people who let others find them by number",
+  "chatFindNumberIntro": "Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.",
+  "chatFindNumberGo": "Find",
+  "chatFindNumberNone": "Nobody with that number lets others find them yet. Send them your invite instead.",
+  "chatFindNotSetUp": "Finding people by number isn't set up on the server yet.",
+  "chatFindBadNumber": "That doesn't look like a phone number.",
+  "chatFindNotAllowed": "Codes go to Israeli numbers only, for now.",
+  "chatFindTooMany": "That's today's limit. Try again tomorrow.",
+  "chatFindWrongCode": "That code is wrong or ran out. Check it, or ask for a new one.",
+  "chatFindFailed": "Couldn't reach the server. Check the connection and try again."
 }

@@ -7,6 +7,7 @@ import 'package:zerotrust_messages/backup/backup_controller.dart';
 
 import 'chat_content.dart';
 import 'chat_directory.dart';
+import 'chat_finder.dart';
 import 'chat_history.dart';
 import 'chat_inbox.dart';
 import 'chat_invite.dart';
@@ -478,6 +479,33 @@ class ChatService extends Notifier<ChatServiceState> {
       name: had.name ?? link.name,
       verified: true,
     );
+    await history.savePeer(peer);
+    _bump();
+    return peer;
+  }
+
+  /// Looks [e164] up among people who let others find them by number.
+  /// Their chat, ready to write in (named [name], or the number, unless
+  /// they have a name here already), or null when nobody was found.
+  /// Their key is taken as the server gives it, as with any first
+  /// message; an invite or comparing keys checks it. Throws
+  /// [ChatFindException].
+  Future<ChatPeer?> findByNumber(String e164, {String? name}) async {
+    final ChatHistory? history = _history;
+    if (history == null || _messenger == null) {
+      throw const ChatFindException(ChatFindProblem.noPrivateChat);
+    }
+    final String? user = (await ref.read(chatFinderProvider).lookup(<String>[
+      e164,
+    ]))[e164];
+    if (user == null || user == _relay.userId) return null;
+    if (!identical(history, _history)) {
+      throw const ChatFindException(ChatFindProblem.noPrivateChat);
+    }
+    final ChatPeer had = await history.peer(user) ?? ChatPeer(userId: user);
+    final ChatPeer peer = had.name != null
+        ? had
+        : had.copyWith(name: ChatInviteLink.cleanName(name) ?? e164);
     await history.savePeer(peer);
     _bump();
     return peer;

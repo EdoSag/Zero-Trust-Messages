@@ -1205,4 +1205,88 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatRenameTitle => 'What to call them';
+
+  @override
+  String get chatFindMe => 'Let people find me by my number';
+
+  @override
+  String get chatFindMeOn =>
+      'On: people who have your number can start a private chat';
+
+  @override
+  String get chatFindMeOff => 'Off: only people with your invite can find you';
+
+  @override
+  String get chatFindMeIntro =>
+      'Turn this on so people who already have your phone number can find you in private chat, without an invite. We text you a one-time code to check the number is yours.';
+
+  @override
+  String get chatFindMeNumber => 'Phone number';
+
+  @override
+  String get chatFindMeSend => 'Text me a code';
+
+  @override
+  String chatFindMeCodeSent(String number) {
+    return 'We texted a code to $number. It works for 10 minutes.';
+  }
+
+  @override
+  String get chatFindMeCode => 'Code';
+
+  @override
+  String get chatFindMeCheck => 'Check the code';
+
+  @override
+  String get chatFindMeOtherNumber => 'Use another number';
+
+  @override
+  String get chatFindMeListed =>
+      'People who have your number can find you in private chat. Your messages stay end-to-end encrypted either way.';
+
+  @override
+  String get chatFindMeStop => 'Stop and delete my number';
+
+  @override
+  String get chatFindMeLimits =>
+      'What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.';
+
+  @override
+  String get chatFindNumber => 'Find by phone number';
+
+  @override
+  String get chatFindNumberHint =>
+      'For people who let others find them by number';
+
+  @override
+  String get chatFindNumberIntro =>
+      'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.';
+
+  @override
+  String get chatFindNumberGo => 'Find';
+
+  @override
+  String get chatFindNumberNone =>
+      'Nobody with that number lets others find them yet. Send them your invite instead.';
+
+  @override
+  String get chatFindNotSetUp =>
+      'Finding people by number isn\'t set up on the server yet.';
+
+  @override
+  String get chatFindBadNumber => 'That doesn\'t look like a phone number.';
+
+  @override
+  String get chatFindNotAllowed => 'Codes go to Israeli numbers only, for now.';
+
+  @override
+  String get chatFindTooMany => 'That\'s today\'s limit. Try again tomorrow.';
+
+  @override
+  String get chatFindWrongCode =>
+      'That code is wrong or ran out. Check it, or ask for a new one.';
+
+  @override
+  String get chatFindFailed =>
+      'Couldn\'t reach the server. Check the connection and try again.';
 }

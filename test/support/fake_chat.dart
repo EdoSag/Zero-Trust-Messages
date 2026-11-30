@@ -342,6 +342,9 @@ class FakeChatRow {
 /// one phone's, five phones an account, a one-time key is handed out once.
 class FakeChatServer {
   final Map<String, ZtPublicIdentity> accounts = <String, ZtPublicIdentity>{};
+
+  /// Who can be found by which number (chat-find's table, unhashed here).
+  final Map<String, String> numbers = <String, String>{};
   final Map<String, Map<int, FakeChatRow>> devices =
       <String, Map<int, FakeChatRow>>{};
 
