@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/marked_pages.dart';
@@ -230,6 +231,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: Column(
         children: <Widget>[
           const DefaultAppBanner(),
+          if (!searching) const PrivateChatsRow(),
           if (apart && !searching)
             _FolderPicker(
               unknown: _unknown,

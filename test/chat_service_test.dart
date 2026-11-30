@@ -2,148 +2,36 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_content.dart';
-import 'package:zerotrust_messages/chat/chat_directory.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_messenger.dart';
-import 'package:zerotrust_messages/chat/chat_platform.dart';
-import 'package:zerotrust_messages/chat/chat_relay.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 
 import 'support/fake_chat.dart';
+import 'support/chat_phone.dart';
 import 'support/fake_sync_backend.dart';
 
 const String _alice = '00000000-0000-0000-0000-00000000a11c';
 const String _bob = '00000000-0000-0000-0000-000000000b0b';
 
-DateTime _clock = DateTime.utc(2026, 11, 30, 9);
-
-/// Whether the vault is locked, per phone.
-final NotifierProvider<_Lock, bool> _locked = NotifierProvider<_Lock, bool>(
-  _Lock.new,
-);
-
-class _Lock extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void set(bool value) => state = value;
-}
-
-/// One phone: its chat keys, the shared list and relay, its own copy of
-/// the account's items (synced through [vaults], one per account).
-class _Phone {
-  _Phone(
-    this.app,
-    this.platform,
-    this.directory,
-    this.relay,
-    this.store,
-    this.engine,
-  );
-
-  final ProviderContainer app;
-  final FakeChatPlatform platform;
-  final FakeChatDirectory directory;
-  final FakeChatRelay relay;
-  final InMemoryItemStore store;
-  final ItemSyncEngine engine;
-
-  ChatService get service => app.read(chatServiceProvider.notifier);
-  ChatServiceState get state => app.read(chatServiceProvider);
-  ChatHistory get history => service.history!;
-
-  Future<void> on() async {
-    await app.read(chatKeysProvider.notifier).turnOn();
-    await service.update();
-  }
-
-  /// Whatever waits on the relay, taken now.
-  Future<void> fetch() async {
-    await pumpEventQueue();
-    await service.fetch();
-  }
-
-  Future<List<String>> texts(String peer) async => <String>[
-    for (final ChatMessage m in await history.messages(peer)) m.body,
-  ];
-}
-
-Future<_Phone> _phone(
-  FakeChatServer server,
-  Map<String, FakeSyncBackend> vaults,
-  String user, {
-  required String name,
-  required int seed,
-  int firstDeviceId = 7,
-}) async {
-  final FakeChatPlatform platform = FakeChatPlatform(
-    name: name,
-    firstDeviceId: firstDeviceId,
-  );
-  final FakeChatDirectory directory = FakeChatDirectory(server, user);
-  final FakeChatRelay relay = FakeChatRelay(server, user);
-  final ZtIdentity identity = await ZtIdentity.fromDek(
-    List<int>.filled(32, seed),
-  );
-  final InMemoryItemStore store = InMemoryItemStore();
-  final ItemSyncEngine engine = await ItemSyncEngine.fromVault(
-    appId: 'messages',
-    appKey: await KeyHierarchy.appKey(
-      Uint8List.fromList(List<int>.filled(32, seed)),
-      'messages',
-    ),
-    deviceId: 'device-$name',
-    store: store,
-    backend: vaults.putIfAbsent(user, FakeSyncBackend.new),
-  );
-  final ProviderContainer app = ProviderContainer(
-    overrides: [
-      chatPlatformProvider.overrideWithValue(platform),
-      chatDirectoryProvider.overrideWithValue(directory),
-      chatRelayProvider.overrideWithValue(relay),
-      chatIdentityProvider.overrideWith(
-        (Ref ref) => ref.watch(_locked) ? null : identity,
-      ),
-      chatClockProvider.overrideWithValue(() => _clock),
-      chatSyncDelayProvider.overrideWithValue(Duration.zero),
-      backupVaultProvider.overrideWith(
-        (Ref ref) async => (
-          store: store,
-          engine: engine,
-          deviceId: 'device-$name',
-          userId: user,
-        ),
-      ),
-    ],
-  );
-  addTearDown(app.dispose);
-  // Built, as the app does at start.
-  app.read(chatServiceProvider);
-  return _Phone(app, platform, directory, relay, store, engine);
-}
-
 void main() {
-  setUp(() => _clock = DateTime.utc(2026, 11, 30, 9));
+  setUp(() => chatTestNow = DateTime.utc(2026, 11, 30, 9));
 
   group('a conversation', () {
     test('a message goes, is kept on both sides, and counts as unread '
         'until looked at', () async {
       final FakeChatServer server = FakeChatServer();
       final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-      final _Phone alice = await _phone(
+      final ChatPhone alice = await chatPhone(
         server,
         vaults,
         _alice,
         name: 'a',
         seed: 1,
       );
-      final _Phone bob = await _phone(
+      final ChatPhone bob = await chatPhone(
         server,
         vaults,
         _bob,
@@ -183,7 +71,7 @@ void main() {
       list = await bob.history.conversations();
       expect(list.single.unread, 0);
 
-      _clock = _clock.add(const Duration(minutes: 1));
+      chatTestNow = chatTestNow.add(const Duration(minutes: 1));
       await bob.service.send(_alice, 'hi Alice', replyTo: got.id);
       await alice.fetch();
       expect(await alice.texts(_bob), <String>['hello Bob', 'hi Alice']);
@@ -196,21 +84,21 @@ void main() {
     test('what is sent reaches this account\'s other phones too', () async {
       final FakeChatServer server = FakeChatServer();
       final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-      final _Phone alice = await _phone(
+      final ChatPhone alice = await chatPhone(
         server,
         vaults,
         _alice,
         name: 'a',
         seed: 1,
       );
-      final _Phone tablet = await _phone(
+      final ChatPhone tablet = await chatPhone(
         server,
         vaults,
         _alice,
         name: 't',
         seed: 1,
       );
-      final _Phone bob = await _phone(
+      final ChatPhone bob = await chatPhone(
         server,
         vaults,
         _bob,
@@ -229,7 +117,7 @@ void main() {
       expect(copy.status, ChatStatus.sent);
       expect(copy.body, 'from the phone');
 
-      _clock = _clock.add(const Duration(minutes: 1));
+      chatTestNow = chatTestNow.add(const Duration(minutes: 1));
       await bob.service.send(_alice, 'to both');
       await alice.fetch();
       await tablet.fetch();
@@ -252,14 +140,14 @@ void main() {
       () async {
         final FakeChatServer server = FakeChatServer();
         final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-        final _Phone alice = await _phone(
+        final ChatPhone alice = await chatPhone(
           server,
           vaults,
           _alice,
           name: 'a',
           seed: 1,
         );
-        final _Phone bob = await _phone(
+        final ChatPhone bob = await chatPhone(
           server,
           vaults,
           _bob,
@@ -307,14 +195,14 @@ void main() {
     test('a send cut short by closing the app can be sent again', () async {
       final FakeChatServer server = FakeChatServer();
       final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-      final _Phone alice = await _phone(
+      final ChatPhone alice = await chatPhone(
         server,
         vaults,
         _alice,
         name: 'a',
         seed: 1,
       );
-      final _Phone bob = await _phone(
+      final ChatPhone bob = await chatPhone(
         server,
         vaults,
         _bob,
@@ -329,29 +217,29 @@ void main() {
         peer: _bob,
         id: ChatContent.newId(Random(7)),
         mine: true,
-        at: _clock,
-        order: _clock,
+        at: chatTestNow,
+        order: chatTestNow,
         status: ChatStatus.sending,
         body: 'cut short',
       );
       await alice.history.put(cut);
       // One that is being sent right now, on another phone perhaps.
-      _clock = _clock.add(const Duration(minutes: 5));
+      chatTestNow = chatTestNow.add(const Duration(minutes: 5));
       final ChatMessage now = ChatMessage(
         peer: _bob,
         id: ChatContent.newId(Random(8)),
         mine: true,
-        at: _clock,
-        order: _clock,
+        at: chatTestNow,
+        order: chatTestNow,
         status: ChatStatus.sending,
         body: 'going now',
       );
       await alice.history.put(now);
 
       // Opened again.
-      alice.app.read(_locked.notifier).set(true);
+      alice.app.read(chatLockedProvider.notifier).set(true);
       await alice.service.update();
-      alice.app.read(_locked.notifier).set(false);
+      alice.app.read(chatLockedProvider.notifier).set(false);
       await alice.service.update();
       final ChatMessage after = (await alice.history.message(
         _bob,
@@ -374,7 +262,7 @@ void main() {
       () async {
         final FakeChatServer server = FakeChatServer();
         final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-        final _Phone alice = await _phone(
+        final ChatPhone alice = await chatPhone(
           server,
           vaults,
           _alice,
@@ -393,11 +281,11 @@ void main() {
         expect(await alice.history.messages(_bob), isEmpty);
 
         // Locked: it stops; unlocked: it runs again.
-        alice.app.read(_locked.notifier).set(true);
+        alice.app.read(chatLockedProvider.notifier).set(true);
         await alice.service.update();
         expect(alice.state.running, isFalse);
         expect(server.listeners[_alice], isEmpty);
-        alice.app.read(_locked.notifier).set(false);
+        alice.app.read(chatLockedProvider.notifier).set(false);
         await alice.service.update();
         expect(alice.state.running, isTrue);
 
@@ -415,14 +303,14 @@ void main() {
       () async {
         final FakeChatServer server = FakeChatServer();
         final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
-        final _Phone alice = await _phone(
+        final ChatPhone alice = await chatPhone(
           server,
           vaults,
           _alice,
           name: 'a',
           seed: 1,
         );
-        final _Phone bob = await _phone(
+        final ChatPhone bob = await chatPhone(
           server,
           vaults,
           _bob,
@@ -430,7 +318,7 @@ void main() {
           seed: 2,
           firstDeviceId: 3,
         );
-        final _Phone tablet = await _phone(
+        final ChatPhone tablet = await chatPhone(
           server,
           vaults,
           _alice,
@@ -447,12 +335,12 @@ void main() {
           directory: bob.directory,
           relay: bob.relay,
           trust: MemoryChatTrust(),
-          now: () => _clock,
+          now: () => chatTestNow,
         );
         Future<void> send(String to, Object json) =>
             raw.send(to, Uint8List.fromList(utf8.encode(jsonEncode(json))));
         final String id = ChatContent.newId(Random(1));
-        final int t = _clock.millisecondsSinceEpoch;
+        final int t = chatTestNow.millisecondsSinceEpoch;
         await send(_alice, 'not a message');
         await send(_alice, <String, Object?>{
           'v': 1,
@@ -523,13 +411,13 @@ void main() {
           directory: alice.directory,
           relay: alice.relay,
           trust: MemoryChatTrust(),
-          now: () => _clock,
+          now: () => chatTestNow,
         );
         await own.send(
           _alice,
           ChatContent(
             id: ChatContent.newId(Random(3)),
-            sentAt: _clock,
+            sentAt: chatTestNow,
             kind: ChatContent.textKind,
             body: 'lost',
           ).encode(),

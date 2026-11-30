@@ -1714,7 +1714,7 @@ abstract class AppL10n {
   /// No description provided for @privateChatIntro.
   ///
   /// In en, this message translates to:
-  /// **'Private chat will carry messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps. This version gets this phone\'s keys ready; sending and reading messages comes next.'**
+  /// **'Private chat carries messages between Zero-Trust users end to end encrypted, over the internet instead of as texts, with the Signal protocol. It is being built in steps: conversations work now; finding each other (invite links) comes next.'**
   String get privateChatIntro;
 
   /// No description provided for @privateChatSwitch.
@@ -1794,6 +1794,108 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'What the server keeps for this: the public keys, which account and phone they belong to, and when the phone last checked in. It can\'t read a message with them.'**
   String get chatWhatServerKeeps;
+
+  /// No description provided for @privateChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chats'**
+  String get privateChats;
+
+  /// No description provided for @privateChatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new} other{{count} new}}'**
+  String privateChatsNew(int count);
+
+  /// No description provided for @privateChatEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat · end-to-end encrypted'**
+  String get privateChatEncrypted;
+
+  /// No description provided for @ztUser.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT user'**
+  String get ztUser;
+
+  /// No description provided for @chatNoneYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No private chats yet'**
+  String get chatNoneYet;
+
+  /// No description provided for @chatNoneYetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chats go between people who use ZT Messages with private chat on. They travel over the internet, encrypted on this phone, and only the other person\'s phones can open them.'**
+  String get chatNoneYetBody;
+
+  /// No description provided for @chatNeedsNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This message needs a newer version of ZT Messages.'**
+  String get chatNeedsNewer;
+
+  /// No description provided for @chatKeyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This came from a new account key for this person. Compare keys with them before you trust it.'**
+  String get chatKeyChanged;
+
+  /// No description provided for @chatNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is off on this phone, or the app is locked.'**
+  String get chatNotRunning;
+
+  /// No description provided for @chatWriteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Private message'**
+  String get chatWriteHint;
+
+  /// No description provided for @chatTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This message is too long.'**
+  String get chatTooLong;
+
+  /// No description provided for @chatProblemNoPrivateChat.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t use private chat (any more).'**
+  String get chatProblemNoPrivateChat;
+
+  /// No description provided for @chatProblemIdentityChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Their account key changed, so nothing was sent. Compare keys with them first.'**
+  String get chatProblemIdentityChanged;
+
+  /// No description provided for @chatProblemTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many messages right now. Try again later.'**
+  String get chatProblemTooMany;
+
+  /// No description provided for @chatProblemNotOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is off on this phone.'**
+  String get chatProblemNotOn;
+
+  /// No description provided for @chatProblemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection.'**
+  String get chatProblemFailed;
+
+  /// No description provided for @chatYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {text}'**
+  String chatYou(String text);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

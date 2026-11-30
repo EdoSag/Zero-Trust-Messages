@@ -974,7 +974,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get privateChatIntro =>
-      'הצ\'אט הפרטי יעביר הודעות בין משתמשי Zero-Trust בהצפנה מקצה לקצה, דרך האינטרנט ולא כהודעות SMS, בפרוטוקול Signal. הוא נבנה בשלבים. הגרסה הזו מכינה את המפתחות של הטלפון; שליחה וקריאה של הודעות יגיעו בהמשך.';
+      'הצ\'אט הפרטי מעביר הודעות בין משתמשי Zero-Trust בהצפנה מקצה לקצה, דרך האינטרנט ולא כהודעות SMS, בפרוטוקול Signal. הוא נבנה בשלבים: שיחות כבר עובדות; מציאת אנשים (קישורי הזמנה) תגיע בהמשך.';
 
   @override
   String get privateChatSwitch => 'צ\'אט פרטי בטלפון הזה';
@@ -1030,4 +1030,70 @@ class AppL10nHe extends AppL10n {
   @override
   String get chatWhatServerKeeps =>
       'מה נשמר בשרת לשם כך: המפתחות הציבוריים, לאיזה חשבון וטלפון הם שייכים, ומתי הטלפון התחבר לאחרונה. אי אפשר לקרוא איתם הודעה.';
+
+  @override
+  String get privateChats => 'צ\'אטים פרטיים';
+
+  @override
+  String privateChatsNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count חדשות',
+      one: 'חדשה אחת',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get privateChatEncrypted => 'צ\'אט פרטי · מוצפן מקצה לקצה';
+
+  @override
+  String get ztUser => 'משתמש ZT';
+
+  @override
+  String get chatNoneYet => 'אין עדיין צ\'אטים פרטיים';
+
+  @override
+  String get chatNoneYetBody =>
+      'צ\'אטים פרטיים עוברים בין אנשים שמשתמשים ב-ZT Messages עם צ\'אט פרטי פעיל. הם עוברים דרך האינטרנט, מוצפנים בטלפון הזה, ורק הטלפונים של האדם השני יכולים לפתוח אותם.';
+
+  @override
+  String get chatNeedsNewer =>
+      'כדי להציג את ההודעה הזו צריך גרסה חדשה יותר של ZT Messages.';
+
+  @override
+  String get chatKeyChanged =>
+      'ההודעה הגיעה ממפתח חשבון חדש של האדם הזה. השוו איתו מפתחות לפני שאתם סומכים עליה.';
+
+  @override
+  String get chatNotRunning =>
+      'הצ\'אט הפרטי כבוי בטלפון הזה, או שהאפליקציה נעולה.';
+
+  @override
+  String get chatWriteHint => 'הודעה פרטית';
+
+  @override
+  String get chatTooLong => 'ההודעה ארוכה מדי.';
+
+  @override
+  String get chatProblemNoPrivateChat => 'הם לא משתמשים בצ\'אט פרטי (יותר).';
+
+  @override
+  String get chatProblemIdentityChanged =>
+      'מפתח החשבון שלהם השתנה, ולכן שום דבר לא נשלח. השוו איתם מפתחות קודם.';
+
+  @override
+  String get chatProblemTooMany => 'יותר מדי הודעות כרגע. נסו שוב מאוחר יותר.';
+
+  @override
+  String get chatProblemNotOn => 'הצ\'אט הפרטי כבוי בטלפון הזה.';
+
+  @override
+  String get chatProblemFailed => 'אין חיבור.';
+
+  @override
+  String chatYou(String text) {
+    return 'אני: $text';
+  }
 }
