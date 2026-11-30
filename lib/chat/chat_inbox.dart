@@ -9,9 +9,10 @@ import 'chat_relay.dart';
 /// The relay then deletes it. Throwing means "not now" (storage failed,
 /// the app is closing): the message stays on the relay and comes again.
 ///
-/// The same message can come twice, when the relay couldn't be told it
-/// was taken. Signal's library refuses to open a message a second time;
-/// that is "dealt with", not an error.
+/// The same message can come twice: when the relay couldn't be told it
+/// was taken, or when the handler threw after opening it. Opening it
+/// again gives the same text (`ChatMessenger.open` keeps it until
+/// [ChatInbox.onTaken] says it is gone from the relay).
 typedef ChatIncomingHandler = Future<void> Function(ChatIncoming message);
 
 /// Takes this phone's waiting messages off the relay, in the order they
@@ -26,6 +27,7 @@ class ChatInbox {
     this._relay, {
     required this.deviceId,
     required this.handle,
+    this.onTaken,
     this.batch = 100,
   });
 
@@ -34,6 +36,11 @@ class ChatInbox {
   /// This phone's device number on the list of chat keys.
   final int deviceId;
   final ChatIncomingHandler handle;
+
+  /// Called with the messages the relay deleted, once it did
+  /// (`ChatMessenger.stored`). A failure here is left alone: the phone
+  /// forgets what it kept for them later on its own.
+  final Future<void> Function(List<int> ids)? onTaken;
 
   /// How many messages are asked for at a time.
   final int batch;
@@ -134,6 +141,11 @@ class ChatInbox {
           // When this fails the messages come again, and are known.
           await _relay.taken(done);
           _dealtWith.removeAll(done);
+          try {
+            await onTaken?.call(done);
+          } on Object {
+            // Kept texts go after 30 days anyway.
+          }
         }
         if (refused || waiting.length < batch) break;
       }

@@ -7,7 +7,10 @@ package dev.sagron.zerotrustmessages.chat
  *
  * Kinds of record: [IDENTITY] (one, id 0), [SIGNED] and [LAST] (the two
  * keys every first message is built on; the older ones stay a while for
- * messages on their way), [EC] and [KYBER] (one-time keys).
+ * messages on their way), [EC] and [KYBER] (one-time keys). Named
+ * records: [SESSION] (the running conversation with one phone of a
+ * person, by "account.device") and [OPENED] (a message opened but not
+ * yet stored by the app, by the relay's number for it).
  */
 interface ChatKeyBox {
     /** One record's id, when it was made (ms) and whether the server has its public half. */
@@ -27,7 +30,17 @@ interface ChatKeyBox {
     fun remove(kind: String, id: Int)
     fun setUploaded(kind: String, ids: Collection<Int>)
 
-    /** Forgets every key and note. */
+    /** A record found by name rather than number, sealed like the others. */
+    fun putNamed(kind: String, name: String, record: ByteArray)
+
+    /** Null when there is none, or it can't be opened any more. */
+    fun getNamed(kind: String, name: String): ByteArray?
+    fun removeNamed(kind: String, name: String)
+
+    /** The names of a kind that start with [prefix], in order. */
+    fun names(kind: String, prefix: String): List<String>
+
+    /** Forgets every key, record and note. */
     fun clear()
 
     companion object {
@@ -36,5 +49,7 @@ interface ChatKeyBox {
         const val LAST = "last"
         const val EC = "ec"
         const val KYBER = "kyber"
+        const val SESSION = "session"
+        const val OPENED = "opened"
     }
 }
