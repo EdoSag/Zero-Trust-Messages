@@ -474,6 +474,22 @@ Texting (SMS), nothing else yet.
 - **More than one phone**: each phone of an account has its own keys,
   and everything sent (one to one or in a group) is also sent to the
   account's other phones, which keep the same items.
+- **Reactions by text** (`lib/util/sms_reactions.dart`): when an iPhone
+  or Google Messages reacts to a text without RCS, it sends words like
+  `Liked “See you at 8”` or `Reacted 😮 to “…”`. The conversation shows
+  that as a reaction under the message it names (the newest earlier one
+  with those words, or the start of them), and not as a text; one that
+  names nothing there stays a text. Holding a text offers reactions,
+  sent as the same words (the iPhone ones for 👍 ❤️ 😂 ‼️ ❓ 👎), which
+  iPhones show as reactions. Only the English wording is understood. The
+  texts themselves stay in Android's store as they came.
+- **Quick replies** (`QuickReplies.kt`, `lib/pages/quick_replies_page.dart`):
+  short answers the user keeps ready, offered one tap each under a
+  text's notification (also while the app is locked) and from a button
+  in the box to write, where they go into the box rather than straight
+  out. Kept in the app's own preferences on the phone (not in the
+  account), up to 10; until changed, five usual ones in the app's
+  language. No suggestions are made from what people write.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet

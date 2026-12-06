@@ -415,6 +415,16 @@ class MainActivity : FlutterFragmentActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         result.success(if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes))
                     }
+                    "quickReplies" -> result.success(
+                        mapOf(
+                            "list" to QuickReplies.get(applicationContext),
+                            "custom" to QuickReplies.custom(applicationContext),
+                        )
+                    )
+                    "setQuickReplies" -> {
+                        QuickReplies.set(applicationContext, call.argument<List<String>>("list"))
+                        result.success(null)
+                    }
                     "voiceStopPlaying" -> {
                         VoiceNotes.stopPlaying()
                         result.success(null)

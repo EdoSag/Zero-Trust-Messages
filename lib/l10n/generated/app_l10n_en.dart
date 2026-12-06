@@ -1607,4 +1607,41 @@ class AppL10nEn extends AppL10n {
   String chatFrom(String name, String text) {
     return '$name: $text';
   }
+
+  @override
+  String get smsReactHint =>
+      'Sent as a text, which iPhones and most phones show as a reaction.';
+
+  @override
+  String get quickReplies => 'Quick replies';
+
+  @override
+  String get quickRepliesBody =>
+      'Short answers offered under a text\'s notification and next to the box to write.';
+
+  @override
+  String get quickRepliesDefault =>
+      'On my way\nCan\'t talk now, I\'ll call you later\nThanks!\nOK, sounds good\nRunning late, sorry';
+
+  @override
+  String get quickReplyAdd => 'Add';
+
+  @override
+  String get quickReplyNew => 'New quick reply';
+
+  @override
+  String get quickRepliesReset => 'Back to the usual ones';
+
+  @override
+  String get quickRepliesFull =>
+      'There can be 10 quick replies. Remove one to add another.';
+
+  @override
+  String get quickRepliesNone => 'No quick replies.';
+
+  @override
+  String get quickReplyPick => 'Quick reply';
+
+  @override
+  String get quickRepliesEdit => 'Change quick replies';
 }

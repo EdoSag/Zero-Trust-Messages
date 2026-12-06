@@ -481,5 +481,16 @@
   "chatGroupLeft": "עזיבת הקבוצה: {who}",
   "chatGroupRenamed": "שם הקבוצה שונה ל\"{name}\" (על ידי {who})",
   "chatGroupChanged": "הקבוצה השתנתה",
-  "chatFrom": "{name}: {text}"
+  "chatFrom": "{name}: {text}",
+  "smsReactHint": "נשלח כהודעת טקסט, שאייפונים ורוב הטלפונים מציגים כתגובה.",
+  "quickReplies": "תשובות מהירות",
+  "quickRepliesBody": "תשובות קצרות שמוצעות בהתראה על הודעה וליד תיבת הכתיבה.",
+  "quickRepliesDefault": "בדרך\nלא יכול/ה לדבר עכשיו, אחזור אליך\nתודה!\nבסדר, מתאים\nמתעכב/ת, סליחה",
+  "quickReplyAdd": "הוספה",
+  "quickReplyNew": "תשובה מהירה חדשה",
+  "quickRepliesReset": "חזרה לתשובות הרגילות",
+  "quickRepliesFull": "אפשר עד 10 תשובות מהירות. הסירו אחת כדי להוסיף.",
+  "quickRepliesNone": "אין תשובות מהירות.",
+  "quickReplyPick": "תשובה מהירה",
+  "quickRepliesEdit": "עריכת התשובות המהירות"
 }

@@ -327,6 +327,19 @@ class FakeSmsPlatform extends SmsPlatform {
   final List<(String, String, String)> sentPictures =
       <(String, String, String)>[];
 
+  /// The quick replies (null: the usual ones).
+  List<String>? quickReplyList;
+
+  @override
+  Future<({List<String> list, bool custom})> quickReplies() async => (
+    list: quickReplyList ?? <String>['On my way', 'Thanks!'],
+    custom: quickReplyList != null,
+  );
+
+  @override
+  Future<void> setQuickReplies(List<String>? list) async =>
+      quickReplyList = list;
+
   /// What the private chat picture picker gives next.
   ChatPicture? nextChatPicture;
 

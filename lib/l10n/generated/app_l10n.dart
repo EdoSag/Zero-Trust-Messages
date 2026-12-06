@@ -2736,6 +2736,72 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{name}: {text}'**
   String chatFrom(String name, String text);
+
+  /// No description provided for @smsReactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent as a text, which iPhones and most phones show as a reaction.'**
+  String get smsReactHint;
+
+  /// No description provided for @quickReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
+  String get quickReplies;
+
+  /// No description provided for @quickRepliesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Short answers offered under a text\'s notification and next to the box to write.'**
+  String get quickRepliesBody;
+
+  /// No description provided for @quickRepliesDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'On my way\nCan\'t talk now, I\'ll call you later\nThanks!\nOK, sounds good\nRunning late, sorry'**
+  String get quickRepliesDefault;
+
+  /// No description provided for @quickReplyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get quickReplyAdd;
+
+  /// No description provided for @quickReplyNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New quick reply'**
+  String get quickReplyNew;
+
+  /// No description provided for @quickRepliesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the usual ones'**
+  String get quickRepliesReset;
+
+  /// No description provided for @quickRepliesFull.
+  ///
+  /// In en, this message translates to:
+  /// **'There can be 10 quick replies. Remove one to add another.'**
+  String get quickRepliesFull;
+
+  /// No description provided for @quickRepliesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick replies.'**
+  String get quickRepliesNone;
+
+  /// No description provided for @quickReplyPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick reply'**
+  String get quickReplyPick;
+
+  /// No description provided for @quickRepliesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change quick replies'**
+  String get quickRepliesEdit;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

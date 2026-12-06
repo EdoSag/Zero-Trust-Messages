@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zerotrust_messages/pages/quick_replies_page.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart' show MessageComposer;
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
@@ -877,6 +878,10 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 hint: l.chatWriteHint,
                 onAttach: editing == null ? _sendPicture : null,
                 onRecord: editing == null ? _record : null,
+                onQuickReply: () async {
+                  final String? reply = await pickQuickReply(context, ref);
+                  if (reply != null && mounted) insertQuickReply(_text, reply);
+                },
               ),
           ],
         ],

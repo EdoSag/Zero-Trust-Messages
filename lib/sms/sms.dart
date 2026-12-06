@@ -888,6 +888,24 @@ class SmsPlatform {
 
   Future<void> voiceStopPlaying() => _call<void>('voiceStopPlaying');
 
+  /// The user's quick replies, and whether they changed the usual ones.
+  Future<({List<String> list, bool custom})> quickReplies() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'quickReplies',
+    );
+    return (
+      list: <String>[
+        for (final Object? r in (m?['list'] as List<Object?>?) ?? <Object?>[])
+          if (r is String && r.trim().isNotEmpty) r,
+      ],
+      custom: m?['custom'] == true,
+    );
+  }
+
+  /// Keeps [list] as the quick replies; null goes back to the usual ones.
+  Future<void> setQuickReplies(List<String>? list) =>
+      _call<void>('setQuickReplies', <String, Object?>{'list': list});
+
   /// Removes a picked picture that won't be sent.
   Future<void> discardPicture(PickedPicture picture) =>
       _call<void>('discardPicture', <String, Object?>{'token': picture.token});

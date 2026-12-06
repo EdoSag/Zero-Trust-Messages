@@ -151,6 +151,11 @@ object MessageNotifications {
             if (address.any { it.isDigit() } && address.none { it.isLetter() }) {
                 val input = RemoteInput.Builder(KEY_REPLY)
                     .setLabel(NativeStrings.get(context, "nativeReply", R.string.reply))
+                    // The user's own short answers, one tap each.
+                    .setChoices(
+                        QuickReplies.get(context).take(QuickReplies.IN_NOTIFICATION)
+                            .toTypedArray<CharSequence>()
+                    )
                     .build()
                 builder.addAction(
                     NotificationCompat.Action.Builder(

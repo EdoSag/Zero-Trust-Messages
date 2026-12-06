@@ -9,6 +9,7 @@ import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/pages/private_pages.dart';
+import 'package:zerotrust_messages/pages/quick_replies_page.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/spam_pages.dart';
@@ -17,6 +18,7 @@ import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/codes.dart';
 import 'package:zerotrust_messages/util/links.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
+import 'package:zerotrust_messages/util/sms_reactions.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 import 'package:zerotrust_messages/widgets/linked_text.dart';
@@ -338,9 +340,11 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     _platform.discardPicture(picture).ignore();
   }
 
-  Future<void> _send() async {
-    final String body = _text.text.trim();
-    final PickedPicture? picture = _picture;
+  /// Sends what is in the box (with the picked picture), or else
+  /// [words] alone, leaving the box as it is.
+  Future<void> _send({String? words}) async {
+    final String body = words ?? _text.text.trim();
+    final PickedPicture? picture = words == null ? _picture : null;
     if ((body.isEmpty && picture == null) || _sending || !_canSend) return;
     // A message to a group is a picture message even without a picture,
     // and only the default Messages app can save one.
@@ -356,7 +360,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _before = null;
     });
     _tellVisible();
-    _text.clear();
+    if (words == null) _text.clear();
     final bool ok = _isGroup
         ? await _platform.sendToGroup(
             widget.addresses,
@@ -385,7 +389,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     if (!ok) {
       // Not handed to the phone at all: the words go back in the box, and
       // the picture stays attached.
-      if (_text.text.isEmpty) _text.text = body;
+      if (words == null && _text.text.isEmpty) _text.text = body;
       _say(
         picture == null
             ? context.l10n.couldntSend
@@ -532,7 +536,26 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     await _load();
   }
 
+  Future<void> _quickReply() async {
+    final String? reply = await pickQuickReply(context, ref);
+    if (reply != null && mounted) insertQuickReply(_text, reply);
+  }
+
+  /// Sends [emoji] about [m] as a text, in the words iPhones show as a
+  /// reaction ("Liked “…”").
+  Future<void> _react(SmsMessage m, String emoji) async {
+    final bool picture =
+        m.body.trim().isEmpty &&
+        m.attachments.any((MmsAttachment a) => a.isPicture);
+    if (m.body.trim().isEmpty && !picture) return;
+    await _send(words: SmsReaction.compose(emoji, picture ? '' : m.body));
+  }
+
   Future<void> _messageActions(SmsMessage m) async {
+    final bool canReact =
+        _canSend &&
+        (m.body.trim().isNotEmpty ||
+            m.attachments.any((MmsAttachment a) => a.isPicture));
     final String? picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -540,6 +563,33 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (canReact)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: <Widget>[
+                    for (final String emoji in smsQuickReactions)
+                      IconButton(
+                        key: ValueKey<String>('sms-react-$emoji'),
+                        tooltip: sheet.l10n.smsReactHint,
+                        onPressed: () =>
+                            Navigator.of(sheet).pop('react:$emoji'),
+                        icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      ),
+                  ],
+                ),
+              ),
+            if (canReact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  sheet.l10n.smsReactHint,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(sheet).textTheme.bodySmall,
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.copy_outlined),
               title: Text(sheet.l10n.copy),
@@ -560,6 +610,10 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ),
     );
     if (picked == null || !mounted) return;
+    if (picked.startsWith('react:')) {
+      await _react(m, picked.substring(6));
+      return;
+    }
     if (picked == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body));
       if (!mounted) return;
@@ -932,6 +986,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               controller: _text,
               sending: _sending || _picking,
               onSend: _send,
+              onQuickReply: _quickReply,
               onSchedule: _schedule,
               picture: _picture,
               onAttach: _attach,
@@ -955,6 +1010,14 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   ) {
     final bool group = _isGroup;
     final DateTime now = DateTime.now();
+    // Reactions that came as texts ("Liked …") show on what they name.
+    final SmsReactions reactions = SmsReactions.of(messages);
+    if (reactions.hidden.isNotEmpty) {
+      messages = <SmsMessage>[
+        for (final SmsMessage m in messages)
+          if (!reactions.hidden.contains(m.id)) m,
+      ];
+    }
     // Someone the user wrote to here is someone they know.
     final bool answered = messages.any((SmsMessage m) => m.mine);
     // With one SIM, saying which SIM a text used tells nothing.
@@ -1022,6 +1085,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onShowLinks: () => setState(() => _linksShown.add(m.id)),
               onCopyCode: (String code) => copyCode(context, ref, code),
               onLongPress: () => _messageActions(m),
+              reactions: reactions.on[m.id] ?? const <String, String>{},
+              reactorName: (String address) =>
+                  names.nameOf(address) ?? ltr(address),
               onDownload: m.notDownloaded && !m.downloading
                   ? () => _download(m)
                   : null,
@@ -1077,9 +1143,18 @@ class MessageBubble extends StatelessWidget {
     this.onLongPress,
     this.onRetry,
     this.onDownload,
+    this.reactions = const <String, String>{},
+    this.reactorName,
   });
 
   final SmsMessage message;
+
+  /// Reactions that came as texts ("Liked …"): who (empty for this
+  /// phone) with what.
+  final Map<String, String> reactions;
+
+  /// What someone who reacted is called.
+  final String Function(String address)? reactorName;
 
   /// Set where a one-time code can be copied: a received text with one
   /// ("Your code is 482913") gets a button under it that hands the code
@@ -1195,6 +1270,41 @@ class MessageBubble extends StatelessWidget {
                   child: _content(context, foreground),
                 ),
               ),
+              if (reactions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Wrap(
+                    spacing: 4,
+                    children: <Widget>[
+                      for (final MapEntry<String, List<String>> r
+                          in _byEmoji().entries)
+                        Tooltip(
+                          message: r.value
+                              .map(
+                                (String who) => who.isEmpty
+                                    ? l.chatYouName
+                                    : reactorName?.call(who) ?? who,
+                              )
+                              .join(', '),
+                          child: Chip(
+                            key: ValueKey<String>(
+                              'sms-reaction-${message.id}-${r.key}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            backgroundColor: r.value.contains('')
+                                ? scheme.primaryContainer
+                                : null,
+                            label: Text(
+                              r.value.length > 1
+                                  ? '${r.key} ${r.value.length}'
+                                  : r.key,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               if (code != null)
                 TextButton.icon(
                   key: ValueKey<String>('copy-code-${message.id}'),
@@ -1243,6 +1353,15 @@ class MessageBubble extends StatelessWidget {
 }
 
 extension on MessageBubble {
+  /// Each reaction, and who gave it.
+  Map<String, List<String>> _byEmoji() {
+    final Map<String, List<String>> out = <String, List<String>>{};
+    for (final MapEntry<String, String> e in reactions.entries) {
+      (out[e.value] ??= <String>[]).add(e.key);
+    }
+    return out;
+  }
+
   /// What the bubble holds: for a text, its words. For a picture message,
   /// its pictures and other files first, then its subject and words.
   Widget _content(BuildContext context, Color foreground) {
@@ -1399,6 +1518,7 @@ class MessageComposer extends StatelessWidget {
     this.onAttach,
     this.onRemovePicture,
     this.onRecord,
+    this.onQuickReply,
     this.hint,
   });
 
@@ -1419,6 +1539,9 @@ class MessageComposer extends StatelessWidget {
 
   /// Starts a voice note (private chat).
   final VoidCallback? onRecord;
+
+  /// Offers the user's quick replies.
+  final VoidCallback? onQuickReply;
 
   /// The phone's SIMs, and the one the next text goes out from. The
   /// picker shows only when there is more than one.
@@ -1531,6 +1654,14 @@ class MessageComposer extends StatelessWidget {
                 horizontal: 16,
                 vertical: 12,
               ),
+              prefixIcon: onQuickReply == null
+                  ? null
+                  : IconButton(
+                      key: const ValueKey<String>('quick-reply'),
+                      tooltip: context.l10n.quickReplyPick,
+                      onPressed: sending ? null : onQuickReply,
+                      icon: const Icon(Icons.quickreply_outlined),
+                    ),
               suffixIcon: onSchedule == null
                   ? null
                   : IconButton(

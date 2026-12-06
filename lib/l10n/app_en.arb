@@ -701,5 +701,16 @@
   "@chatGroupRenamed": {"placeholders": {"who": {"type": "String"}, "name": {"type": "String"}}},
   "chatGroupChanged": "The group changed",
   "chatFrom": "{name}: {text}",
-  "@chatFrom": {"placeholders": {"name": {"type": "String"}, "text": {"type": "String"}}}
+  "@chatFrom": {"placeholders": {"name": {"type": "String"}, "text": {"type": "String"}}},
+  "smsReactHint": "Sent as a text, which iPhones and most phones show as a reaction.",
+  "quickReplies": "Quick replies",
+  "quickRepliesBody": "Short answers offered under a text's notification and next to the box to write.",
+  "quickRepliesDefault": "On my way\nCan't talk now, I'll call you later\nThanks!\nOK, sounds good\nRunning late, sorry",
+  "quickReplyAdd": "Add",
+  "quickReplyNew": "New quick reply",
+  "quickRepliesReset": "Back to the usual ones",
+  "quickRepliesFull": "There can be 10 quick replies. Remove one to add another.",
+  "quickRepliesNone": "No quick replies.",
+  "quickReplyPick": "Quick reply",
+  "quickRepliesEdit": "Change quick replies"
 }
