@@ -4,6 +4,7 @@ import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
+import 'package:zerotrust_messages/chat/chat_wake.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
 /// The Settings row that opens [ChatSettingsPage]. Nothing where private
@@ -110,6 +111,8 @@ class ChatSettingsPage extends ConsumerWidget {
             ),
           if (chat.on && chat.listed) const ChatFindMeTile(),
           if (chat.on && chat.listed) const _ChatPrivacySwitches(),
+          if (chat.on && chat.listed && chat.deviceId != null)
+            _ChatWakeTiles(device: chat.deviceId!),
           if (chat.on && !chat.listed && !chat.busy)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -171,6 +174,114 @@ class _ChatPrivacySwitches extends ConsumerWidget {
           value: settings.typing,
           onChanged: (bool on) =>
               service.saveSettings(settings.copyWith(typing: on)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Waking the app while it is closed: the periodic check and UnifiedPush.
+class _ChatWakeTiles extends ConsumerStatefulWidget {
+  const _ChatWakeTiles({required this.device});
+
+  final int device;
+
+  @override
+  ConsumerState<_ChatWakeTiles> createState() => _ChatWakeTilesState();
+}
+
+class _ChatWakeTilesState extends ConsumerState<_ChatWakeTiles> {
+  ChatWakeState? _state;
+  bool _busy = false;
+
+  ChatWake get _wake => ref.read(chatWakeProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    try {
+      final ChatWakeState s = await _wake.state();
+      if (mounted) setState(() => _state = s);
+    } on Object {
+      // Shown as off.
+    }
+  }
+
+  Future<void> _run(Future<void> Function() work) async {
+    setState(() => _busy = true);
+    try {
+      await work();
+    } on Object {
+      // The next start tries again.
+    }
+    await _read();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _pickPush(ChatWakeState s) async {
+    final AppL10n l = context.l10n;
+    final String? picked = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => SimpleDialog(
+        title: Text(l.chatPush),
+        children: <Widget>[
+          for (final String d in s.distributors)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(d),
+              child: Text(d),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: Text(l.chatPushOff),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _run(
+      () => _wake.usePush(widget.device, picked.isEmpty ? null : picked),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppL10n l = context.l10n;
+    final ChatWakeState s = _state ?? const ChatWakeState();
+    final String? using = s.distributor;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SwitchListTile(
+          key: const ValueKey<String>('chat-wake'),
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: Text(l.chatWake),
+          subtitle: Text(l.chatWakeBody),
+          value: s.on,
+          onChanged: _busy || _state == null
+              ? null
+              : (bool on) => _run(
+                  () => on
+                      ? _wake.turnOn(widget.device)
+                      : _wake.turnOff(widget.device),
+                ),
+        ),
+        ListTile(
+          key: const ValueKey<String>('chat-push'),
+          leading: const Icon(Icons.bolt_outlined),
+          title: Text(l.chatPush),
+          subtitle: Text(
+            s.distributors.isEmpty
+                ? l.chatPushNone
+                : using != null && using.isNotEmpty
+                ? l.chatPushUsing(using)
+                : l.chatPushPick,
+          ),
+          enabled: s.on && s.distributors.isNotEmpty && !_busy,
+          onTap: () => _pickPush(s),
         ),
       ],
     );

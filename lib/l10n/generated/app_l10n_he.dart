@@ -1385,4 +1385,29 @@ class AppL10nHe extends AppL10n {
   String chatNoteReset(String name) {
     return 'הטלפון של $name לא הצליח לפתוח הודעה ממך. עכשיו זה עובד שוב: שלחו שוב את מה שלא הגיע.';
   }
+
+  @override
+  String get chatWake => 'בדיקת הודעות כשהאפליקציה סגורה';
+
+  @override
+  String get chatWakeBody =>
+      'בערך כל 15 דקות הטלפון שואל את השרת אם מחכה לו הודעה פרטית, עם סוד שלא יכול לקרוא שום דבר. ההתראה לא מציינת אף אחד.';
+
+  @override
+  String get chatPush => 'מיידי, עם UnifiedPush';
+
+  @override
+  String get chatPushNone =>
+      'התקינו אפליקציית UnifiedPush, למשל ntfy, כדי לקבל הודעות פרטיות מיד. שירות הדחיפה של Google לא משמש אף פעם.';
+
+  @override
+  String chatPushUsing(String name) {
+    return 'בשימוש: $name. השרת שולח לה דחיפה ריקה כשמחכה הודעה.';
+  }
+
+  @override
+  String get chatPushPick => 'הקישו כדי לבחור את אפליקציית ה־UnifiedPush שלכם.';
+
+  @override
+  String get chatPushOff => 'בלי';
 }

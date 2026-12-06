@@ -2406,6 +2406,48 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{name}\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.'**
   String chatNoteReset(String name);
+
+  /// No description provided for @chatWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for messages while closed'**
+  String get chatWake;
+
+  /// No description provided for @chatWakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'About every 15 minutes, this phone asks the server whether a private message waits for it, with a secret that can\'t read anything. The notification names nobody.'**
+  String get chatWakeBody;
+
+  /// No description provided for @chatPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant, with UnifiedPush'**
+  String get chatPush;
+
+  /// No description provided for @chatPushNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a UnifiedPush app, such as ntfy, to get private messages at once. Google\'s push service is never used.'**
+  String get chatPushNone;
+
+  /// No description provided for @chatPushUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {name}. The server sends it an empty push when a message waits.'**
+  String chatPushUsing(String name);
+
+  /// No description provided for @chatPushPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose your UnifiedPush app.'**
+  String get chatPushPick;
+
+  /// No description provided for @chatPushOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t use one'**
+  String get chatPushOff;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

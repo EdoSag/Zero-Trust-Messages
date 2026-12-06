@@ -1071,6 +1071,46 @@ class SmsPlatform {
 
   /// While the private conversations are on screen, a new private text
   /// needs no notification.
+  /// Starts the checks for private chat while the app is closed.
+  Future<void> wakeStart({
+    required String url,
+    required String key,
+    required String secret,
+  }) => _call<void>('wakeStart', <String, Object?>{
+    'url': url,
+    'key': key,
+    'secret': secret,
+  });
+
+  /// Stops them; [userOff]: the user turned them off.
+  Future<void> wakeStop({required bool userOff}) =>
+      _call<void>('wakeStop', <String, Object?>{'userOff': userOff});
+
+  /// The app was opened: the next waiting message notifies again.
+  Future<void> wakeSeen() => _call<void>('wakeSeen');
+
+  /// The phone's side of waking (see [ChatWakeState]).
+  Future<Map<Object?, Object?>?> wakeState() =>
+      _call<Map<Object?, Object?>>('wakeState');
+
+  Future<void> wakeUploaded(String? endpoint) =>
+      _call<void>('wakeUploaded', <String, Object?>{'endpoint': endpoint});
+
+  /// UnifiedPush distributor apps on the phone.
+  Future<List<String>> pushDistributors() async =>
+      (await _call<List<Object?>>('pushDistributors') ?? const <Object?>[])
+          .whereType<String>()
+          .toList();
+
+  Future<String?> pushDistributor() => _call<String>('pushDistributor');
+
+  Future<void> pushRegister(String distributor) => _call<void>(
+    'pushRegister',
+    <String, Object?>{'distributor': distributor},
+  );
+
+  Future<void> pushUnregister() => _call<void>('pushUnregister');
+
   /// A private chat message arrived: a notification that names nobody.
   Future<void> notifyChat() => _call<void>('notifyChat');
 
