@@ -5,6 +5,7 @@ import 'package:zerotrust_messages/app/auth_providers.dart';
 import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
+import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
@@ -256,6 +257,14 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
     if (request == null || !mounted) return;
     final NavigatorState navigator = Navigator.of(context);
     navigator.popUntil((Route<dynamic> r) => r.isFirst);
+    if (request.chatNumber) {
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatFindNumberPage(number: request.address),
+        ),
+      );
+      return;
+    }
     if (request.chat) {
       await navigator.push(
         MaterialPageRoute<void>(builder: (_) => const ChatListPage()),

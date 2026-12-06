@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:zerotrust_messages/chat/chat_contacts_page.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
@@ -10,6 +11,7 @@ import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
+import 'package:zerotrust_messages/contacts/contact.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -37,6 +39,7 @@ Future<_World> _world(
   Widget home = const Scaffold(body: PrivateChatsRow()),
   bool aliceOn = true,
   Locale locale = const Locale('en'),
+  List<Contact> contacts = const <Contact>[],
 }) async {
   chatTestNow = DateTime.utc(2026, 11, 30, 9);
   final FakeChatServer server = FakeChatServer();
@@ -66,6 +69,7 @@ Future<_World> _world(
       home,
       platform: FakeSmsPlatform(),
       locale: locale,
+      contacts: contacts,
       overrides: alice.overrides,
     ),
   );
@@ -647,6 +651,78 @@ void main() {
     expect(saved.readReceipts, isFalse);
     expect(saved.typing, isFalse);
     expect(tester.widget<SwitchListTile>(receipts).value, isFalse);
+
+    // Find my ZT Contacts is off unless turned on.
+    final Finder contacts = find.byKey(
+      const ValueKey<String>('chat-find-contacts'),
+    );
+    await tester.scrollUntilVisible(contacts, 100);
+    expect(tester.widget<SwitchListTile>(contacts).value, isFalse);
+    await tester.tap(contacts);
+    await _settle(tester, () async => pumpEventQueue());
+    final ChatSettings after = (await tester.runAsync(
+      () => w.service.history!.settings(),
+    ))!;
+    expect(after.findContacts, isTrue);
+  });
+
+  testWidgets('Find my ZT Contacts: off until turned on, then lists the '
+      'contacts on private chat and opens their chat', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatContactsPage(),
+      contacts: const <Contact>[
+        Contact(id: 'c1', name: 'Bob B', phones: <String>['0521112222']),
+        Contact(id: 'c2', name: 'Dana', phones: <String>['0549998888']),
+      ],
+    );
+    w.server.numbers['+972521112222'] = _bob;
+    await _settle(tester, () async {});
+    expect(w.alice.finder.lookups, isEmpty);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-contacts-turn-on')),
+    );
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-contact-$_bob')),
+      findsOneWidget,
+    );
+    expect(find.text('Bob B'), findsOneWidget);
+    expect(find.text('Dana'), findsNothing);
+    expect(w.alice.finder.lookups.single, hasLength(2));
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-contact-$_bob')));
+    for (
+      int i = 0;
+      i < 5 && find.byType(ChatThreadPage).evaluate().isEmpty;
+      i++
+    ) {
+      await _settle(tester, () async => pumpEventQueue());
+    }
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+    final ChatPeer? peer = await tester.runAsync<ChatPeer?>(
+      () => w.service.history!.peer(_bob),
+    );
+    expect(peer?.name, 'Bob B');
+  });
+
+  testWidgets('"Message securely" from ZT Contacts looks the number up '
+      'at once', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const Scaffold());
+    w.server.numbers['+972521112222'] = _bob;
+    Navigator.of(tester.element(find.byType(Scaffold))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ChatFindNumberPage(number: '052-111-2222'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(w.alice.finder.lookups.single, <String>['+972521112222']);
+    expect(find.byType(ChatThreadPage), findsOneWidget);
   });
 
   testWidgets('compare keys shows 60 digits and marks the key as checked', (

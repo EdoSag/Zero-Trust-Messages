@@ -245,7 +245,11 @@ class ChatMessage {
 /// How private chat behaves for the account (on all its phones).
 @immutable
 class ChatSettings {
-  const ChatSettings({this.readReceipts = true, this.typing = true});
+  const ChatSettings({
+    this.readReceipts = true,
+    this.typing = true,
+    this.findContacts = false,
+  });
 
   /// Tell people when their messages were read, and see when they read
   /// one's own (only when both have it on).
@@ -254,21 +258,85 @@ class ChatSettings {
   /// Show people when one is writing, and see when they are.
   final bool typing;
 
-  ChatSettings copyWith({bool? readReceipts, bool? typing}) => ChatSettings(
+  /// Look the numbers in ZT Contacts up (hashed) among people who let
+  /// others find them. Off unless turned on.
+  final bool findContacts;
+
+  ChatSettings copyWith({
+    bool? readReceipts,
+    bool? typing,
+    bool? findContacts,
+  }) => ChatSettings(
     readReceipts: readReceipts ?? this.readReceipts,
     typing: typing ?? this.typing,
+    findContacts: findContacts ?? this.findContacts,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'kind': ChatHistory.settingsKind,
     'readReceipts': readReceipts,
     'typing': typing,
+    if (findContacts) 'findContacts': true,
   };
 
   static ChatSettings fromJson(Map<String, Object?>? json) => ChatSettings(
     readReceipts: json?['readReceipts'] != false,
     typing: json?['typing'] != false,
+    findContacts: json?['findContacts'] == true,
   );
+}
+
+/// Which ZT Contacts numbers were looked up, when, and who they found:
+/// one item for the account, so its phones share the day's lookups.
+@immutable
+class ChatContactMatches {
+  const ChatContactMatches({
+    this.found = const <String, String>{},
+    this.checked = const <String, int>{},
+    this.day = '',
+    this.used = 0,
+  });
+
+  /// Number (E.164) to the account it found.
+  final Map<String, String> found;
+
+  /// Number to when it was last looked up (ms since 1970).
+  final Map<String, int> checked;
+
+  /// The day [used] counts for (yyyy-mm-dd, UTC).
+  final String day;
+  final int used;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.matchesKind,
+    'found': found,
+    'checked': checked,
+    'day': day,
+    'used': used,
+  };
+
+  static ChatContactMatches fromJson(Map<String, Object?>? json) {
+    final Object? found = json?['found'];
+    final Object? checked = json?['checked'];
+    final Object? day = json?['day'];
+    final Object? used = json?['used'];
+    return ChatContactMatches(
+      found: <String, String>{
+        if (found is Map)
+          for (final MapEntry<Object?, Object?> e in found.entries)
+            if (e.key is String && e.value is String)
+              e.key! as String: e.value! as String,
+      },
+      checked: <String, int>{
+        if (checked is Map)
+          for (final MapEntry<Object?, Object?> e in checked.entries)
+            if (e.key is String && e.value is num)
+              e.key! as String: (e.value! as num).toInt(),
+      },
+      day: day is String ? day : '',
+      used: used is num ? used.toInt() : 0,
+    );
+  }
 }
 
 /// What the account keeps about one person it chats with.
@@ -386,6 +454,8 @@ class ChatHistory {
   static const String peerKind = 'chat-peer';
   static const String settingsKind = 'chat-settings';
   static const String settingsId = 'chat-settings';
+  static const String matchesKind = 'chat-contact-matches';
+  static const String matchesId = 'chat-contact-matches';
 
   static String messageId(String peer, String id, {required bool mine}) =>
       'chat-m-$peer-${mine ? 'o' : 'i'}-$id';
@@ -422,6 +492,12 @@ class ChatHistory {
 
   Future<void> saveSettings(ChatSettings settings) =>
       engine.save(settingsId, settings.toJson());
+
+  Future<ChatContactMatches> matches() async =>
+      ChatContactMatches.fromJson(await _json(matchesId));
+
+  Future<void> saveMatches(ChatContactMatches matches) =>
+      engine.save(matchesId, matches.toJson());
 
   Future<List<ChatMessage>> _all() async => <ChatMessage>[
     for (final LocalItem item in await store.all())

@@ -2152,7 +2152,7 @@ abstract class AppL10n {
   /// No description provided for @chatFindNumberIntro.
   ///
   /// In en, this message translates to:
-  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.'**
+  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day, together with Find my ZT Contacts.'**
   String get chatFindNumberIntro;
 
   /// No description provided for @chatFindNumberGo.
@@ -2448,6 +2448,54 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Don\'t use one'**
   String get chatPushOff;
+
+  /// No description provided for @chatFindContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my ZT Contacts'**
+  String get chatFindContacts;
+
+  /// No description provided for @chatFindContactsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check which numbers in ZT Contacts belong to people on private chat who let others find them by number. Numbers go to the server hashed. It keeps no list of them, but it could work a number out from its hash. Up to 150 numbers a day.'**
+  String get chatFindContactsBody;
+
+  /// No description provided for @chatContactsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your contacts on private chat'**
+  String get chatContactsTitle;
+
+  /// No description provided for @chatContactsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'People in ZT Contacts you can write to here'**
+  String get chatContactsHint;
+
+  /// No description provided for @chatContactsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my ZT Contacts is off. Turn it on to see which of your contacts you can write to in private chat.'**
+  String get chatContactsOff;
+
+  /// No description provided for @chatContactsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get chatContactsTurnOn;
+
+  /// No description provided for @chatContactsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your contacts can be found yet. Their numbers are checked again after a week.'**
+  String get chatContactsNone;
+
+  /// No description provided for @chatContactsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more number will be checked in the next days.} other{{count} more numbers will be checked in the next days.}}'**
+  String chatContactsLeft(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

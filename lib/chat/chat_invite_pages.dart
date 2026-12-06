@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
+import 'chat_contacts_page.dart';
 import 'chat_find_pages.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
@@ -26,6 +27,7 @@ Future<void> showNewChatSheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (BuildContext sheet) {
         final AppL10n l = sheet.l10n;
         void open(Widget page) {
@@ -36,8 +38,8 @@ Future<void> showNewChatSheet(BuildContext context) =>
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ListView(
+            shrinkWrap: true,
             children: <Widget>[
               ListTile(
                 key: const ValueKey<String>('chat-my-invite'),
@@ -52,6 +54,13 @@ Future<void> showNewChatSheet(BuildContext context) =>
                 title: Text(l.chatUseInvite),
                 subtitle: Text(l.chatUseInviteHint),
                 onTap: () => open(const ChatUseInvitePage()),
+              ),
+              ListTile(
+                key: const ValueKey<String>('chat-from-contacts'),
+                leading: const Icon(Icons.contacts_outlined),
+                title: Text(l.chatContactsTitle),
+                subtitle: Text(l.chatContactsHint),
+                onTap: () => open(const ChatContactsPage()),
               ),
               ListTile(
                 key: const ValueKey<String>('chat-find-by-number'),

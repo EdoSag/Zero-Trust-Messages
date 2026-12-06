@@ -175,6 +175,15 @@ class _ChatPrivacySwitches extends ConsumerWidget {
           onChanged: (bool on) =>
               service.saveSettings(settings.copyWith(typing: on)),
         ),
+        SwitchListTile(
+          key: const ValueKey<String>('chat-find-contacts'),
+          secondary: const Icon(Icons.contacts_outlined),
+          title: Text(l.chatFindContacts),
+          subtitle: Text(l.chatFindContactsBody),
+          value: settings.findContacts,
+          onChanged: (bool on) =>
+              service.saveSettings(settings.copyWith(findContacts: on)),
+        ),
       ],
     );
   }
