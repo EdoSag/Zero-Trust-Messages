@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +87,12 @@ class ChatPhoneParts {
   final ZtIdentity identity;
   final FakeChatFinder finder;
 
+  /// How many times a private message notification was shown.
+  final ValueNotifier<int> notified = ValueNotifier<int>(0);
+
+  /// Whether the app counts as on the screen.
+  bool onScreen = false;
+
   List<Override> get overrides => <Override>[
     chatFinderProvider.overrideWithValue(finder),
     chatPlatformProvider.overrideWithValue(platform),
@@ -98,6 +103,8 @@ class ChatPhoneParts {
     ),
     chatClockProvider.overrideWithValue(() => chatTestNow),
     chatSyncDelayProvider.overrideWithValue(Duration.zero),
+    chatNotifyProvider.overrideWithValue(() async => notified.value++),
+    chatOnScreenProvider.overrideWithValue(() => onScreen),
     backupVaultProvider.overrideWith(
       (Ref ref) async => (
         store: store,

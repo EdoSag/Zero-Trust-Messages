@@ -637,11 +637,16 @@ class ThreadRequest {
     required this.threadId,
     required this.address,
     this.private = false,
+    this.chat = false,
   });
 
   /// From the notification of a private conversation, which names
   /// nobody: the private conversations open.
   final bool private;
+
+  /// From the notification of a private chat message: the private chats
+  /// open.
+  final bool chat;
 
   /// Null when the notification wasn't about one conversation.
   final int? threadId;
@@ -1066,6 +1071,13 @@ class SmsPlatform {
 
   /// While the private conversations are on screen, a new private text
   /// needs no notification.
+  /// A private chat message arrived: a notification that names nobody.
+  Future<void> notifyChat() => _call<void>('notifyChat');
+
+  /// The private chats were opened: their notification comes down.
+  Future<void> cancelChatNotification() =>
+      _call<void>('cancelChatNotification');
+
   Future<void> setPrivateVisible(bool on) =>
       _call<void>('setPrivateVisible', <String, Object?>{'on': on});
 
@@ -1268,6 +1280,7 @@ class SmsPlatform {
       threadId: id < 0 ? null : id,
       address: (m['address'] as String?) ?? '',
       private: m['private'] == true,
+      chat: m['chat'] == true,
     );
   }
 }

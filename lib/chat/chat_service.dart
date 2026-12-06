@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
+import 'package:zerotrust_messages/sms/sms.dart';
 
 import 'chat_content.dart';
 import 'chat_directory.dart';
@@ -162,6 +163,23 @@ final FutureProvider<ChatSettings> chatSettingsProvider =
       return history == null ? const ChatSettings() : history.settings();
     });
 
+/// Shows the notification for a private chat message: one that names
+/// nobody and shows nothing of it.
+final Provider<Future<void> Function()> chatNotifyProvider =
+    Provider<Future<void> Function()>(
+      (Ref ref) =>
+          () => ref.read(smsPlatformProvider).notifyChat(),
+    );
+
+/// Whether the app is on the screen now.
+final Provider<bool Function()> chatOnScreenProvider =
+    Provider<bool Function()>(
+      (Ref ref) =>
+          () =>
+              WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed,
+    );
+
 /// How long after a change the account's items are sent.
 final Provider<Duration> chatSyncDelayProvider = Provider<Duration>(
   (Ref ref) => const Duration(seconds: 2),
@@ -183,6 +201,12 @@ class ChatService extends Notifier<ChatServiceState> {
 
   /// Messages that arrived and still owe their sender a "delivered".
   final Map<String, List<String>> _owed = <String, List<String>>{};
+
+  /// The conversation on the screen, if one is.
+  String? _viewing;
+
+  /// A message arrived that the user hasn't seen: notify after the batch.
+  bool _notifyOwed = false;
 
   /// When this phone last started over with each of someone's phones.
   final Map<String, DateTime> _startedOver = <String, DateTime>{};
@@ -282,6 +306,7 @@ class ChatService extends Notifier<ChatServiceState> {
         await messenger.stored(ids);
         // After the batch, without holding up what comes next.
         unawaited(_sendOwed());
+        _notifyNow();
       },
     );
     _history = history;
@@ -429,6 +454,7 @@ class ChatService extends Notifier<ChatServiceState> {
     if (!mine) {
       ref.read(chatTypingProvider.notifier).stopped(peer);
       if (content.known) (_owed[peer] ??= <String>[]).add(content.id);
+      if (added && content.known && !_seenNow(peer)) _notifyOwed = true;
     }
     _bump();
   }
@@ -550,6 +576,31 @@ class ChatService extends Notifier<ChatServiceState> {
 
   /// Clocks differ a little between phones.
   static const Duration _slack = Duration(hours: 1);
+
+  bool _seenNow(String peer) {
+    if (_viewing != peer) return false;
+    try {
+      return ref.read(chatOnScreenProvider)();
+    } on Object {
+      return false;
+    }
+  }
+
+  void _notifyNow() {
+    if (!_notifyOwed) return;
+    _notifyOwed = false;
+    ref.read(chatNotifyProvider)().catchError((Object _) {});
+  }
+
+  /// [peer]'s conversation is on the screen (null: none is). Its messages
+  /// don't notify while the app is on the screen.
+  void viewing(String? peer) => _viewing = peer;
+
+  /// The private chats were looked at: their notification comes down.
+  void seen() {
+    _notifyOwed = false;
+    ref.read(smsPlatformProvider).cancelChatNotification().ignore();
+  }
 
   /// Tells senders their messages arrived, once per batch.
   Future<void> _sendOwed() async {

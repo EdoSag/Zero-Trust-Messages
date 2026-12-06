@@ -405,6 +405,12 @@ Texting (SMS), nothing else yet.
   small note in a new one, which replaces the broken one there. Both
   conversations get a line saying what happened, so the sender can send
   again what didn't arrive. At most once in 10 minutes per phone.
+- **Notifications for private chat**: while the app runs (on the screen
+  or in the background), a message that arrived notifies once per batch,
+  unless its conversation is on the screen. Like a private
+  conversation's, the notification names nobody and shows nothing of
+  the message; tapping it opens the private chats. Reactions, receipts
+  and "typing" never notify.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -427,8 +433,7 @@ Texting (SMS), nothing else yet.
   of a conversation follows its newest text only.
 - **Private chat** starts from an invite or a number; matching ZT
   Contacts comes next. Then waking a closed app
-  when a message waits (without Google's push service), and
-  notifications for private messages.
+  when a message waits (without Google's push service).
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   the first message to it after that can't be opened there, and the two
