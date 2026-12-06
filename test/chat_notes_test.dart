@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -271,6 +272,44 @@ void main() {
         await alice.service.deleteForEveryone(old),
         ChatChangeOutcome.notAllowed,
       );
+    });
+
+    test('read receipts turned off after one couldn\'t go: it doesn\'t go '
+        'later', () async {
+      final (FakeChatServer server, ChatPhone alice, ChatPhone bob) =
+          await _two();
+      await alice.service.send(_bob, 'hello');
+      await bob.fetch();
+      await pumpEventQueue();
+      server.sendFailing = ChatRelayProblem.failed;
+      await bob.service.markRead(_alice);
+      await bob.service.saveSettings(const ChatSettings(readReceipts: false));
+      server.sendFailing = null;
+      await bob.fetch();
+      await pumpEventQueue();
+      await alice.fetch();
+      expect((await _only(alice, _bob)).status, ChatStatus.delivered);
+    });
+
+    test('a message deleted for oneself while it was going stays deleted, '
+        'whether it went or not', () async {
+      final (FakeChatServer server, ChatPhone alice, _) = await _two();
+      for (final bool fails in <bool>[false, true]) {
+        server.sendGate = Completer<void>();
+        server.sendFailing = null;
+        final Future<ChatSendOutcome> going = alice.service.send(
+          _bob,
+          fails ? 'fails' : 'goes',
+        );
+        await pumpEventQueue();
+        await alice.service.deleteForMe(await _only(alice, _bob));
+        if (fails) server.sendFailing = ChatRelayProblem.failed;
+        server.sendGate!.complete();
+        await going;
+        expect(await alice.history.messages(_bob), isEmpty);
+        chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+      }
+      server.sendGate = null;
     });
 
     test('a message deleted for oneself doesn\'t come back when the relay '
