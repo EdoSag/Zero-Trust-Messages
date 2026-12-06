@@ -170,6 +170,10 @@ class ChatMessenger {
     return keys;
   }
 
+  /// Drops what this knows about [user]'s phones: the next send fetches
+  /// them again (their key was just checked anew, say).
+  void forget(String user) => _peers.remove(user);
+
   static bool _same(ZtPublicIdentity a, ZtPublicIdentity b) =>
       jsonEncode(a.toJson()) == jsonEncode(b.toJson());
 
@@ -185,8 +189,13 @@ class ChatMessenger {
   }
 
   /// Sends [plain] to every phone of [to]. Writing to oneself reaches
-  /// one's own other phones (and is fine when there are none).
-  Future<ChatSendResult> send(String to, Uint8List plain) async {
+  /// one's own other phones (and is fine when there are none). A [quiet]
+  /// one doesn't wake their closed app (see [ChatOutgoing.quiet]).
+  Future<ChatSendResult> send(
+    String to,
+    Uint8List plain, {
+    bool quiet = false,
+  }) async {
     final String? me = _relay.userId;
     final ChatDevice? mine = await _guard(_platform.device);
     if (me == null || mine == null || mine.account != me) {
@@ -231,6 +240,7 @@ class ChatMessenger {
             ChatOutgoing(
               deviceId: d.deviceId,
               registrationId: d.registrationId,
+              quiet: quiet,
               body: await _platform.encrypt(
                 to,
                 d.deviceId,

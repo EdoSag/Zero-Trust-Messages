@@ -358,12 +358,18 @@ class FakeChatServer {
 
   /// The relay: sealed messages waiting, and who listens for the bell.
   final List<FakeQueued> queue = <FakeQueued>[];
+
+  /// Everything ever put on the relay, taken or not.
+  final List<FakeQueued> everQueued = <FakeQueued>[];
   final Map<String, List<void Function()>> listeners =
       <String, List<void Function()>>{};
   int _nextMessage = 0;
 
   /// What the relay's calls fail with, when set (the key list goes on).
   ChatRelayProblem? relayFailing;
+
+  /// What sending fails with, when set (fetching goes on).
+  ChatRelayProblem? sendFailing;
 
   /// The next "taken" is lost on the way: the messages stay.
   bool loseNextTaken = false;
@@ -517,11 +523,14 @@ class FakeChatDirectory implements ChatDirectory {
 
 /// One sealed message waiting on the fake relay.
 class FakeQueued {
-  FakeQueued(this.toUser, this.toDevice, this.message);
+  FakeQueued(this.toUser, this.toDevice, this.message, {this.quiet = false});
 
   final String toUser;
   final int toDevice;
   final ChatIncoming message;
+
+  /// A note: it doesn't wake a closed app.
+  final bool quiet;
 }
 
 /// The relay, on the same [FakeChatServer] as the key list. It follows
@@ -548,6 +557,8 @@ class FakeChatRelay implements ChatRelay {
     required List<ChatOutgoing> messages,
   }) async {
     _use();
+    final ChatRelayProblem? sendProblem = server.sendFailing;
+    if (sendProblem != null) throw ChatRelayException(sendProblem);
     final String me = userId!;
     if (!(server.devices[me]?.containsKey(fromDevice) ?? false)) {
       throw const ChatRelayException(ChatRelayProblem.noDevice);
@@ -594,8 +605,10 @@ class FakeChatRelay implements ChatRelay {
             body: m.body,
             at: server.now,
           ),
+          quiet: m.quiet,
         ),
       );
+      server.everQueued.add(server.queue.last);
     }
     if (messages.isNotEmpty) {
       for (final void Function() ring in <void Function()>[

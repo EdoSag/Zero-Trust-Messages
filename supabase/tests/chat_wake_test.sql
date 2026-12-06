@@ -74,6 +74,27 @@ select pg_temp.check('nothing waits yet');
 select pg_temp.expect_error($$select public.zt_chat_set_wake(5, 'a', null)$$, 'signed out: setting', null);
 set role authenticated;
 
+-- A quiet note (a receipt, say) from Vered doesn't count, and no push goes.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000077b1');
+select public.zt_chat_send('00000000-0000-0000-0000-0000000077a1', 6,
+  jsonb_build_array(jsonb_build_object('device_id', 5, 'registration_id', 105,
+                                       'body', 'n1', 'quiet', true)));
+set role anon;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select public.zt_chat_waiting('wafa-secret-0123456789abcdef0123456789') = false;
+select pg_temp.check('a quiet note doesn''t count');
+reset role;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select pushed_at is null from public.zt_chat_wake where device_id = 5;
+select pg_temp.check('no push for a quiet note');
+delete from pg_temp.result;
+insert into pg_temp.result
+  select count(*) = 1 from public.zt_chat_queue where to_device = 5 and quiet;
+select pg_temp.check('the quiet note still waits on the relay');
+set role authenticated;
+
 -- Vered writes to Wafa: now something waits, for that secret only.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000077b1');
 select public.zt_chat_send('00000000-0000-0000-0000-0000000077a1', 6,
@@ -96,6 +117,36 @@ delete from pg_temp.result;
 insert into pg_temp.result
   select pushed_at is not null from public.zt_chat_wake where device_id = 5;
 select pg_temp.check('the push was noted');
+
+-- A new push address handed over with the secret alone (the app is closed).
+set role anon;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select public.zt_chat_set_push('wafa-secret-0123456789abcdef0123456789',
+                                 'https://push.example/up/new')
+     and not public.zt_chat_set_push('someone-else-0123456789abcdef0123456789',
+                                     'https://push.example/up/evil')
+     and not coalesce(public.zt_chat_set_push('short', 'https://push.example/up/x'), false);
+select pg_temp.check('only the secret''s holder moves its push address');
+select pg_temp.expect_error(
+  $$select public.zt_chat_set_push('wafa-secret-0123456789abcdef0123456789', 'http://plain.example/')$$,
+  'a push address that isn''t https, signed out', null);
+reset role;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select push_url = 'https://push.example/up/new' and pushed_at is null
+    from public.zt_chat_wake where device_id = 5;
+select pg_temp.check('the new push address was kept');
+set role anon;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select public.zt_chat_set_push('wafa-secret-0123456789abcdef0123456789', null);
+select pg_temp.check('the push address can be taken away');
+reset role;
+delete from pg_temp.result;
+insert into pg_temp.result
+  select push_url is null from public.zt_chat_wake where device_id = 5;
+select pg_temp.check('no push address now');
 
 -- 4. Stopping, and the row going with the phone -----------------------------------
 set role authenticated;

@@ -5,6 +5,7 @@ import 'package:zerotrust_messages/chat/chat_content.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_messenger.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
+import 'package:zerotrust_messages/chat/chat_relay.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -73,6 +74,72 @@ void main() {
       await alice.fetch();
       expect((await _only(alice, _bob)).status, ChatStatus.read);
     });
+
+    test('a receipt that comes while the message still says "sending" '
+        'moves it on', () async {
+      final (_, ChatPhone alice, ChatPhone bob) = await _two();
+      final ChatMessage sending = ChatMessage(
+        peer: _bob,
+        id: '0123456789abcdef0123456789abcdef',
+        mine: true,
+        at: chatTestNow,
+        order: chatTestNow,
+        status: ChatStatus.sending,
+        body: 'hello',
+      );
+      await alice.history.put(sending);
+      await _raw(bob).send(
+        _alice,
+        ChatContent.receipt(
+          <String>['0123456789abcdef0123456789abcdef'],
+          read: false,
+          sentAt: chatTestNow,
+        ).encode(),
+      );
+      await alice.fetch();
+      expect((await _only(alice, _bob)).status, ChatStatus.delivered);
+    });
+
+    test('a receipt that couldn\'t go is sent with the next fetch', () async {
+      final (FakeChatServer server, ChatPhone alice, ChatPhone bob) =
+          await _two();
+      await alice.service.send(_bob, 'hello');
+      server.sendFailing = ChatRelayProblem.failed;
+      await bob.fetch();
+      await pumpEventQueue();
+      server.sendFailing = null;
+      await alice.fetch();
+      expect((await _only(alice, _bob)).status, ChatStatus.sent);
+
+      await bob.fetch();
+      await pumpEventQueue();
+      await alice.fetch();
+      expect((await _only(alice, _bob)).status, ChatStatus.delivered);
+    });
+
+    test(
+      'notes go quiet (they don\'t wake a closed app); messages don\'t',
+      () async {
+        final (FakeChatServer server, ChatPhone alice, ChatPhone bob) =
+            await _two();
+        await alice.service.send(_bob, 'hello');
+        expect(
+          server.everQueued
+              .where((FakeQueued q) => q.toUser == _bob)
+              .single
+              .quiet,
+          isFalse,
+        );
+        await bob.fetch();
+        await pumpEventQueue();
+        final List<FakeQueued> toAlice = <FakeQueued>[
+          for (final FakeQueued q in server.everQueued)
+            if (q.toUser == _alice) q,
+        ];
+        expect(toAlice, isNotEmpty);
+        expect(toAlice.every((FakeQueued q) => q.quiet), isTrue);
+      },
+    );
 
     test('with read receipts off, no "read" goes, and none shows', () async {
       final (_, ChatPhone alice, ChatPhone bob) = await _two();
@@ -204,6 +271,18 @@ void main() {
         await alice.service.deleteForEveryone(old),
         ChatChangeOutcome.notAllowed,
       );
+    });
+
+    test('a message deleted for oneself doesn\'t come back when the relay '
+        'brings it again', () async {
+      final (_, ChatPhone alice, ChatPhone bob) = await _two();
+      await alice.service.send(_bob, 'hello');
+      await bob.fetch();
+      final ChatMessage m = await _only(bob, _alice);
+      await bob.service.deleteForMe(m);
+      expect(await bob.history.messages(_alice), isEmpty);
+      expect(await bob.history.add(m), isFalse);
+      expect(await bob.history.messages(_alice), isEmpty);
     });
 
     test('deleting for oneself leaves the other side\'s copy', () async {
@@ -342,6 +421,21 @@ void _notifications() {
       expect(bob.parts.notified.value, 2);
       await alice.fetch();
       expect(alice.parts.notified.value, 1);
+    });
+
+    test('coming back to the app takes the notification down only when a '
+        'private chat screen shows', () async {
+      final (_, _, ChatPhone bob) = await _two();
+      bob.service.resumed();
+      expect(bob.parts.unnotified, 0);
+
+      bob.service.screen(open: true);
+      bob.service.resumed();
+      expect(bob.parts.unnotified, 1);
+
+      bob.service.screen(open: false);
+      bob.service.resumed();
+      expect(bob.parts.unnotified, 1);
     });
   });
 }
