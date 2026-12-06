@@ -9,6 +9,8 @@ import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
 import 'chat_compare_page.dart';
 import 'chat_content.dart';
+import 'chat_group.dart';
+import 'chat_group_pages.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_invite_pages.dart';
@@ -158,8 +160,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
                 : _Empty(title: l.chatNoneYet, body: l.chatNoneYetBody))
           : ListView.builder(
               itemCount: list.length,
-              itemBuilder: (BuildContext context, int i) =>
-                  _ConversationTile(conversation: list[i]),
+              itemBuilder: (BuildContext context, int i) => _ConversationTile(
+                conversation: list[i],
+                me: ref.read(chatServiceProvider.notifier).me,
+              ),
             ),
     );
   }
@@ -207,9 +211,12 @@ class _Empty extends StatelessWidget {
 }
 
 class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({required this.conversation});
+  const _ConversationTile({required this.conversation, this.me});
 
   final ChatConversation conversation;
+
+  /// This account.
+  final String? me;
 
   @override
   Widget build(BuildContext context) {
@@ -222,11 +229,16 @@ class _ConversationTile extends StatelessWidget {
         ? l.chatNoteBroken(name)
         : m.kind == ChatMessage.resetNote
         ? l.chatNoteReset(name)
+        : m.kind == ChatMessage.groupNote
+        ? chatGroupNoteText(l, m, me: me, names: c.names)
         : chatMessageText(l, m);
+    final String? from = m.from;
     final String preview = m.status == ChatStatus.failed
         ? l.notSent
         : m.mine
         ? l.chatYou(text)
+        : from != null
+        ? l.chatFrom(chatName(l, from, c.names[from]), text)
         : text;
     final bool unread = c.unread > 0;
     return ListTile(
@@ -235,7 +247,15 @@ class _ConversationTile extends StatelessWidget {
         backgroundColor: theme.colorScheme.tertiary,
         alignment: AlignmentDirectional.bottomEnd,
         label: Icon(Icons.lock, size: 10, color: theme.colorScheme.onTertiary),
-        child: ContactAvatar(label: name),
+        child: c.group != null
+            ? CircleAvatar(
+                backgroundColor: theme.colorScheme.secondaryContainer,
+                child: Icon(
+                  Icons.group,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              )
+            : ContactAvatar(label: name),
       ),
       title: Text(
         name,
@@ -660,11 +680,23 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     final ChatPeer? peer = about.value;
     // Their record, once there is one (a name cleared there stays cleared).
     final String? called = peer != null ? peer.name : widget.name;
-    final String name = chatName(l, widget.peer, called);
-    final bool verified = peer?.verified ?? false;
-    final bool typing = ref.watch(
-      chatTypingProvider.select((Set<String> s) => s.contains(widget.peer)),
-    );
+    final bool isGroup = ChatGroup.isGroup(widget.peer);
+    final ({ChatGroup group, Map<String, String> names})? inGroup = isGroup
+        ? ref.watch(chatGroupProvider(widget.peer)).value
+        : null;
+    final ChatGroup? group = inGroup?.group;
+    final Map<String, String> names =
+        inGroup?.names ?? const <String, String>{};
+    final String name = isGroup
+        ? group?.name ?? widget.name ?? ''
+        : chatName(l, widget.peer, called);
+    final bool verified = !isGroup && (peer?.verified ?? false);
+    final bool typing =
+        !isGroup &&
+        ref.watch(
+          chatTypingProvider.select((Set<String> s) => s.contains(widget.peer)),
+        );
+    final bool left = group?.left ?? false;
     final String? me = ref.read(chatServiceProvider.notifier).me;
     final Map<String, ChatMessage> byId = <String, ChatMessage>{
       for (final ChatMessage m in messages) m.id: m,
@@ -674,7 +706,18 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     return Scaffold(
       appBar: AppBar(
         actions: <Widget>[
-          if (running)
+          if (running && isGroup)
+            IconButton(
+              key: const ValueKey<String>('chat-group-info'),
+              tooltip: l.chatGroupInfo,
+              icon: const Icon(Icons.group_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChatGroupInfoPage(peer: widget.peer),
+                ),
+              ),
+            ),
+          if (running && !isGroup)
             IconButton(
               key: const ValueKey<String>('chat-compare'),
               tooltip: l.chatCompareKeys,
@@ -688,7 +731,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 ),
               ),
             ),
-          if (running)
+          if (running && !isGroup)
             IconButton(
               key: const ValueKey<String>('chat-rename'),
               tooltip: l.chatRename,
@@ -720,6 +763,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                         child: Text(
                           typing
                               ? l.chatTyping
+                              : group != null
+                              ? '${l.peopleCount(group.members.length)} · '
+                                    '${l.privateChatEncrypted}'
                               : verified
                               ? l.chatVerifiedEncrypted
                               : l.privateChatEncrypted,
@@ -750,12 +796,24 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
               itemBuilder: (BuildContext context, int i) {
                 final ChatMessage m = messages[messages.length - 1 - i];
                 final String? answers = m.replyTo;
+                final String? from = m.from;
+                final ChatMessage? quoted = answers == null
+                    ? null
+                    : byId[answers];
                 return ChatBubble(
                   key: ValueKey<String>('chat-bubble-${m.itemId}'),
                   message: m,
                   me: me,
-                  peerName: name,
-                  quoted: answers == null ? null : byId[answers],
+                  peerName: isGroup
+                      ? quoted?.from == null
+                            ? null
+                            : chatName(l, quoted!.from!, names[quoted.from])
+                      : name,
+                  sender: from == null ? null : chatName(l, from, names[from]),
+                  noteText: m.kind == ChatMessage.groupNote
+                      ? chatGroupNoteText(l, m, me: me, names: names)
+                      : null,
+                  quoted: quoted,
                   onRetry: m.status == ChatStatus.failed && running
                       ? () => _service.resend(widget.peer, m.id)
                       : null,
@@ -768,7 +826,19 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
               },
             ),
           ),
-          if (!running || !chatOn)
+          if (left)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                l.chatGroupYouLeft,
+                key: const ValueKey<String>('chat-group-you-left'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else if (!running || !chatOn)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
@@ -933,9 +1003,18 @@ class ChatBubble extends StatelessWidget {
     this.quoted,
     this.peerName,
     this.me,
+    this.sender,
+    this.noteText,
   });
 
   final ChatMessage message;
+
+  /// In a group, who wrote it (shown above it).
+  final String? sender;
+
+  /// What a line about the conversation says, when the page worked it
+  /// out (a group's changes).
+  final String? noteText;
 
   /// Set for a message that wasn't sent: tapping it sends it again.
   final VoidCallback? onRetry;
@@ -975,9 +1054,10 @@ class ChatBubble extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  m.kind == ChatMessage.brokenNote
-                      ? l.chatNoteBroken(who)
-                      : l.chatNoteReset(who),
+                  noteText ??
+                      (m.kind == ChatMessage.brokenNote
+                          ? l.chatNoteBroken(who)
+                          : l.chatNoteReset(who)),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
@@ -1108,6 +1188,18 @@ class ChatBubble extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
+                        if (sender != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(
+                              sender!,
+                              key: const ValueKey<String>('chat-sender'),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.tertiary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         if (q != null && !m.gone)
                           Container(
                             key: const ValueKey<String>('chat-quote'),

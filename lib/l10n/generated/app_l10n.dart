@@ -2586,6 +2586,156 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'That file can\'t be read as a picture.'**
   String get chatPictureUnreadable;
+
+  /// No description provided for @chatNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get chatNewGroup;
+
+  /// No description provided for @chatNewGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Several people from your private chats'**
+  String get chatNewGroupHint;
+
+  /// No description provided for @chatGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get chatGroupName;
+
+  /// No description provided for @chatGroupPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is in it'**
+  String get chatGroupPick;
+
+  /// No description provided for @chatGroupNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a private chat with someone first: a group is made from people you already chat with.'**
+  String get chatGroupNoPeople;
+
+  /// No description provided for @chatGroupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make group'**
+  String get chatGroupCreate;
+
+  /// No description provided for @chatGroupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The group couldn\'t be made. Check the connection and try again.'**
+  String get chatGroupCreateFailed;
+
+  /// No description provided for @chatGroupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get chatGroupInfo;
+
+  /// No description provided for @chatGroupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get chatGroupPeople;
+
+  /// No description provided for @chatGroupAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people'**
+  String get chatGroupAdd;
+
+  /// No description provided for @chatGroupRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out of the group'**
+  String get chatGroupRemove;
+
+  /// No description provided for @chatGroupLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get chatGroupLeave;
+
+  /// No description provided for @chatGroupLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group?'**
+  String get chatGroupLeaveTitle;
+
+  /// No description provided for @chatGroupLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t get its messages any more. What was said stays on your phones.'**
+  String get chatGroupLeaveBody;
+
+  /// No description provided for @chatGroupRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get chatGroupRenameTitle;
+
+  /// No description provided for @chatGroupMaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Made the group'**
+  String get chatGroupMaker;
+
+  /// No description provided for @chatGroupYouLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re no longer in this group.'**
+  String get chatGroupYouLeft;
+
+  /// No description provided for @chatGroupHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Each message is encrypted separately for each person in the group. The server doesn\'t know the group exists.'**
+  String get chatGroupHowItWorks;
+
+  /// No description provided for @chatGroupMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made the group \"{name}\"'**
+  String chatGroupMade(String who, String name);
+
+  /// No description provided for @chatGroupAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added {people}'**
+  String chatGroupAdded(String who, String people);
+
+  /// No description provided for @chatGroupRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took out {people}'**
+  String chatGroupRemoved(String who, String people);
+
+  /// No description provided for @chatGroupLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} left'**
+  String chatGroupLeft(String who);
+
+  /// No description provided for @chatGroupRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} named the group \"{name}\"'**
+  String chatGroupRenamed(String who, String name);
+
+  /// No description provided for @chatGroupChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The group changed'**
+  String get chatGroupChanged;
+
+  /// No description provided for @chatFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {text}'**
+  String chatFrom(String name, String text);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

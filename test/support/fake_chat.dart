@@ -372,6 +372,9 @@ class FakeChatServer {
   /// What sending fails with, when set (fetching goes on).
   ChatRelayProblem? sendFailing;
 
+  /// When set, sending waits for it (a slow connection).
+  Completer<void>? sendGate;
+
   /// The media bucket: file name to its encrypted bytes, and who may
   /// read each.
   final Map<String, Uint8List> media = <String, Uint8List>{};
@@ -566,6 +569,7 @@ class FakeChatRelay implements ChatRelay {
     required List<ChatOutgoing> messages,
   }) async {
     _use();
+    await server.sendGate?.future;
     final ChatRelayProblem? sendProblem = server.sendFailing;
     if (sendProblem != null) throw ChatRelayException(sendProblem);
     final String me = userId!;

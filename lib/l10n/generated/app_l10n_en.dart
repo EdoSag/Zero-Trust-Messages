@@ -1516,4 +1516,95 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatPictureUnreadable => 'That file can\'t be read as a picture.';
+
+  @override
+  String get chatNewGroup => 'New group';
+
+  @override
+  String get chatNewGroupHint => 'Several people from your private chats';
+
+  @override
+  String get chatGroupName => 'Group name';
+
+  @override
+  String get chatGroupPick => 'Who is in it';
+
+  @override
+  String get chatGroupNoPeople =>
+      'Start a private chat with someone first: a group is made from people you already chat with.';
+
+  @override
+  String get chatGroupCreate => 'Make group';
+
+  @override
+  String get chatGroupCreateFailed =>
+      'The group couldn\'t be made. Check the connection and try again.';
+
+  @override
+  String get chatGroupInfo => 'Group';
+
+  @override
+  String get chatGroupPeople => 'People';
+
+  @override
+  String get chatGroupAdd => 'Add people';
+
+  @override
+  String get chatGroupRemove => 'Take out of the group';
+
+  @override
+  String get chatGroupLeave => 'Leave group';
+
+  @override
+  String get chatGroupLeaveTitle => 'Leave this group?';
+
+  @override
+  String get chatGroupLeaveBody =>
+      'You won\'t get its messages any more. What was said stays on your phones.';
+
+  @override
+  String get chatGroupRenameTitle => 'Group name';
+
+  @override
+  String get chatGroupMaker => 'Made the group';
+
+  @override
+  String get chatGroupYouLeft => 'You\'re no longer in this group.';
+
+  @override
+  String get chatGroupHowItWorks =>
+      'Each message is encrypted separately for each person in the group. The server doesn\'t know the group exists.';
+
+  @override
+  String chatGroupMade(String who, String name) {
+    return '$who made the group \"$name\"';
+  }
+
+  @override
+  String chatGroupAdded(String who, String people) {
+    return '$who added $people';
+  }
+
+  @override
+  String chatGroupRemoved(String who, String people) {
+    return '$who took out $people';
+  }
+
+  @override
+  String chatGroupLeft(String who) {
+    return '$who left';
+  }
+
+  @override
+  String chatGroupRenamed(String who, String name) {
+    return '$who named the group \"$name\"';
+  }
+
+  @override
+  String get chatGroupChanged => 'The group changed';
+
+  @override
+  String chatFrom(String name, String text) {
+    return '$name: $text';
+  }
 }

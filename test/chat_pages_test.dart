@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:zerotrust_messages/chat/chat_contacts_page.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_finder.dart';
+import 'package:zerotrust_messages/chat/chat_group_pages.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
@@ -324,6 +325,118 @@ void main() {
     expect(
       await tester.runAsync(() => w.service.history!.messages(_bob)),
       isEmpty,
+    );
+  });
+
+  testWidgets('New group: a name and people from the chats make a group, '
+      'which opens and sends to each of them', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const ChatNewGroupPage());
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-no-people')),
+      findsOneWidget,
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'hi');
+      await w.service.fetch();
+    });
+    await _settle(tester, () async {});
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-pick-$_bob')),
+      findsOneWidget,
+    );
+    final Finder create = find.byKey(
+      const ValueKey<String>('chat-group-create'),
+    );
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-group-name')),
+      'Weekend',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-group-pick-$_bob')),
+    );
+    await tester.pump();
+    await tester.tap(create);
+    for (
+      int i = 0;
+      i < 5 && find.byType(ChatThreadPage).evaluate().isEmpty;
+      i++
+    ) {
+      await _settle(tester, () async => pumpEventQueue());
+    }
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('Weekend'), findsOneWidget);
+    expect(find.textContaining('2 people'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('chat-compare')), findsNothing);
+    expect(find.textContaining('You made the group'), findsOneWidget);
+    chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'hello group',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('hello group'), findsOneWidget);
+    await _settle(tester, () => w.bob.fetch());
+    final List<ChatConversation> bobs = (await tester.runAsync(
+      () => w.bob.history.conversations(),
+    ))!;
+    final ChatConversation group = bobs.firstWhere(
+      (ChatConversation c) => c.group != null,
+    );
+    expect(group.name, 'Weekend');
+    expect(group.newest.body, 'hello group');
+    expect(group.newest.from, _alice);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-group-info')));
+    await _settle(tester, () async {});
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-member-$_bob')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-remove-$_bob')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-leave')),
+      findsOneWidget,
+    );
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('in a group, a message shows who wrote it', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      inApp(
+        Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              peer: 'group-0123456789abcdef0123456789abcdef',
+              id: '0123456789abcdef0123456789abcdef',
+              mine: false,
+              from: _bob,
+              at: DateTime.utc(2026, 12, 7),
+              order: DateTime.utc(2026, 12, 7),
+              status: ChatStatus.received,
+              body: 'see you',
+            ),
+            sender: 'Bob',
+          ),
+        ),
+        platform: FakeSmsPlatform(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('chat-sender')), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Bob')).dy,
+      lessThan(tester.getTopLeft(find.text('see you')).dy),
     );
   });
 
