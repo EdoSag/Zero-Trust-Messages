@@ -150,6 +150,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ChatWake.appOpen = true
         observe()
         // One-time codes whose day has passed, if the user asked for
         // them to be deleted. The list hears of it by itself.
@@ -169,6 +170,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onStop() {
+        ChatWake.appOpen = false
         // Off screen: a text for the conversation that was open notifies again.
         MessageNotifications.visibleThread = null
         MessageNotifications.privateVisible = false
@@ -471,6 +473,38 @@ class MainActivity : FlutterFragmentActivity() {
                     "deletePrivateTexts" -> {
                         val ids = (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }
                         offMain(result) { PrivateTexts.delete(applicationContext, ids) }
+                    }
+                    "wakeStart" -> {
+                        ChatWake.start(
+                            applicationContext,
+                            call.argument<String>("url") ?: "",
+                            call.argument<String>("key") ?: "",
+                            call.argument<String>("secret") ?: "",
+                        )
+                        result.success(null)
+                    }
+                    "wakeStop" -> {
+                        ChatWake.stop(applicationContext, call.argument<Boolean>("userOff") ?: false)
+                        result.success(null)
+                    }
+                    "wakeState" -> result.success(ChatWake.state(applicationContext))
+                    "wakeUploaded" -> {
+                        ChatWake.uploaded(applicationContext, call.argument<String>("endpoint"))
+                        result.success(null)
+                    }
+                    "wakeSeen" -> {
+                        ChatWake.seen(applicationContext)
+                        result.success(null)
+                    }
+                    "pushDistributors" -> result.success(ChatWake.distributors(applicationContext))
+                    "pushDistributor" -> result.success(ChatWake.distributor(applicationContext))
+                    "pushRegister" -> {
+                        ChatWake.register(applicationContext, call.argument<String>("distributor") ?: "")
+                        result.success(null)
+                    }
+                    "pushUnregister" -> {
+                        ChatWake.unregister(applicationContext)
+                        result.success(null)
                     }
                     "notifyChat" -> {
                         MessageNotifications.showChat(this)

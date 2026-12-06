@@ -18,6 +18,7 @@ import 'chat_messenger.dart';
 import 'chat_platform.dart';
 import 'chat_relay.dart';
 import 'chat_safety_number.dart';
+import 'chat_wake.dart';
 
 /// How a send ended, for the screen that asked.
 enum ChatSendOutcome {
@@ -267,8 +268,15 @@ class ChatService extends Notifier<ChatServiceState> {
     final int? deviceId = keys.deviceId;
     if (keys.on && keys.listed && deviceId != null && unlocked) {
       await _start(deviceId);
+      // Waking the app while it is closed: set up once, kept up to date.
+      unawaited(
+        ref.read(chatWakeProvider).sync(deviceId).catchError((Object _) {}),
+      );
     } else {
       await _stop();
+      if (!keys.on && !keys.busy) {
+        unawaited(ref.read(chatWakeProvider).stop().catchError((Object _) {}));
+      }
     }
   }
 

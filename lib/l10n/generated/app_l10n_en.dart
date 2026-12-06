@@ -1408,4 +1408,29 @@ class AppL10nEn extends AppL10n {
   String chatNoteReset(String name) {
     return '$name\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.';
   }
+
+  @override
+  String get chatWake => 'Check for messages while closed';
+
+  @override
+  String get chatWakeBody =>
+      'About every 15 minutes, this phone asks the server whether a private message waits for it, with a secret that can\'t read anything. The notification names nobody.';
+
+  @override
+  String get chatPush => 'Instant, with UnifiedPush';
+
+  @override
+  String get chatPushNone =>
+      'Install a UnifiedPush app, such as ntfy, to get private messages at once. Google\'s push service is never used.';
+
+  @override
+  String chatPushUsing(String name) {
+    return 'Using $name. The server sends it an empty push when a message waits.';
+  }
+
+  @override
+  String get chatPushPick => 'Tap to choose your UnifiedPush app.';
+
+  @override
+  String get chatPushOff => 'Don\'t use one';
 }

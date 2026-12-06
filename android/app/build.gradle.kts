@@ -91,6 +91,9 @@ val libsignalVersion = "0.108.7"
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // UnifiedPush: wakes the app for private chat through the user's own
+    // distributor app (ntfy and others), never Google's push service.
+    implementation("org.unifiedpush.android:connector:2.5.0")
     implementation("org.signal:libsignal-android:$libsignalVersion")
     implementation("org.signal:libsignal-client:$libsignalVersion")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")

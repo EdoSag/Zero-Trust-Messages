@@ -411,6 +411,19 @@ Texting (SMS), nothing else yet.
   conversation's, the notification names nobody and shows nothing of
   the message; tapping it opens the private chats. Reactions, receipts
   and "typing" never notify.
+- **Waking a closed app without Google** (`lib/chat/chat_wake.dart`,
+  `ChatWake.kt`, `supabase/migrations/20261206090000_chat_wake.sql`):
+  once private chat runs, the phone makes a random secret and the
+  server keeps only its SHA-256. About every 15 minutes (an inexact
+  alarm, set again after a restart) the phone asks `zt_chat_waiting`
+  with the secret, without a signed-in session, and gets yes or no;
+  "yes" shows the notification that names nobody, once until the app
+  is opened. With a UnifiedPush distributor app (ntfy and others), the
+  phone hands its push address to the server, which sends an empty
+  push through pg_net when something is put on the relay for the phone
+  (at most one every 10 seconds), so the notification shows at once.
+  Both can be turned off in the private chat settings; the row goes
+  with the phone's chat keys.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -432,8 +445,7 @@ Texting (SMS), nothing else yet.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
 - **Private chat** starts from an invite or a number; matching ZT
-  Contacts comes next. Then waking a closed app
-  when a message waits (without Google's push service).
+  Contacts comes next.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   the first message to it after that can't be opened there, and the two
