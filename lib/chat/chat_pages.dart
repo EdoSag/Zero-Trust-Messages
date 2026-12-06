@@ -6,6 +6,7 @@ import 'package:zerotrust_messages/pages/thread_page.dart' show MessageComposer;
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
+import 'chat_compare_page.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_invite_pages.dart';
@@ -192,7 +193,11 @@ class _ConversationTile extends StatelessWidget {
     final ChatConversation c = conversation;
     final String name = chatName(l, c.peer, c.name);
     final ChatMessage m = c.newest;
-    final String text = m.gone
+    final String text = m.kind == ChatMessage.brokenNote
+        ? l.chatNoteBroken(name)
+        : m.kind == ChatMessage.resetNote
+        ? l.chatNoteReset(name)
+        : m.gone
         ? l.chatDeleted
         : m.known
         ? m.body
@@ -551,6 +556,20 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
         actions: <Widget>[
           if (running)
             IconButton(
+              key: const ValueKey<String>('chat-compare'),
+              tooltip: l.chatCompareKeys,
+              icon: Icon(
+                verified ? Icons.verified_user : Icons.verified_user_outlined,
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ChatComparePage(peer: widget.peer, name: name),
+                ),
+              ),
+            ),
+          if (running)
+            IconButton(
               key: const ValueKey<String>('chat-rename'),
               tooltip: l.chatRename,
               icon: const Icon(Icons.edit_outlined),
@@ -814,6 +833,34 @@ class ChatBubble extends StatelessWidget {
     final ColorScheme scheme = theme.colorScheme;
     final AppL10n l = context.l10n;
     final ChatMessage m = message;
+    if (m.isNote) {
+      final String who = peerName ?? '';
+      return Padding(
+        key: const ValueKey<String>('chat-note'),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: InkWell(
+          onLongPress: onActions,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(Icons.info_outline, size: 16, color: scheme.tertiary),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  m.kind == ChatMessage.brokenNote
+                      ? l.chatNoteBroken(who)
+                      : l.chatNoteReset(who),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final bool failed = m.status == ChatStatus.failed;
     final Color background = failed
         ? scheme.errorContainer

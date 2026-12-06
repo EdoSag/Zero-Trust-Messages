@@ -98,6 +98,15 @@ class ChatMessage {
 
   bool get known => kind == 'text';
 
+  /// Not a message but a line the app wrote into the conversation.
+  bool get isNote => kind == brokenNote || kind == resetNote;
+
+  /// A message from them couldn't be opened here.
+  static const String brokenNote = 'note-broken';
+
+  /// Their phone couldn't open a message from this account.
+  static const String resetNote = 'note-reset';
+
   String get itemId => ChatHistory.messageId(peer, id, mine: mine);
 
   ChatMessage withStatus(ChatStatus status, {String? problem}) => ChatMessage(
@@ -455,7 +464,9 @@ class ChatHistory {
           unread: e.value
               .where(
                 (ChatMessage m) =>
-                    !m.mine && (read == null || m.order.isAfter(read)),
+                    !m.mine &&
+                    !m.isNote &&
+                    (read == null || m.order.isAfter(read)),
               )
               .length,
         ),

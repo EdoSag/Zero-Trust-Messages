@@ -255,7 +255,9 @@ class _ChatUseInvitePageState extends ConsumerState<ChatUseInvitePage> {
 
   Future<void> _scan() async {
     final String? text = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const _ScanPage()),
+      MaterialPageRoute<String>(
+        builder: (_) => const ChatScanPage(accept: ChatInviteLink.isInvite),
+      ),
     );
     if (text != null && mounted) {
       setState(() {
@@ -365,20 +367,26 @@ class _ChatUseInvitePageState extends ConsumerState<ChatUseInvitePage> {
   }
 }
 
-class _ScanPage extends StatefulWidget {
-  const _ScanPage();
+/// The camera, until it sees a code [accept] takes: that code comes back.
+class ChatScanPage extends StatefulWidget {
+  const ChatScanPage({super.key, required this.accept, this.title});
+
+  final bool Function(String code) accept;
+
+  /// What the page says at the top; "Scan QR code" when not given.
+  final String? title;
 
   @override
-  State<_ScanPage> createState() => _ScanPageState();
+  State<ChatScanPage> createState() => _ChatScanPageState();
 }
 
-class _ScanPageState extends State<_ScanPage> {
+class _ChatScanPageState extends State<ChatScanPage> {
   final GlobalKey _key = GlobalKey(debugLabel: 'chat-qr');
   bool _done = false;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.chatScanQr)),
+    appBar: AppBar(title: Text(widget.title ?? context.l10n.chatScanQr)),
     body: QRView(
       key: _key,
       overlay: QrScannerOverlayShape(
@@ -391,7 +399,7 @@ class _ScanPageState extends State<_ScanPage> {
       onQRViewCreated: (QRViewController controller) {
         controller.scannedDataStream.listen((Barcode b) {
           final String? code = b.code;
-          if (_done || code == null || !ChatInviteLink.isInvite(code)) return;
+          if (_done || code == null || !widget.accept(code)) return;
           _done = true;
           controller.pauseCamera();
           if (context.mounted) Navigator.of(context).pop(code);

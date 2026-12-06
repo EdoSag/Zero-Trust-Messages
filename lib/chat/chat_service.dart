@@ -16,6 +16,7 @@ import 'chat_keys_controller.dart';
 import 'chat_messenger.dart';
 import 'chat_platform.dart';
 import 'chat_relay.dart';
+import 'chat_safety_number.dart';
 
 /// How a send ended, for the screen that asked.
 enum ChatSendOutcome {
@@ -132,6 +133,25 @@ enum ChatChangeOutcome {
   failed,
 }
 
+/// Two people's keys, to compare.
+@immutable
+class ChatKeyCheck {
+  const ChatKeyCheck({
+    required this.number,
+    required this.theirs,
+    required this.checked,
+  });
+
+  final ChatSafetyNumber number;
+
+  /// Their account key, as the server has it now (or as first seen, when
+  /// the server can't be reached).
+  final ZtPublicIdentity theirs;
+
+  /// This very key was checked before (an invite, or comparing).
+  final bool checked;
+}
+
 /// The settings for private chat, read again when anything changes.
 final FutureProvider<ChatSettings> chatSettingsProvider =
     FutureProvider.autoDispose<ChatSettings>((Ref ref) async {
@@ -163,6 +183,12 @@ class ChatService extends Notifier<ChatServiceState> {
 
   /// Messages that arrived and still owe their sender a "delivered".
   final Map<String, List<String>> _owed = <String, List<String>>{};
+
+  /// When this phone last started over with each of someone's phones.
+  final Map<String, DateTime> _startedOver = <String, DateTime>{};
+
+  /// How often, at most, this phone starts over with the same phone.
+  static const Duration startOverEvery = Duration(minutes: 10);
 
   /// When this phone last said it was writing to each person.
   final Map<String, DateTime> _saidTyping = <String, DateTime>{};
@@ -246,6 +272,7 @@ class ChatService extends Notifier<ChatServiceState> {
       relay: _relay,
       trust: VaultChatTrust(history),
       now: () => _now,
+      onBroken: _broken,
     );
     final ChatInbox inbox = ChatInbox(
       _relay,
@@ -305,6 +332,7 @@ class ChatService extends Notifier<ChatServiceState> {
     _deviceId = null;
     _owed.clear();
     _saidTyping.clear();
+    _startedOver.clear();
     await _itemChanges?.cancel();
     _itemChanges = null;
     if (inbox != null) await inbox.stop();
@@ -349,6 +377,18 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatContent? content = ChatContent.decode(opened.plain);
     // Not a message at all (a broken or hostile sender): nothing to keep.
     if (content == null) return;
+    if (content.control && content.kind == ChatContent.resetKind) {
+      // The sender's phone started over with this one: this very note
+      // came in a new conversation, which replaced the broken one here.
+      // What's left is to say so (once in a while, on the phone named).
+      final String from = opened.fromUser;
+      if (from != me &&
+          content.body == '$_deviceId' &&
+          _mayStartOver('told:$from', opened.fromDevice)) {
+        await _addNote(history, from, ChatMessage.resetNote);
+      }
+      return;
+    }
     final bool mine = opened.fromUser == me;
     final String? peer = mine ? content.to : opened.fromUser;
     // A copy from one's own phone must say whom it was for.
@@ -459,6 +499,53 @@ class ChatService extends Notifier<ChatServiceState> {
         // A newer version's note: nothing this one can do with it.
         return;
     }
+  }
+
+  bool _mayStartOver(String user, int device) {
+    final String key = '$user/$device';
+    final DateTime now = _now.toUtc();
+    final DateTime? last = _startedOver[key];
+    if (last != null && now.difference(last).abs() < startOverEvery) {
+      return false;
+    }
+    _startedOver[key] = now;
+    return true;
+  }
+
+  Future<void> _addNote(ChatHistory history, String peer, String kind) async {
+    final DateTime now = _now.toUtc();
+    await history.add(
+      ChatMessage(
+        peer: peer,
+        id: ChatContent.newId(),
+        mine: false,
+        at: now,
+        order: now,
+        status: ChatStatus.received,
+        kind: kind,
+      ),
+    );
+    _bump();
+  }
+
+  /// A message from [device] of [user] can never be opened: this phone
+  /// forgets its conversation with that phone, and asks it to start over
+  /// too, so the next messages open. The conversation says so.
+  Future<void> _broken(String user, int device) async {
+    final ChatHistory? history = _history;
+    final ChatMessenger? messenger = _messenger;
+    final String? me = _relay.userId;
+    if (history == null || messenger == null || me == null) return;
+    if (!_mayStartOver(user, device)) return;
+    await messenger.startOver(user, device);
+    if (user != me) await _addNote(history, user, ChatMessage.brokenNote);
+    unawaited(
+      _sendNote(
+        user,
+        ChatContent.reset(device, sentAt: _now.toUtc()),
+        copy: false,
+      ),
+    );
   }
 
   /// Clocks differ a little between phones.
@@ -831,6 +918,53 @@ class ChatService extends Notifier<ChatServiceState> {
     await history.savePeer(peer);
     _bump();
     return peer;
+  }
+
+  /// The safety number with [peer], or null when they have no key (or
+  /// private chat isn't running). Uses their key as the server has it
+  /// now, so comparing also clears a changed key.
+  Future<ChatKeyCheck?> keyCheck(String peer) async {
+    final ChatHistory? history = _history;
+    final ZtIdentity? identity = ref.read(chatIdentityProvider);
+    final String? me = _relay.userId;
+    if (history == null || identity == null || me == null) return null;
+    final ChatPeer? known = await history.peer(peer);
+    ZtPublicIdentity? theirs;
+    try {
+      final ChatPeerKeys? keys = await ref
+          .read(chatDirectoryProvider)
+          .identityOf(peer);
+      if (keys != null && keys.userId == peer) theirs = keys.identity;
+    } on Object {
+      // Offline: the key first seen still compares.
+    }
+    theirs ??= known?.identity;
+    if (theirs == null) return null;
+    final List<int> theirKey = await theirs.fingerprint();
+    final ZtPublicIdentity? seen = known?.identity;
+    final bool checked =
+        (known?.verified ?? false) &&
+        seen != null &&
+        sameBytes(await seen.fingerprint(), theirKey);
+    return ChatKeyCheck(
+      number: ChatSafetyNumber.of(
+        me: me,
+        myKey: await identity.public.fingerprint(),
+        them: peer,
+        theirKey: theirKey,
+      ),
+      theirs: theirs,
+      checked: checked,
+    );
+  }
+
+  /// The user compared keys with [peer] and they matched: [theirs] is
+  /// kept as their key, checked.
+  Future<void> keysMatched(String peer, ZtPublicIdentity theirs) async {
+    final ChatHistory? history = _history;
+    if (history == null) return;
+    await VaultChatTrust(history).accept(peer, theirs);
+    _bump();
   }
 
   /// What [peer] is called here; null clears it.

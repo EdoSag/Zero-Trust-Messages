@@ -1362,4 +1362,50 @@ class AppL10nEn extends AppL10n {
   @override
   String get chatTypingSettingBody =>
       'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.';
+
+  @override
+  String get chatCompareKeys => 'Compare keys';
+
+  @override
+  String chatCompareIntro(String name) {
+    return 'Compare these numbers with $name, in person or on a call you trust, or scan the code on their phone. If they match, your messages go only to them.';
+  }
+
+  @override
+  String get chatCompareScan => 'Scan their code';
+
+  @override
+  String get chatCompareMatch =>
+      'The keys match. This chat is marked as checked.';
+
+  @override
+  String get chatCompareNoMatch =>
+      'These keys don\'t match. Don\'t trust this chat until you\'ve talked to them.';
+
+  @override
+  String get chatCompareMarkChecked => 'They match: mark as checked';
+
+  @override
+  String get chatCompareChecked => 'You checked this key.';
+
+  @override
+  String get chatCompareNoKey =>
+      'There\'s no key to compare yet. Try again when you\'re online.';
+
+  @override
+  String get chatMarkCheckedTitle => 'Mark as checked?';
+
+  @override
+  String get chatMarkCheckedBody =>
+      'Only do this if all 60 digits are the same on both phones.';
+
+  @override
+  String chatNoteBroken(String name) {
+    return 'A message from $name couldn\'t be opened on this phone. Their phone was asked to start over: ask them to send it again.';
+  }
+
+  @override
+  String chatNoteReset(String name) {
+    return '$name\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.';
+  }
 }

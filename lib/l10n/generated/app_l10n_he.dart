@@ -1341,4 +1341,48 @@ class AppL10nHe extends AppL10n {
   @override
   String get chatTypingSettingBody =>
       'אנשים יראו מתי אתם כותבים להם. כשזה כבוי, גם אתם לא תראו מתי הם כותבים.';
+
+  @override
+  String get chatCompareKeys => 'השוואת מפתחות';
+
+  @override
+  String chatCompareIntro(String name) {
+    return 'השוו את המספרים האלה עם $name, פנים אל פנים או בשיחה שאתם סומכים עליה, או סרקו את הקוד בטלפון שלהם. אם הם תואמים, ההודעות שלכם מגיעות רק אליהם.';
+  }
+
+  @override
+  String get chatCompareScan => 'סריקת הקוד שלהם';
+
+  @override
+  String get chatCompareMatch => 'המפתחות תואמים. השיחה סומנה כנבדקה.';
+
+  @override
+  String get chatCompareNoMatch =>
+      'המפתחות לא תואמים. אל תסמכו על השיחה הזו עד שתדברו איתם.';
+
+  @override
+  String get chatCompareMarkChecked => 'הם תואמים: סימון כנבדק';
+
+  @override
+  String get chatCompareChecked => 'בדקתם את המפתח הזה.';
+
+  @override
+  String get chatCompareNoKey => 'עדיין אין מפתח להשוואה. נסו שוב כשיש חיבור.';
+
+  @override
+  String get chatMarkCheckedTitle => 'לסמן כנבדק?';
+
+  @override
+  String get chatMarkCheckedBody =>
+      'עשו זאת רק אם כל 60 הספרות זהות בשני הטלפונים.';
+
+  @override
+  String chatNoteBroken(String name) {
+    return 'לא הצלחנו לפתוח בטלפון הזה הודעה מ־$name. הטלפון שלהם התבקש להתחיל מחדש: בקשו שישלחו אותה שוב.';
+  }
+
+  @override
+  String chatNoteReset(String name) {
+    return 'הטלפון של $name לא הצליח לפתוח הודעה ממך. עכשיו זה עובד שוב: שלחו שוב את מה שלא הגיע.';
+  }
 }

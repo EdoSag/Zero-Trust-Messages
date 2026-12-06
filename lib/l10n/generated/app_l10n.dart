@@ -2334,6 +2334,78 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.'**
   String get chatTypingSettingBody;
+
+  /// No description provided for @chatCompareKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare keys'**
+  String get chatCompareKeys;
+
+  /// No description provided for @chatCompareIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare these numbers with {name}, in person or on a call you trust, or scan the code on their phone. If they match, your messages go only to them.'**
+  String chatCompareIntro(String name);
+
+  /// No description provided for @chatCompareScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan their code'**
+  String get chatCompareScan;
+
+  /// No description provided for @chatCompareMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys match. This chat is marked as checked.'**
+  String get chatCompareMatch;
+
+  /// No description provided for @chatCompareNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'These keys don\'t match. Don\'t trust this chat until you\'ve talked to them.'**
+  String get chatCompareNoMatch;
+
+  /// No description provided for @chatCompareMarkChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'They match: mark as checked'**
+  String get chatCompareMarkChecked;
+
+  /// No description provided for @chatCompareChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'You checked this key.'**
+  String get chatCompareChecked;
+
+  /// No description provided for @chatCompareNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no key to compare yet. Try again when you\'re online.'**
+  String get chatCompareNoKey;
+
+  /// No description provided for @chatMarkCheckedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as checked?'**
+  String get chatMarkCheckedTitle;
+
+  /// No description provided for @chatMarkCheckedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only do this if all 60 digits are the same on both phones.'**
+  String get chatMarkCheckedBody;
+
+  /// No description provided for @chatNoteBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'A message from {name} couldn\'t be opened on this phone. Their phone was asked to start over: ask them to send it again.'**
+  String chatNoteBroken(String name);
+
+  /// No description provided for @chatNoteReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.'**
+  String chatNoteReset(String name);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
