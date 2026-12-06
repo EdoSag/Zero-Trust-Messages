@@ -20,6 +20,9 @@ import 'package:flutter/foundation.dart';
 /// - `reset`: the sender's phone couldn't open a message from the
 ///   receiver's phone `b` (a device id): that phone starts over.
 ///
+/// Pictures and voice notes are messages of kinds `picture` and `voice`
+/// whose `b` is the encrypted file's place and key (see ChatMedia).
+///
 /// - `i`: the message's own id, 32 hex characters, made by the sender. A
 ///   message sent again keeps it, so the other side keeps one copy.
 /// - `t`: when the sender wrote it, by the sender's clock.
@@ -143,6 +146,8 @@ class ChatContent {
   static const String editKind = 'edit';
   static const String deleteKind = 'delete';
   static const String resetKind = 'reset';
+  static const String pictureKind = 'picture';
+  static const String voiceKind = 'voice';
 
   /// The most messages one receipt names.
   static const int maxIds = 100;
@@ -175,7 +180,11 @@ class ChatContent {
   /// this version doesn't know is dropped, not shown.
   final bool control;
 
-  bool get known => kind == textKind;
+  bool get known => kinds.contains(kind);
+
+  /// The kinds of message this version shows ([pictureKind] and
+  /// [voiceKind] carry a ChatMedia as their body).
+  static const Set<String> kinds = <String>{textKind, pictureKind, voiceKind};
 
   static final RegExp _id = RegExp(r'^[0-9a-f]{32}$');
 

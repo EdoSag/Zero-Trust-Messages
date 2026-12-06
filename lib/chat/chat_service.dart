@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'chat_history.dart';
 import 'chat_inbox.dart';
 import 'chat_invite.dart';
 import 'chat_keys_controller.dart';
+import 'chat_media.dart';
 import 'chat_messenger.dart';
 import 'chat_platform.dart';
 import 'chat_relay.dart';
@@ -391,6 +393,8 @@ class ChatService extends Notifier<ChatServiceState> {
     state = state.copyWith(running: true, version: state.version + 1);
     await _unstick(history);
     await inbox.start();
+    // Pictures and voice notes this account sent over 30 days ago.
+    unawaited(sweepMedia());
   }
 
   /// Messages left "sending" when the app was closed mid-send: marked as
@@ -584,6 +588,9 @@ class ChatService extends Notifier<ChatServiceState> {
         if (note.sentAt.difference(m.at) > changeWindow + _slack) return;
         if (note.kind == ChatContent.deleteKind) {
           await history.put(m.withGone());
+        } else if (m.isMedia) {
+          // A picture or voice note isn't changed, only deleted.
+          return;
         } else {
           final String body = note.body.trim();
           if (body.isEmpty) return;
@@ -737,8 +744,12 @@ class ChatService extends Notifier<ChatServiceState> {
   }) async {
     final ChatSendOutcome outcome = await _queue(() async {
       final ChatMessenger? messenger = _messenger;
+      // Gone with the app (a receipt left over at closing).
+      if (!ref.mounted || messenger == null) {
+        return ChatSendOutcome.notRunning;
+      }
       final String? me = _relay.userId;
-      if (messenger == null || me == null) return ChatSendOutcome.notRunning;
+      if (me == null) return ChatSendOutcome.notRunning;
       try {
         await messenger.send(peer, note.encode(), quiet: true);
       } on ChatSendException {
@@ -804,7 +815,10 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatHistory? history = _history;
     final String body = text.trim();
     if (history == null) return ChatChangeOutcome.notRunning;
-    if (!canChange(m) || body.isEmpty || body.length > ChatContent.maxBody) {
+    if (!canChange(m) ||
+        m.isMedia ||
+        body.isEmpty ||
+        body.length > ChatContent.maxBody) {
       return ChatChangeOutcome.notAllowed;
     }
     if (body == m.body) return ChatChangeOutcome.done;
@@ -889,6 +903,163 @@ class ChatService extends Notifier<ChatServiceState> {
     return _queue(() => _deliver(history, message, content));
   }
 
+  /// Sends a picture or voice note ([kind] is ChatContent.pictureKind or
+  /// voiceKind): encrypted here, put on the server for [peer] and this
+  /// account's other phones, then sent like a message. The encrypted copy
+  /// stays on this phone, so it shows at once and can be sent again.
+  Future<ChatSendOutcome> sendMedia(
+    String peer,
+    Uint8List plain, {
+    required String kind,
+    required String mime,
+    int? width,
+    int? height,
+    int? millis,
+    String? replyTo,
+  }) async {
+    final ChatHistory? history = _history;
+    final String? me = _relay.userId;
+    if (history == null || _messenger == null || me == null) {
+      return ChatSendOutcome.notRunning;
+    }
+    if (plain.isEmpty ||
+        plain.length > ChatMedia.maxBytes ||
+        (kind != ChatContent.pictureKind && kind != ChatContent.voiceKind)) {
+      return ChatSendOutcome.badText;
+    }
+    final (ChatMedia media, Uint8List sealed) = await ChatMedia.seal(
+      plain,
+      owner: me,
+      mime: mime,
+      width: width,
+      height: height,
+      millis: millis,
+    );
+    final AttachmentCache cache = await ref.read(chatMediaCacheProvider.future);
+    await cache.write(chatMediaCacheId(media), sealed);
+    final DateTime now = _now.toUtc();
+    final ChatContent content = ChatContent(
+      id: ChatContent.newId(),
+      sentAt: now,
+      kind: kind,
+      body: media.encode(),
+      replyTo: replyTo,
+    );
+    final ChatMessage message = ChatMessage(
+      peer: peer,
+      id: content.id,
+      mine: true,
+      at: now,
+      order: now,
+      status: ChatStatus.sending,
+      kind: kind,
+      body: content.body,
+      replyTo: replyTo,
+    );
+    await history.put(message);
+    _bump();
+    return _queue(() => _deliverMedia(history, message, content, media));
+  }
+
+  /// Puts [media]'s file on the server for [message]'s conversation, then
+  /// sends the message.
+  Future<ChatSendOutcome> _deliverMedia(
+    ChatHistory history,
+    ChatMessage message,
+    ChatContent content,
+    ChatMedia media,
+  ) async {
+    final String? me = _relay.userId;
+    try {
+      final AttachmentCache cache = await ref.read(
+        chatMediaCacheProvider.future,
+      );
+      final Uint8List? sealed = await cache.read(chatMediaCacheId(media));
+      if (sealed == null || me == null) {
+        throw const ChatMediaException(ChatMediaProblem.failed);
+      }
+      final ChatMediaStore store = ref.read(chatMediaStoreProvider);
+      await store.upload(media.name, sealed);
+      await store.grant(media.name, <String>{message.peer, me}.toList());
+      await _noteUpload(history, media);
+    } on ChatMediaException catch (e) {
+      await history.put(
+        message.withStatus(
+          ChatStatus.failed,
+          problem: switch (e.problem) {
+            ChatMediaProblem.notSetUp => 'mediaNotSetUp',
+            ChatMediaProblem.full => 'mediaFull',
+            _ => ChatSendProblem.failed.name,
+          },
+        ),
+      );
+      _bump();
+      return ChatSendOutcome.failed;
+    }
+    return _deliver(history, message, content);
+  }
+
+  /// Files this account put on the server, so it can delete them after
+  /// [ChatMediaUploads.keep].
+  Future<void> _noteUpload(ChatHistory history, ChatMedia media) async {
+    final ChatMediaUploads had = await history.uploads();
+    await history.saveUploads(
+      had.with_(media.name, _now.toUtc().millisecondsSinceEpoch),
+    );
+  }
+
+  bool _sweeping = false;
+
+  /// Deletes this account's files on the server that are older than
+  /// [ChatMediaUploads.keep] (the relay keeps messages that long too).
+  Future<void> sweepMedia() async {
+    final ChatHistory? history = _history;
+    if (history == null || _sweeping) return;
+    _sweeping = true;
+    try {
+      final ChatMediaUploads had = await history.uploads();
+      final int before = _now
+          .toUtc()
+          .subtract(ChatMediaUploads.keep)
+          .millisecondsSinceEpoch;
+      final List<String> old = <String>[
+        for (final MapEntry<String, int> e in had.at.entries)
+          if (e.value < before) e.key,
+      ];
+      if (old.isEmpty) return;
+      for (int i = 0; i < old.length; i += 100) {
+        final List<String> part = old.sublist(i, min(i + 100, old.length));
+        await ref.read(chatMediaStoreProvider).delete(part);
+      }
+      final ChatMediaUploads now = await history.uploads();
+      await history.saveUploads(now.without(old));
+    } on Object {
+      // Tried again next time.
+    } finally {
+      _sweeping = false;
+    }
+  }
+
+  /// [m]'s picture or voice note, opened: from this phone's encrypted
+  /// copy, or downloaded (and kept encrypted) the first time.
+  Future<Uint8List> mediaOf(ChatMessage m) async {
+    final ChatMedia? media = m.media;
+    if (media == null) throw const ChatMediaException(ChatMediaProblem.gone);
+    final AttachmentCache cache = await ref.read(chatMediaCacheProvider.future);
+    final String id = chatMediaCacheId(media);
+    Uint8List? sealed = await cache.read(id);
+    if (sealed == null) {
+      sealed = await ref.read(chatMediaStoreProvider).download(media.name);
+      await cache.write(id, sealed);
+    }
+    try {
+      return await media.open(sealed);
+    } on AttachmentCorrupt catch (e) {
+      await cache.remove(id);
+      throw ChatMediaException(ChatMediaProblem.failed, e);
+    }
+  }
+
   /// Sends a message that failed again, under the same id.
   Future<ChatSendOutcome> resend(String peer, String id) async {
     final ChatHistory? history = _history;
@@ -902,19 +1073,18 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatMessage message = had.withStatus(ChatStatus.sending);
     await history.put(message);
     _bump();
-    return _queue(
-      () => _deliver(
-        history,
-        message,
-        ChatContent(
-          id: had.id,
-          sentAt: had.at,
-          kind: ChatContent.textKind,
-          body: had.body,
-          replyTo: had.replyTo,
-        ),
-      ),
+    final ChatContent content = ChatContent(
+      id: had.id,
+      sentAt: had.at,
+      kind: had.kind,
+      body: had.body,
+      replyTo: had.replyTo,
     );
+    final ChatMedia? media = had.media;
+    if (had.isMedia && media != null) {
+      return _queue(() => _deliverMedia(history, message, content, media));
+    }
+    return _queue(() => _deliver(history, message, content));
   }
 
   /// One send at a time: conversations with a phone are started in turn.

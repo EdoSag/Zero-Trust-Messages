@@ -655,5 +655,20 @@
   "chatContactsTurnOn": "Turn on",
   "chatContactsNone": "None of your contacts can be found yet. Their numbers are checked again after a week.",
   "chatContactsLeft": "{count, plural, =1{1 more number will be checked in the next days.} other{{count} more numbers will be checked in the next days.}}",
-  "@chatContactsLeft": {"placeholders": {"count": {"type": "int"}}}
+  "@chatContactsLeft": {"placeholders": {"count": {"type": "int"}}},
+  "chatProblemMediaNotSetUp": "Pictures and voice notes aren't set up on the server yet.",
+  "chatProblemMediaFull": "Your sent pictures and voice notes are full (300 MB). They go after 30 days.",
+  "chatPicture": "Picture",
+  "chatVoiceNote": "Voice note",
+  "chatSendPicture": "Send a picture",
+  "chatRecordVoice": "Record a voice note",
+  "chatRecording": "Recording",
+  "chatSendVoice": "Send voice note",
+  "chatCancelVoice": "Throw away",
+  "chatMicNeeded": "Allow the microphone to record voice notes.",
+  "chatMediaGone": "This file is no longer on the server (files stay 30 days).",
+  "chatMediaFailed": "Couldn't open this file. Tap to try again.",
+  "chatPlay": "Play",
+  "chatStop": "Stop",
+  "chatPictureUnreadable": "That file can't be read as a picture."
 }

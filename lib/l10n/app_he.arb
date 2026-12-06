@@ -441,5 +441,20 @@
   "chatContactsOff": "\"מציאת אנשי הקשר שלי ב־ZT\" כבוי. הפעילו אותו כדי לראות לאילו מאנשי הקשר שלכם אפשר לכתוב בצ'אט פרטי.",
   "chatContactsTurnOn": "הפעלה",
   "chatContactsNone": "עדיין אי אפשר למצוא אף אחד מאנשי הקשר שלכם. המספרים שלהם נבדקים שוב אחרי שבוע.",
-  "chatContactsLeft": "{count, plural, =1{עוד מספר אחד ייבדק בימים הקרובים.} other{עוד {count} מספרים ייבדקו בימים הקרובים.}}"
+  "chatContactsLeft": "{count, plural, =1{עוד מספר אחד ייבדק בימים הקרובים.} other{עוד {count} מספרים ייבדקו בימים הקרובים.}}",
+  "chatProblemMediaNotSetUp": "תמונות והודעות קוליות עדיין לא הוגדרו בשרת.",
+  "chatProblemMediaFull": "מקום התמונות וההודעות הקוליות ששלחתם מלא (300MB). הן נמחקות אחרי 30 יום.",
+  "chatPicture": "תמונה",
+  "chatVoiceNote": "הודעה קולית",
+  "chatSendPicture": "שליחת תמונה",
+  "chatRecordVoice": "הקלטת הודעה קולית",
+  "chatRecording": "מקליט",
+  "chatSendVoice": "שליחת ההודעה הקולית",
+  "chatCancelVoice": "מחיקה",
+  "chatMicNeeded": "אפשרו גישה למיקרופון כדי להקליט הודעות קוליות.",
+  "chatMediaGone": "הקובץ כבר לא בשרת (קבצים נשמרים 30 יום).",
+  "chatMediaFailed": "לא ניתן לפתוח את הקובץ. הקישו כדי לנסות שוב.",
+  "chatPlay": "ניגון",
+  "chatStop": "עצירה",
+  "chatPictureUnreadable": "אי אפשר לקרוא את הקובץ כתמונה."
 }

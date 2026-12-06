@@ -1445,4 +1445,51 @@ class AppL10nHe extends AppL10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get chatProblemMediaNotSetUp =>
+      'תמונות והודעות קוליות עדיין לא הוגדרו בשרת.';
+
+  @override
+  String get chatProblemMediaFull =>
+      'מקום התמונות וההודעות הקוליות ששלחתם מלא (300MB). הן נמחקות אחרי 30 יום.';
+
+  @override
+  String get chatPicture => 'תמונה';
+
+  @override
+  String get chatVoiceNote => 'הודעה קולית';
+
+  @override
+  String get chatSendPicture => 'שליחת תמונה';
+
+  @override
+  String get chatRecordVoice => 'הקלטת הודעה קולית';
+
+  @override
+  String get chatRecording => 'מקליט';
+
+  @override
+  String get chatSendVoice => 'שליחת ההודעה הקולית';
+
+  @override
+  String get chatCancelVoice => 'מחיקה';
+
+  @override
+  String get chatMicNeeded => 'אפשרו גישה למיקרופון כדי להקליט הודעות קוליות.';
+
+  @override
+  String get chatMediaGone => 'הקובץ כבר לא בשרת (קבצים נשמרים 30 יום).';
+
+  @override
+  String get chatMediaFailed => 'לא ניתן לפתוח את הקובץ. הקישו כדי לנסות שוב.';
+
+  @override
+  String get chatPlay => 'ניגון';
+
+  @override
+  String get chatStop => 'עצירה';
+
+  @override
+  String get chatPictureUnreadable => 'אי אפשר לקרוא את הקובץ כתמונה.';
 }

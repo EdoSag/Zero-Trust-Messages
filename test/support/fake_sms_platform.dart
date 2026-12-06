@@ -327,6 +327,54 @@ class FakeSmsPlatform extends SmsPlatform {
   final List<(String, String, String)> sentPictures =
       <(String, String, String)>[];
 
+  /// What the private chat picture picker gives next.
+  ChatPicture? nextChatPicture;
+
+  /// Whether the microphone may be used, and the voice note recording
+  /// gives when stopped.
+  bool micAllowed = true;
+  ({Uint8List bytes, int millis})? nextVoice;
+  bool recording = false;
+  int voiceCancels = 0;
+
+  /// Voice notes played, and how long playing says they are (-1: can't).
+  final List<Uint8List> played = <Uint8List>[];
+  int playMillis = 1500;
+
+  @override
+  Future<ChatPicture?> pickChatPicture() async => nextChatPicture;
+
+  @override
+  Future<bool> askMic() async => micAllowed;
+
+  @override
+  Future<bool> voiceStart() async {
+    if (!micAllowed) return false;
+    recording = true;
+    return true;
+  }
+
+  @override
+  Future<({Uint8List bytes, int millis})?> voiceStop() async {
+    recording = false;
+    return nextVoice;
+  }
+
+  @override
+  Future<void> voiceCancel() async {
+    recording = false;
+    voiceCancels++;
+  }
+
+  @override
+  Future<int> voicePlay(Uint8List bytes) async {
+    played.add(bytes);
+    return playMillis;
+  }
+
+  @override
+  Future<void> voiceStopPlaying() async {}
+
   @override
   Future<PickedPicture?> pickPicture({int? sim}) async {
     pickRequests++;
