@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
+import 'chat_content.dart';
+import 'chat_media.dart';
 import 'chat_messenger.dart';
 
 /// Where a private message stands.
@@ -96,7 +98,14 @@ class ChatMessage {
   /// Its writer deleted it for everyone: only a note that it was there.
   final bool gone;
 
-  bool get known => kind == 'text';
+  bool get known => ChatContent.kinds.contains(kind);
+
+  /// A picture or a voice note: [body] is where its file is, and its key.
+  bool get isMedia =>
+      kind == ChatContent.pictureKind || kind == ChatContent.voiceKind;
+
+  /// The picture or voice note, when this is one.
+  ChatMedia? get media => isMedia ? ChatMedia.decode(body) : null;
 
   /// Not a message but a line the app wrote into the conversation.
   bool get isNote => kind == brokenNote || kind == resetNote;
@@ -454,6 +463,8 @@ class ChatHistory {
   static const String peerKind = 'chat-peer';
   static const String settingsKind = 'chat-settings';
   static const String settingsId = 'chat-settings';
+  static const String uploadsKind = 'chat-media-uploads';
+  static const String uploadsId = 'chat-media-uploads';
   static const String matchesKind = 'chat-contact-matches';
   static const String matchesId = 'chat-contact-matches';
 
@@ -492,6 +503,12 @@ class ChatHistory {
 
   Future<void> saveSettings(ChatSettings settings) =>
       engine.save(settingsId, settings.toJson());
+
+  Future<ChatMediaUploads> uploads() async =>
+      ChatMediaUploads.fromJson(await _json(uploadsId));
+
+  Future<void> saveUploads(ChatMediaUploads uploads) =>
+      engine.save(uploadsId, uploads.toJson(uploadsKind));
 
   Future<ChatContactMatches> matches() async =>
       ChatContactMatches.fromJson(await _json(matchesId));

@@ -2496,6 +2496,96 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 more number will be checked in the next days.} other{{count} more numbers will be checked in the next days.}}'**
   String chatContactsLeft(int count);
+
+  /// No description provided for @chatProblemMediaNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures and voice notes aren\'t set up on the server yet.'**
+  String get chatProblemMediaNotSetUp;
+
+  /// No description provided for @chatProblemMediaFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sent pictures and voice notes are full (300 MB). They go after 30 days.'**
+  String get chatProblemMediaFull;
+
+  /// No description provided for @chatPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get chatPicture;
+
+  /// No description provided for @chatVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get chatVoiceNote;
+
+  /// No description provided for @chatSendPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a picture'**
+  String get chatSendPicture;
+
+  /// No description provided for @chatRecordVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice note'**
+  String get chatRecordVoice;
+
+  /// No description provided for @chatRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get chatRecording;
+
+  /// No description provided for @chatSendVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Send voice note'**
+  String get chatSendVoice;
+
+  /// No description provided for @chatCancelVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Throw away'**
+  String get chatCancelVoice;
+
+  /// No description provided for @chatMicNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the microphone to record voice notes.'**
+  String get chatMicNeeded;
+
+  /// No description provided for @chatMediaGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is no longer on the server (files stay 30 days).'**
+  String get chatMediaGone;
+
+  /// No description provided for @chatMediaFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this file. Tap to try again.'**
+  String get chatMediaFailed;
+
+  /// No description provided for @chatPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get chatPlay;
+
+  /// No description provided for @chatStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get chatStop;
+
+  /// No description provided for @chatPictureUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file can\'t be read as a picture.'**
+  String get chatPictureUnreadable;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

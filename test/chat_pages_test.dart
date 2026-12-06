@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,10 +11,14 @@ import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_content.dart';
+import 'package:zerotrust_messages/chat/chat_media_views.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
+import 'package:zerotrust_messages/l10n/generated/app_l10n.dart';
+import 'package:zerotrust_messages/sms/sms.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -40,6 +47,7 @@ Future<_World> _world(
   bool aliceOn = true,
   Locale locale = const Locale('en'),
   List<Contact> contacts = const <Contact>[],
+  FakeSmsPlatform? sms,
 }) async {
   chatTestNow = DateTime.utc(2026, 11, 30, 9);
   final FakeChatServer server = FakeChatServer();
@@ -67,7 +75,7 @@ Future<_World> _world(
   await tester.pumpWidget(
     inApp(
       home,
-      platform: FakeSmsPlatform(),
+      platform: sms ?? FakeSmsPlatform(),
       locale: locale,
       contacts: contacts,
       overrides: alice.overrides,
@@ -202,6 +210,121 @@ void main() {
     expect(mine.last.status.went, isTrue);
     await _settle(tester, () => w.bob.fetch());
     await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('a picture and a voice note go from the composer, show in '
+      'the conversation, and the other side gets them', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform sms = FakeSmsPlatform()
+      ..nextChatPicture = ChatPicture(bytes: _png, width: 1, height: 1)
+      ..nextVoice = (
+        bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+        millis: 2400,
+      );
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('attach-picture')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(find.byKey(const ValueKey<String>('chat-picture')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-picture')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('chat-picture-page')),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // A voice note: record, then send.
+    chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-voice-recorder')),
+      findsOneWidget,
+    );
+    expect(sms.recording, isTrue);
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-send')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(find.byKey(const ValueKey<String>('message-box')), findsOneWidget);
+    expect(find.text('0:02'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-play')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.played.single, <int>[1, 2, 3, 4]);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byIcon(Icons.stop), findsNothing);
+
+    final List<ChatMessage> mine = (await tester.runAsync(
+      () => w.service.history!.messages(_bob),
+    ))!;
+    expect(mine.map((ChatMessage m) => m.kind), <String>[
+      ChatContent.pictureKind,
+      ChatContent.voiceKind,
+    ]);
+    expect(mine.every((ChatMessage m) => m.status.went), isTrue);
+
+    await _settle(tester, () => w.bob.fetch());
+    final List<ChatMessage> got = (await tester.runAsync(
+      () => w.bob.history.messages(_alice),
+    ))!;
+    expect(got.map((ChatMessage m) => m.kind), <String>[
+      ChatContent.pictureKind,
+      ChatContent.voiceKind,
+    ]);
+    expect(await tester.runAsync(() => w.bob.service.mediaOf(got.first)), _png);
+    expect(
+      chatMessageText(lookupAppL10n(const Locale('en')), got.last),
+      '🎤 Voice note (0:02)',
+    );
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('without the microphone a voice note says why; throwing one '
+      'away sends nothing', (WidgetTester tester) async {
+    final FakeSmsPlatform sms = FakeSmsPlatform()..micAllowed = false;
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(
+      find.text('Allow the microphone to record voice notes.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-voice-recorder')),
+      findsNothing,
+    );
+
+    sms.micAllowed = true;
+    ScaffoldMessenger.of(
+      tester.element(find.byType(ChatThreadPage)),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-cancel')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.voiceCancels, 1);
+    expect(
+      await tester.runAsync(() => w.service.history!.messages(_bob)),
+      isEmpty,
+    );
   });
 
   testWidgets('without private chat running, nothing can be written', (
@@ -770,3 +893,8 @@ void main() {
     );
   });
 }
+
+/// A 1x1 PNG.
+final Uint8List _png = base64.decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);

@@ -1468,4 +1468,52 @@ class AppL10nEn extends AppL10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get chatProblemMediaNotSetUp =>
+      'Pictures and voice notes aren\'t set up on the server yet.';
+
+  @override
+  String get chatProblemMediaFull =>
+      'Your sent pictures and voice notes are full (300 MB). They go after 30 days.';
+
+  @override
+  String get chatPicture => 'Picture';
+
+  @override
+  String get chatVoiceNote => 'Voice note';
+
+  @override
+  String get chatSendPicture => 'Send a picture';
+
+  @override
+  String get chatRecordVoice => 'Record a voice note';
+
+  @override
+  String get chatRecording => 'Recording';
+
+  @override
+  String get chatSendVoice => 'Send voice note';
+
+  @override
+  String get chatCancelVoice => 'Throw away';
+
+  @override
+  String get chatMicNeeded => 'Allow the microphone to record voice notes.';
+
+  @override
+  String get chatMediaGone =>
+      'This file is no longer on the server (files stay 30 days).';
+
+  @override
+  String get chatMediaFailed => 'Couldn\'t open this file. Tap to try again.';
+
+  @override
+  String get chatPlay => 'Play';
+
+  @override
+  String get chatStop => 'Stop';
+
+  @override
+  String get chatPictureUnreadable => 'That file can\'t be read as a picture.';
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zerotrust_messages/chat/chat_media.dart';
 import 'package:zerotrust_messages/chat/chat_directory.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
 import 'package:zerotrust_messages/chat/chat_relay.dart';
@@ -371,6 +372,14 @@ class FakeChatServer {
   /// What sending fails with, when set (fetching goes on).
   ChatRelayProblem? sendFailing;
 
+  /// The media bucket: file name to its encrypted bytes, and who may
+  /// read each.
+  final Map<String, Uint8List> media = <String, Uint8List>{};
+  final Map<String, Set<String>> mediaReaders = <String, Set<String>>{};
+
+  /// What the media calls fail with, when set.
+  ChatMediaProblem? mediaFailing;
+
   /// The next "taken" is lost on the way: the messages stay.
   bool loseNextTaken = false;
   DateTime now = DateTime.utc(2026, 11, 29, 12);
@@ -664,6 +673,62 @@ class FakeChatRelay implements ChatRelay {
       ...?server.listeners[userId],
     ]) {
       ring();
+    }
+  }
+}
+
+/// One account's view of [FakeChatServer.media], with the server's rules:
+/// files only under the account's own folder, read only when granted.
+class FakeChatMediaStore implements ChatMediaStore {
+  FakeChatMediaStore(this.server, this.user);
+
+  final FakeChatServer server;
+  final String user;
+  int uploads = 0;
+
+  void _check() {
+    final ChatMediaProblem? failing = server.mediaFailing;
+    if (failing != null) throw ChatMediaException(failing);
+  }
+
+  @override
+  Future<void> upload(String name, Uint8List sealed) async {
+    _check();
+    if (!name.startsWith('$user/')) {
+      throw const ChatMediaException(ChatMediaProblem.failed);
+    }
+    uploads++;
+    server.media[name] = Uint8List.fromList(sealed);
+  }
+
+  @override
+  Future<void> grant(String name, List<String> users) async {
+    _check();
+    if (!name.startsWith('$user/') || !server.media.containsKey(name)) {
+      throw const ChatMediaException(ChatMediaProblem.failed);
+    }
+    (server.mediaReaders[name] ??= <String>{}).addAll(users);
+  }
+
+  @override
+  Future<Uint8List> download(String name) async {
+    _check();
+    final Uint8List? bytes = server.media[name];
+    if (bytes == null ||
+        !(name.startsWith('$user/') ||
+            (server.mediaReaders[name]?.contains(user) ?? false))) {
+      throw const ChatMediaException(ChatMediaProblem.gone);
+    }
+    return bytes;
+  }
+
+  @override
+  Future<void> delete(List<String> names) async {
+    _check();
+    for (final String name in names) {
+      if (!name.startsWith('$user/')) continue;
+      server.media.remove(name);
+      server.mediaReaders.remove(name);
     }
   }
 }

@@ -33,6 +33,8 @@ class MainActivity : FlutterFragmentActivity() {
     /** The answer owed for a picture being picked, and the SIM it will go out from. */
     private var pendingPicture: MethodChannel.Result? = null
     private var pendingPictureSim = -1
+    private var pendingChatPicture: MethodChannel.Result? = null
+    private var pendingMic: MethodChannel.Result? = null
 
     /** A number and text another app asked to write to, until the unlocked app takes them. */
     private var pendingCompose: Map<String, String>? = null
@@ -390,6 +392,33 @@ class MainActivity : FlutterFragmentActivity() {
                                 MmsIncoming.download(applicationContext, MmsStore.rowId(id), auto = false)
                         }
                     }
+                    "pickChatPicture" -> pickChatPicture(result)
+                    "micAllowed" -> result.success(has(Manifest.permission.RECORD_AUDIO))
+                    "askMic" -> {
+                        if (has(Manifest.permission.RECORD_AUDIO)) {
+                            result.success(true)
+                        } else {
+                            pendingMic?.success(false)
+                            pendingMic = result
+                            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+                        }
+                    }
+                    "voiceStart" -> result.success(
+                        has(Manifest.permission.RECORD_AUDIO) && VoiceNotes.start(applicationContext)
+                    )
+                    "voiceStop" -> offMain(result) { VoiceNotes.stop() }
+                    "voiceCancel" -> {
+                        VoiceNotes.cancel()
+                        result.success(null)
+                    }
+                    "voicePlay" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        result.success(if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes))
+                    }
+                    "voiceStopPlaying" -> {
+                        VoiceNotes.stopPlaying()
+                        result.success(null)
+                    }
                     "pickPicture" -> {
                         pickPicture(result, (call.argument<Number>("sim") ?: -1).toInt())
                     }
@@ -646,6 +675,29 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /** Android's picture picker, for a picture to send in private chat. */
+    private fun pickChatPicture(result: MethodChannel.Result) {
+        pendingChatPicture?.success(null)
+        pendingChatPicture = result
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/*")
+        val picker =
+            if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+            else files
+        @Suppress("DEPRECATION")
+        try {
+            startActivityForResult(picker, REQUEST_CHAT_PICTURE)
+        } catch (_: Exception) {
+            try {
+                startActivityForResult(files, REQUEST_CHAT_PICTURE)
+            } catch (_: Exception) {
+                pendingChatPicture = null
+                result.success(null)
+            }
+        }
+    }
+
     private val smsPermissions = arrayOf(
         Manifest.permission.READ_SMS,
         Manifest.permission.SEND_SMS,
@@ -709,6 +761,19 @@ class MainActivity : FlutterFragmentActivity() {
             pendingRole = null
             observe()
         }
+        if (requestCode == REQUEST_CHAT_PICTURE) {
+            val waiting = pendingChatPicture ?: return
+            pendingChatPicture = null
+            val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (picked == null) {
+                waiting.success(null)
+            } else {
+                offMain(waiting) {
+                    MmsOutgoing.prepareForChat(applicationContext, picked)
+                        ?: mapOf<String, Any?>("failed" to true)
+                }
+            }
+        }
         if (requestCode == REQUEST_PICTURE) {
             val waiting = pendingPicture ?: return
             pendingPicture = null
@@ -729,6 +794,10 @@ class MainActivity : FlutterFragmentActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MIC) {
+            pendingMic?.success(has(Manifest.permission.RECORD_AUDIO))
+            pendingMic = null
+        }
         if (requestCode == REQUEST_PERMISSIONS) {
             pendingPermissions?.success(has(Manifest.permission.READ_SMS))
             pendingPermissions = null
@@ -746,5 +815,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
         private const val REQUEST_PICTURE = 4203
+        private const val REQUEST_CHAT_PICTURE = 4204
+        private const val REQUEST_MIC = 4205
     }
 }

@@ -616,6 +616,15 @@ class PickedPicture {
   final int bytes;
 }
 
+/// A picture picked for private chat.
+class ChatPicture {
+  const ChatPicture({required this.bytes, this.width, this.height});
+
+  final Uint8List bytes;
+  final int? width;
+  final int? height;
+}
+
 /// The file the user picked can't be read as a picture.
 class UnreadablePicture implements Exception {
   const UnreadablePicture();
@@ -835,6 +844,49 @@ class SmsPlatform {
       bytes: (m['bytes'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// Opens Android's picture picker for a picture to send in private chat:
+  /// at most 2048 pixels on its longest side, as JPEG. Null when nothing
+  /// was picked. Throws [UnreadablePicture] when it can't be read.
+  Future<ChatPicture?> pickChatPicture() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickChatPicture',
+    );
+    if (m == null) return null;
+    final Object? bytes = m['bytes'];
+    if (bytes is! Uint8List) throw const UnreadablePicture();
+    return ChatPicture(
+      bytes: bytes,
+      width: (m['width'] as num?)?.toInt(),
+      height: (m['height'] as num?)?.toInt(),
+    );
+  }
+
+  /// Asks for the microphone, for voice notes. True when it may be used.
+  Future<bool> askMic() async => await _call<bool>('askMic') ?? false;
+
+  /// Starts recording a voice note. False when the microphone can't be used.
+  Future<bool> voiceStart() async => await _call<bool>('voiceStart') ?? false;
+
+  /// Stops recording: the voice note (AAC in MPEG-4) and its length, or
+  /// null when nothing was recorded.
+  Future<({Uint8List bytes, int millis})?> voiceStop() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'voiceStop',
+    );
+    final Object? bytes = m?['bytes'];
+    if (bytes is! Uint8List) return null;
+    return (bytes: bytes, millis: (m?['millis'] as num?)?.toInt() ?? 0);
+  }
+
+  /// Stops recording and throws it away.
+  Future<void> voiceCancel() => _call<void>('voiceCancel');
+
+  /// Plays a voice note: its length in milliseconds, or -1 when it can't.
+  Future<int> voicePlay(Uint8List bytes) async =>
+      await _call<int>('voicePlay', <String, Object?>{'bytes': bytes}) ?? -1;
+
+  Future<void> voiceStopPlaying() => _call<void>('voiceStopPlaying');
 
   /// Removes a picked picture that won't be sent.
   Future<void> discardPicture(PickedPicture picture) =>

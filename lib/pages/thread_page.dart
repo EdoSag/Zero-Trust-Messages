@@ -1398,6 +1398,7 @@ class MessageComposer extends StatelessWidget {
     this.picture,
     this.onAttach,
     this.onRemovePicture,
+    this.onRecord,
     this.hint,
   });
 
@@ -1415,6 +1416,9 @@ class MessageComposer extends StatelessWidget {
   final PickedPicture? picture;
   final VoidCallback? onAttach;
   final VoidCallback? onRemovePicture;
+
+  /// Starts a voice note (private chat).
+  final VoidCallback? onRecord;
 
   /// The phone's SIMs, and the one the next text goes out from. The
   /// picker shows only when there is more than one.
@@ -1498,6 +1502,13 @@ class MessageComposer extends StatelessWidget {
           )
         else
           const SizedBox(width: 8),
+        if (onRecord != null)
+          IconButton(
+            key: const ValueKey<String>('chat-record-voice'),
+            tooltip: context.l10n.chatRecordVoice,
+            onPressed: sending ? null : onRecord,
+            icon: const Icon(Icons.mic_none),
+          ),
         if (sims.length > 1 && sim != null) ...<Widget>[
           _SimPicker(sims: sims, sim: sim!, onPick: onPickSim),
           const SizedBox(width: 4),

@@ -443,6 +443,20 @@ Texting (SMS), nothing else yet.
   server sees that flag, which it could mostly tell from the size).
   Both can be turned off in the private chat settings; the row goes
   with the phone's chat keys.
+- **Pictures and voice notes in private chat** (`lib/chat/chat_media.dart`,
+  `chat_media_views.dart`, `VoiceNotes.kt`,
+  `supabase/migrations/20261207090000_chat_media.sql`). The picture
+  button picks a picture (made at most 2048 pixels and 2.5 MB, as JPEG);
+  the microphone records a voice note (AAC, up to 15 minutes) and sends
+  it, or throws it away. The file is encrypted on the phone with its own
+  random key (Core's attachment cipher) and put in the bucket
+  `zt-chat-media` under the sender's folder; the message carries where
+  it is and its key, sealed like any other. The server lets only the
+  sender and the people it was sent to read it, holds at most 300 MB
+  per sender and 10 MB per file, and the sender's phones delete it after
+  30 days (the server drops the reading rights after 35). Each phone
+  keeps its encrypted copy, so a picture downloads once. Pictures and
+  voice notes can be answered, reacted to and deleted, not changed.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -463,8 +477,9 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** starts from an invite or a number; matching ZT
-  Contacts comes next.
+- **Private chat** has no groups yet, and sends no videos or other
+  files. A picture or voice note older than 30 days is gone from the
+  server: a phone that didn't open it before then can't.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   the first message to it after that can't be opened there, and the two

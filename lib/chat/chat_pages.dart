@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart' show MessageComposer;
@@ -7,9 +8,11 @@ import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
 import 'chat_compare_page.dart';
+import 'chat_content.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_invite_pages.dart';
+import 'chat_media_views.dart';
 import 'chat_keys_controller.dart';
 import 'chat_service.dart';
 
@@ -57,6 +60,8 @@ String chatProblemText(AppL10n l, String? problem) => switch (problem) {
   'identityChanged' => l.chatProblemIdentityChanged,
   'tooMany' => l.chatProblemTooMany,
   'notOn' => l.chatProblemNotOn,
+  'mediaNotSetUp' => l.chatProblemMediaNotSetUp,
+  'mediaFull' => l.chatProblemMediaFull,
   _ => l.chatProblemFailed,
 };
 
@@ -217,11 +222,7 @@ class _ConversationTile extends StatelessWidget {
         ? l.chatNoteBroken(name)
         : m.kind == ChatMessage.resetNote
         ? l.chatNoteReset(name)
-        : m.gone
-        ? l.chatDeleted
-        : m.known
-        ? m.body
-        : l.chatNeedsNewer;
+        : chatMessageText(l, m);
     final String preview = m.status == ChatStatus.failed
         ? l.notSent
         : m.mine
@@ -299,11 +300,16 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
 
   /// This account's message the box is changing.
   ChatMessage? _editing;
+
+  /// A voice note is being recorded.
+  bool _recording = false;
   String _lastText = '';
 
   ChatService get _service => ref.read(chatServiceProvider.notifier);
 
   late final ChatService _chat = ref.read(chatServiceProvider.notifier);
+
+  late final SmsPlatform _sms = ref.read(smsPlatformProvider);
 
   @override
   void initState() {
@@ -316,6 +322,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
 
   @override
   void dispose() {
+    if (_recording) _sms.voiceCancel().ignore();
     _chat.viewing(null);
     _chat.screen(open: false);
     _text.removeListener(_typed);
@@ -398,6 +405,92 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     }
   }
 
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// What came of sending a picture or voice note (a failure shows on
+  /// the message itself).
+  void _mediaSent(ChatSendOutcome outcome) {
+    if (!mounted) return;
+    final AppL10n l = context.l10n;
+    switch (outcome) {
+      case ChatSendOutcome.notRunning:
+        _say(l.chatNotRunning);
+      case ChatSendOutcome.badText:
+        _say(l.chatTooLong);
+      case ChatSendOutcome.sent:
+      case ChatSendOutcome.failed:
+        break;
+    }
+  }
+
+  Future<void> _sendPicture() async {
+    final AppL10n l = context.l10n;
+    final ChatPicture? picture;
+    try {
+      picture = await _sms.pickChatPicture();
+    } on UnreadablePicture {
+      _say(l.chatPictureUnreadable);
+      return;
+    }
+    if (picture == null || !mounted) return;
+    final ChatMessage? replyTo = _replyTo;
+    setState(() => _replyTo = null);
+    _mediaSent(
+      await _service.sendMedia(
+        widget.peer,
+        picture.bytes,
+        kind: ChatContent.pictureKind,
+        mime: 'image/jpeg',
+        width: picture.width,
+        height: picture.height,
+        replyTo: replyTo?.id,
+      ),
+    );
+  }
+
+  Future<void> _record() async {
+    final AppL10n l = context.l10n;
+    if (!await _sms.askMic() || !mounted) {
+      _say(l.chatMicNeeded);
+      return;
+    }
+    if (!await _sms.voiceStart()) {
+      _say(l.chatMicNeeded);
+      return;
+    }
+    if (!mounted) {
+      _sms.voiceCancel().ignore();
+      return;
+    }
+    setState(() => _recording = true);
+  }
+
+  Future<void> _stopRecording({required bool send}) async {
+    if (!_recording) return;
+    setState(() => _recording = false);
+    if (!send) {
+      await _sms.voiceCancel();
+      return;
+    }
+    final ({Uint8List bytes, int millis})? voice = await _sms.voiceStop();
+    if (voice == null || voice.bytes.isEmpty || !mounted) return;
+    final ChatMessage? replyTo = _replyTo;
+    setState(() => _replyTo = null);
+    _mediaSent(
+      await _service.sendMedia(
+        widget.peer,
+        voice.bytes,
+        kind: ChatContent.voiceKind,
+        mime: 'audio/mp4',
+        millis: voice.millis,
+        replyTo: replyTo?.id,
+      ),
+    );
+  }
+
   Future<void> _rename(String? current) async {
     final String? name = await showDialog<String>(
       context: context,
@@ -432,7 +525,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
   Future<void> _actions(ChatMessage m) async {
     final AppL10n l = context.l10n;
     final bool shown = m.known && !m.gone;
-    final bool canChange = _service.canChange(m);
+    final bool canChange = _service.canChange(m) && !m.isMedia;
     final String? me = _service.me;
     final String? action = await showModalBottomSheet<String>(
       context: context,
@@ -467,7 +560,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 title: Text(l.chatReply),
                 onTap: () => Navigator.of(context).pop('reply'),
               ),
-            if (shown)
+            if (shown && !m.isMedia)
               ListTile(
                 key: const ValueKey<String>('chat-action-copy'),
                 leading: const Icon(Icons.copy),
@@ -694,19 +787,27 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 title: editing != null
                     ? l.chatEditing
                     : l.chatReplyingTo(replyTo!.mine ? l.chatYouName : name),
-                text: (editing ?? replyTo)!.body,
+                text: chatMessageText(l, (editing ?? replyTo)!),
                 onClose: () => setState(() {
                   if (editing != null) _text.clear();
                   _editing = null;
                   _replyTo = null;
                 }),
               ),
-            MessageComposer(
-              controller: _text,
-              sending: _sending,
-              onSend: _send,
-              hint: l.chatWriteHint,
-            ),
+            if (_recording)
+              ChatVoiceRecorder(
+                onCancel: () => _stopRecording(send: false),
+                onSend: () => _stopRecording(send: true),
+              )
+            else
+              MessageComposer(
+                controller: _text,
+                sending: _sending,
+                onSend: _send,
+                hint: l.chatWriteHint,
+                onAttach: editing == null ? _sendPicture : null,
+                onRecord: editing == null ? _record : null,
+              ),
           ],
         ],
       ),
@@ -936,6 +1037,8 @@ class ChatBubble extends StatelessWidget {
           )
         : !m.known
         ? Text(l.chatNeedsNewer, style: noteStyle)
+        : m.isMedia
+        ? ChatMediaBody(message: m, foreground: foreground)
         // Selectable, except where a tap or a hold does something
         // (selection would take it).
         : onRetry == null && onActions == null
@@ -1035,7 +1138,7 @@ class ChatBubble extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  q.gone ? l.chatDeleted : q.body,
+                                  chatMessageText(l, q),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(

@@ -90,7 +90,7 @@ object MmsOutgoing {
      * the picture at the size that fits, and the JPEG. Null when it would
      * have to get too small to be worth sending; [whole] is let go of then.
      */
-    private fun fit(whole: Bitmap, limit: Int): Pair<Bitmap, ByteArray>? {
+    internal fun fit(whole: Bitmap, limit: Int): Pair<Bitmap, ByteArray>? {
         var bitmap = whole
         var fitted = squeeze(bitmap, limit)
         while (fitted == null) {
@@ -117,6 +117,27 @@ object MmsOutgoing {
             if (out.size() <= limit) return out.toByteArray()
         }
         return null
+    }
+
+    /**
+     * The picture the user picked, for private chat: at most 2048 pixels
+     * on its longest side and 2.5 MB, as JPEG bytes with its size. Null
+     * when it can't be read as a picture.
+     */
+    fun prepareForChat(context: Context, picked: Uri): Map<String, Any?>? {
+        return try {
+            val whole = MmsStore.bitmap(context, picked, 2048) ?: return null
+            val (bitmap, bytes) = fit(whole, 2_500_000) ?: return null
+            val size = mapOf<String, Any?>(
+                "bytes" to bytes, "width" to bitmap.width, "height" to bitmap.height
+            )
+            bitmap.recycle()
+            size
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 
     /** Removes a picture made ready by [prepare] that won't be sent. */
