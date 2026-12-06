@@ -80,12 +80,40 @@ class SmsReaction {
     dotAll: true,
   );
 
-  static final RegExp _emoji = RegExp(
-    r'^(?:\p{Extended_Pictographic}|‍|️|[\u{1F3FB}-\u{1F3FF}]|[\u{1F1E6}-\u{1F1FF}])+$',
-    unicode: true,
-  );
+  /// Whether [r] is part of an emoji: a picture character, a skin tone, a
+  /// flag letter, or a joiner or variation mark between them. (Checked by
+  /// code point: the analyzer can't read Unicode property classes.)
+  static bool _emojiPart(int r) =>
+      r == 0x200D ||
+      r == 0xFE0F ||
+      r == 0x20E3 ||
+      r == 0x00A9 ||
+      r == 0x00AE ||
+      r == 0x203C ||
+      r == 0x2049 ||
+      r == 0x2122 ||
+      r == 0x3030 ||
+      r == 0x303D ||
+      r == 0x3297 ||
+      r == 0x3299 ||
+      (r >= 0x2190 && r <= 0x21FF) ||
+      (r >= 0x2300 && r <= 0x23FF) ||
+      (r >= 0x25A0 && r <= 0x27BF) ||
+      (r >= 0x2900 && r <= 0x297F) ||
+      (r >= 0x2B00 && r <= 0x2BFF) ||
+      (r >= 0x1F000 && r <= 0x1FAFF) ||
+      (r >= 0xE0020 && r <= 0xE007F);
 
-  static bool isEmoji(String s) => s.isNotEmpty && _emoji.hasMatch(s);
+  static bool _mark(int r) =>
+      r == 0x200D ||
+      r == 0xFE0F ||
+      r == 0x20E3 ||
+      (r >= 0xE0020 && r <= 0xE007F);
+
+  static bool isEmoji(String s) =>
+      s.isNotEmpty &&
+      s.runes.every(_emojiPart) &&
+      s.runes.any((int r) => !_mark(r));
 
   /// The reaction [body] is, or null when it is an ordinary text.
   static SmsReaction? parse(String body) {
