@@ -122,6 +122,7 @@ class ChatMessenger {
     required ChatRelay relay,
     required ChatTrust trust,
     DateTime Function()? now,
+    this.onBroken,
   }) : _platform = platform,
        _directory = directory,
        _relay = relay,
@@ -133,6 +134,16 @@ class ChatMessenger {
   final ChatRelay _relay;
   final ChatTrust _trust;
   final DateTime Function() _now;
+
+  /// Told when a message from a signed phone of [user] can never be
+  /// opened because the two phones' conversation broke (this phone was
+  /// set up again, or theirs lost its place): [startOver] mends it.
+  final Future<void> Function(String user, int device)? onBroken;
+
+  /// Forgets the conversation with one phone of [user]: the next message
+  /// to it starts a new one.
+  Future<void> startOver(String user, int device) =>
+      _guard(() => _platform.dropSession(user, device));
 
   /// Someone's phones are looked up again after this long.
   static const Duration fresh = Duration(hours: 1);
@@ -385,9 +396,15 @@ class ChatMessenger {
             // Perhaps the phone was set up again: look again, once.
             continue;
           case ChatSessionProblem.duplicate:
+            return null;
           case ChatSessionProblem.unknownKey:
           case ChatSessionProblem.invalid:
           case ChatSessionProblem.noSession:
+            try {
+              await onBroken?.call(message.fromUser, message.fromDevice);
+            } on Object {
+              // The message is lost either way; the next one tries again.
+            }
             return null;
           case ChatSessionProblem.noKeys:
           case ChatSessionProblem.failed:

@@ -648,4 +648,49 @@ void main() {
     expect(saved.typing, isFalse);
     expect(tester.widget<SwitchListTile>(receipts).value, isFalse);
   });
+
+  testWidgets('compare keys shows 60 digits and marks the key as checked', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'hello');
+      await w.service.fetch();
+    });
+    await tester.tap(find.byKey(const ValueKey<String>('chat-compare')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    final Finder groups = find.descendant(
+      of: find.byKey(const ValueKey<String>('chat-safety-number')),
+      matching: find.byType(Text),
+    );
+    expect(groups, findsNWidgets(12));
+    expect(
+      find.byKey(const ValueKey<String>('chat-compare-checked')),
+      findsNothing,
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('chat-mark-checked')),
+      100,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-mark-checked')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-mark-checked-sure')),
+    );
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-compare-checked')),
+      findsOneWidget,
+    );
+    expect(
+      (await tester.runAsync(() => w.service.history!.peer(_bob)))!.verified,
+      isTrue,
+    );
+  });
 }

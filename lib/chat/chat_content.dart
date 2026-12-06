@@ -17,6 +17,8 @@ import 'package:flutter/foundation.dart';
 /// - `react`: `x` is the message, `b` the emoji (empty takes it back).
 /// - `edit`: `x` is the sender's own message, `b` its new text.
 /// - `delete`: `x` is the sender's own message, gone for everyone.
+/// - `reset`: the sender's phone couldn't open a message from the
+///   receiver's phone `b` (a device id): that phone starts over.
 ///
 /// - `i`: the message's own id, 32 hex characters, made by the sender. A
 ///   message sent again keeps it, so the other side keeps one copy.
@@ -120,6 +122,19 @@ class ChatContent {
     control: true,
   );
 
+  /// The sender's phone couldn't open what [device] sent it.
+  factory ChatContent.reset(
+    int device, {
+    required DateTime sentAt,
+    Random? random,
+  }) => ChatContent(
+    id: newId(random),
+    sentAt: sentAt,
+    kind: resetKind,
+    body: '$device',
+    control: true,
+  );
+
   static const int version = 1;
   static const String textKind = 'text';
   static const String receiptKind = 'receipt';
@@ -127,6 +142,7 @@ class ChatContent {
   static const String reactionKind = 'react';
   static const String editKind = 'edit';
   static const String deleteKind = 'delete';
+  static const String resetKind = 'reset';
 
   /// The most messages one receipt names.
   static const int maxIds = 100;

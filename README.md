@@ -391,6 +391,20 @@ Texting (SMS), nothing else yet.
   settings, for the whole account; whoever turns one off doesn't see
   the other side's either. "Typing" isn't kept anywhere and is ignored
   when it arrives late.
+- **Comparing keys** (`lib/chat/chat_safety_number.dart`,
+  `chat_compare_page.dart`): the shield at the top of a private chat
+  shows 60 digits made from both account keys (each half hashed 5,200
+  times with SHA-512, as Signal does), the same on both phones, and a QR
+  code holding both keys. Scanning the other phone's code, or reading
+  the digits out and tapping "They match", marks the key as checked.
+  The key compared is the one the server has now, so comparing also
+  settles a changed key.
+- **Starting over** when a message can never be opened (the two phones'
+  conversation broke, for example after a phone was set up again): the
+  phone forgets its conversation with the sender's phone and sends a
+  small note in a new one, which replaces the broken one there. Both
+  conversations get a line saying what happened, so the sender can send
+  again what didn't arrive. At most once in 10 minutes per phone.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -413,13 +427,12 @@ Texting (SMS), nothing else yet.
   of a conversation follows its newest text only.
 - **Private chat** starts from an invite or a number; matching ZT
   Contacts comes next. Then waking a closed app
-  when a message waits (without Google's push service), notifications for
-  private messages, and comparing keys with a person.
+  when a message waits (without Google's push service), and
+  notifications for private messages.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
-  until the sender looks the person up again (within the hour), its
-  messages to that phone can't be opened there. A later step adds a
-  "couldn't open, start over" note that closes this.
+  the first message to it after that can't be opened there, and the two
+  phones start over (see above), so it has to be sent again.
 - The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
   Signal's library inside the built app haven't run on a phone yet. The
   keys themselves are tested with the real library on the build machine.
