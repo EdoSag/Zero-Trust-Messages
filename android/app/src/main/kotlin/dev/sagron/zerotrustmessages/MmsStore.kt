@@ -398,6 +398,18 @@ object MmsStore {
         false
     }
 
+    /** The bytes of a sound in a message, when not too big to play from memory. */
+    fun sound(context: Context, partId: Long): ByteArray? = try {
+        context.contentResolver.openInputStream(ContentUris.withAppendedId(PARTS, partId))?.use {
+            val bytes = it.readBytes()
+            if (bytes.size > 20 * 1024 * 1024) null else bytes
+        }
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
     /**
      * A picture of a message, made small enough to show: no side longer
      * than [maxSide], turned the way it was taken, as JPEG (PNG when it

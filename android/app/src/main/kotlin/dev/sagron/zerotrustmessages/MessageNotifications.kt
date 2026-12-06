@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.LocusIdCompat
 
 /**
  * The notifications for texts: one per conversation, with Reply and Mark
@@ -177,6 +178,14 @@ object MessageNotifications {
                     .setShowsUserInterface(false)
                     .build()
             )
+            // Bubbles, when turned on: a conversation shortcut and a bubble.
+            val bubble = Bubbles.prepare(context, threadId, address, who)
+            if (bubble != null) {
+                val shortcut = Bubbles.shortcutId(threadId)
+                builder.setShortcutId(shortcut)
+                    .setLocusId(LocusIdCompat(shortcut))
+                    .setBubbleMetadata(NotificationCompat.BubbleMetadata.fromPlatform(bubble))
+            }
         }
         notify(context, id, builder.build())
     }

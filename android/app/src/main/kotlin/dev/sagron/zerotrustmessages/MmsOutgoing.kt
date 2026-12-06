@@ -140,6 +140,9 @@ object MmsOutgoing {
         }
     }
 
+    /** How big a voice message for MMS from [sim] may be. */
+    fun voiceLimit(context: Context, sim: Int): Int = maxBytes(context, sim) - ROOM_FOR_REST
+
     /** Removes a picture made ready by [prepare] that won't be sent. */
     fun discard(context: Context, token: String) {
         if (token.startsWith(MmsFiles.PICKED)) MmsFiles.named(context, token).delete()
@@ -172,13 +175,16 @@ object MmsOutgoing {
         if (people.isEmpty()) return false
         val to = people.values.toList()
         val numbers = to.map { number(it) }
-        val picture = if (token.isNullOrEmpty()) {
+        val picked = if (token.isNullOrEmpty()) {
             null
         } else {
             if (!token.startsWith(MmsFiles.PICKED)) return false
             MmsFiles.named(context, token).takeIf { it.isFile } ?: return false
         }
-        if (picture == null && body.isBlank()) return false
+        // A voice message, or a picture.
+        val voice = picked?.takeIf { it.name.startsWith(MmsFiles.PICKED_VOICE) }
+        val picture = picked?.takeIf { voice == null }
+        if (picked == null && body.isBlank()) return false
         val subscription =
             if (Sims.isActive(context, sim)) sim else SmsManager.getDefaultSmsSubscriptionId()
         var rowId: Long? = null
@@ -187,7 +193,8 @@ object MmsOutgoing {
             val threadId = SmsStore.threadIdFor(context, to) ?: return false
             val words = body.trim()
             val image = picture?.readBytes()
-            var request = request(numbers, words, image)
+            val sound = voice?.readBytes()
+            var request = request(numbers, words, image, sound)
             var bytes = PduComposer(context, request).make() ?: return false
             // The picture was made to fit the SIM chosen when it was
             // picked. Another SIM since, or a long text with it, and the
@@ -195,7 +202,7 @@ object MmsOutgoing {
             // picture is fitted again, into the room the rest leaves.
             val limit = maxBytes(context, subscription)
             if (bytes.size > limit) {
-                // Words alone that are too much can't be made smaller.
+                // Words alone, or a voice message, can't be made smaller.
                 if (picture == null || image == null) return false
                 val room = limit - (bytes.size - image.size)
                 val whole = if (room > 0) {
@@ -205,7 +212,7 @@ object MmsOutgoing {
                 }
                 val (bitmap, smaller) = whole?.let { fit(it, room) } ?: return false
                 bitmap.recycle()
-                request = request(numbers, words, smaller)
+                request = request(numbers, words, smaller, sound)
                 bytes = PduComposer(context, request).make() ?: return false
                 if (bytes.size > limit) return false
             }
@@ -232,7 +239,7 @@ object MmsOutgoing {
             SmsSender.manager(context, subscription).sendMultimediaMessage(
                 context, MmsFiles.link(context, pdu), null, null, answer
             )
-            picture?.delete()
+            picked?.delete()
             true
         } catch (_: Exception) {
             rowId?.let { MmsStore.delete(context, it) }
@@ -286,14 +293,28 @@ object MmsOutgoing {
      * the picture when there is one, the words. Everyone in [numbers] is
      * named in it, which is what makes it a group message.
      */
-    private fun request(numbers: List<String>, words: String, picture: ByteArray?): SendReq {
+    private fun request(
+        numbers: List<String>,
+        words: String,
+        picture: ByteArray?,
+        voice: ByteArray? = null,
+    ): SendReq {
         val body = PduBody()
         val layout = PduPart()
         layout.setContentType("application/smil".toByteArray())
         layout.setContentId("<smil>".toByteArray())
         layout.setContentLocation("smil.xml".toByteArray())
-        layout.setData(smil(picture != null, words.isNotEmpty()).toByteArray())
+        layout.setData(smil(picture != null, words.isNotEmpty(), voice != null).toByteArray())
         body.addPart(layout)
+        if (voice != null) {
+            val sound = PduPart()
+            sound.setContentType("audio/amr".toByteArray())
+            sound.setContentId("<voice>".toByteArray())
+            sound.setContentLocation("voice.amr".toByteArray())
+            sound.setName("voice.amr".toByteArray())
+            sound.setData(voice)
+            body.addPart(sound)
+        }
         if (picture != null) {
             val image = PduPart()
             image.setContentType("image/jpeg".toByteArray())
@@ -324,13 +345,14 @@ object MmsOutgoing {
         return request
     }
 
-    private fun smil(withPicture: Boolean, withWords: Boolean): String =
+    private fun smil(withPicture: Boolean, withWords: Boolean, withVoice: Boolean = false): String =
         "<smil><head><layout><root-layout/>" +
             "<region id=\"Image\" fit=\"meet\" top=\"0\" left=\"0\" height=\"80%\" width=\"100%\"/>" +
             "<region id=\"Text\" top=\"80%\" left=\"0\" height=\"20%\" width=\"100%\"/>" +
             "</layout></head><body><par dur=\"5000ms\">" +
             (if (withPicture) "<img src=\"image.jpg\" region=\"Image\"/>" else "") +
             (if (withWords) "<text src=\"text.txt\" region=\"Text\"/>" else "") +
+            (if (withVoice) "<audio src=\"voice.amr\"/>" else "") +
             "</par></body></smil>"
 }
 

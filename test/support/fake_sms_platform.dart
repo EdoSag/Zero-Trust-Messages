@@ -187,12 +187,17 @@ class FakeSmsPlatform extends SmsPlatform {
     List<String> addresses,
     String body, {
     PickedPicture? picture,
+    PickedVoice? voice,
     int? sim,
   }) async {
     if (addresses.length == 1 && picture != null) {
       return sendPicture(addresses.first, body, picture, sim: sim);
     }
-    sentToGroups.add((List<String>.of(addresses), body, picture?.token));
+    sentToGroups.add((
+      List<String>.of(addresses),
+      body,
+      voice?.token ?? picture?.token,
+    ));
     sentFrom.add(sim);
     if (!sendWorks) return false;
     final int threadId = (await threadIdFor(addresses))!;
@@ -386,7 +391,64 @@ class FakeSmsPlatform extends SmsPlatform {
   }
 
   @override
-  Future<void> voiceStopPlaying() async {}
+  Future<void> voiceStopPlaying() async {
+    stops++;
+  }
+
+  int stops = 0;
+
+  BubbleSettings bubbleSettings = const BubbleSettings(allowed: 'all');
+  int bubbleSettingsOpened = 0;
+
+  @override
+  Future<BubbleSettings> bubbles() async => bubbleSettings;
+
+  @override
+  Future<void> setBubbles(bool on) async =>
+      bubbleSettings = BubbleSettings(on: on, allowed: bubbleSettings.allowed);
+
+  @override
+  Future<bool> openBubbleSettings() async {
+    bubbleSettingsOpened++;
+    return true;
+  }
+
+  /// The voice message recording for MMS gives when stopped.
+  PickedVoice? nextMmsVoice = const PickedVoice(
+    token: 'voice-1',
+    millis: 4000,
+    bytes: 6400,
+  );
+  final List<int?> mmsVoiceFrom = <int?>[];
+  final List<String> discardedVoices = <String>[];
+
+  /// Sounds of picture messages played.
+  final List<int> playedParts = <int>[];
+
+  @override
+  Future<bool> voiceStartMms({int? sim}) async {
+    if (!micAllowed) return false;
+    mmsVoiceFrom.add(sim);
+    recording = true;
+    return true;
+  }
+
+  @override
+  Future<PickedVoice?> voiceStopMms() async {
+    recording = false;
+    return nextMmsVoice;
+  }
+
+  @override
+  Future<void> discardVoice(PickedVoice voice) async {
+    discardedVoices.add(voice.token);
+  }
+
+  @override
+  Future<int> playMmsSound(MmsAttachment file) async {
+    playedParts.add(file.partId);
+    return playMillis;
+  }
 
   @override
   Future<PickedPicture?> pickPicture({int? sim}) async {

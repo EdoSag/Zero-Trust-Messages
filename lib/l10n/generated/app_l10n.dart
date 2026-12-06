@@ -463,6 +463,42 @@ abstract class AppL10n {
   /// **'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.'**
   String get deliveryReportsBody;
 
+  /// No description provided for @bubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get bubbles;
+
+  /// No description provided for @bubblesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a new text as a floating bubble you can open over other apps, and answer there. Android also lists the people you text among ZT Messages\' shortcuts.'**
+  String get bubblesBody;
+
+  /// No description provided for @bubblesBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Android doesn\'t let ZT Messages show bubbles yet.'**
+  String get bubblesBlocked;
+
+  /// No description provided for @bubblesSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Android shows bubbles only for the conversations you pick.'**
+  String get bubblesSelected;
+
+  /// No description provided for @bubblesAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get bubblesAllow;
+
+  /// No description provided for @bubbleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get bubbleOpen;
+
   /// No description provided for @more.
   ///
   /// In en, this message translates to:
@@ -660,6 +696,36 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Couldn\'t send the picture. Check that mobile data is on, then try again.'**
   String get couldntSendPicture;
+
+  /// No description provided for @voiceNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To send a voice message, make ZT Messages your default Messages app.'**
+  String get voiceNeedsDefault;
+
+  /// No description provided for @couldntSendVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the voice message. Check that mobile data is on, then try again.'**
+  String get couldntSendVoice;
+
+  /// No description provided for @recordVoiceMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice message'**
+  String get recordVoiceMessage;
+
+  /// No description provided for @playSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get playSound;
+
+  /// No description provided for @stopSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopSound;
 
   /// No description provided for @download.
   ///

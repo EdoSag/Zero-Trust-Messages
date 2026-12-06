@@ -616,6 +616,31 @@ class PickedPicture {
   final int bytes;
 }
 
+/// A voice message recorded to send as a picture message (MMS), kept
+/// ready on the Android side.
+@immutable
+class PickedVoice {
+  const PickedVoice({required this.token, this.millis = 0, this.bytes = 0});
+
+  /// Names the recording on the Android side.
+  final String token;
+  final int millis;
+  final int bytes;
+}
+
+/// Conversation bubbles: whether they are on in ZT Messages, and what
+/// Android lets it bubble ("all", "selected", "none", or "unsupported"
+/// before Android 11).
+@immutable
+class BubbleSettings {
+  const BubbleSettings({this.on = false, this.allowed = 'unsupported'});
+
+  final bool on;
+  final String allowed;
+
+  bool get supported => allowed != 'unsupported';
+}
+
 /// A picture picked for private chat.
 class ChatPicture {
   const ChatPicture({required this.bytes, this.width, this.height});
@@ -906,6 +931,60 @@ class SmsPlatform {
   Future<void> setQuickReplies(List<String>? list) =>
       _call<void>('setQuickReplies', <String, Object?>{'list': list});
 
+  /// Starts recording a voice message to send by MMS from [sim]: AMR, as
+  /// long as the network takes (about 3 minutes). False when the
+  /// microphone can't be used, or ZT Messages isn't the default app.
+  Future<bool> voiceStartMms({int? sim}) async =>
+      await _call<bool>('voiceStartMms', <String, Object?>{'sim': sim ?? -1}) ??
+      false;
+
+  /// Stops it and keeps it ready to send. Null when nothing was recorded.
+  Future<PickedVoice?> voiceStopMms() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'voiceStopMms',
+    );
+    final Object? token = m?['token'];
+    if (token is! String) return null;
+    return PickedVoice(
+      token: token,
+      millis: (m?['millis'] as num?)?.toInt() ?? 0,
+      bytes: (m?['bytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Removes a recorded voice message that won't be sent.
+  Future<void> discardVoice(PickedVoice voice) =>
+      _call<void>('discardPicture', <String, Object?>{'token': voice.token});
+
+  /// Plays a sound of a picture message: its length in milliseconds, or
+  /// -1 when it can't be played.
+  Future<int> playMmsSound(MmsAttachment file) async =>
+      await _call<int>('playMmsSound', <String, Object?>{
+        'part': file.partId,
+      }) ??
+      -1;
+
+  /// Whether bubbles are on, and what Android allows.
+  Future<BubbleSettings> bubbles() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'bubbles',
+    );
+    final Object? allowed = m?['allowed'];
+    return BubbleSettings(
+      on: m?['on'] == true,
+      allowed: allowed is String ? allowed : 'unsupported',
+    );
+  }
+
+  /// Turns bubbles on or off. Off also takes the conversation shortcuts
+  /// away.
+  Future<void> setBubbles(bool on) =>
+      _call<void>('setBubbles', <String, Object?>{'on': on});
+
+  /// Opens Android's bubble settings for ZT Messages.
+  Future<bool> openBubbleSettings() async =>
+      await _call<bool>('openBubbleSettings') ?? false;
+
   /// Removes a picked picture that won't be sent.
   Future<void> discardPicture(PickedPicture picture) =>
       _call<void>('discardPicture', <String, Object?>{'token': picture.token});
@@ -930,12 +1009,13 @@ class SmsPlatform {
     List<String> addresses,
     String body, {
     PickedPicture? picture,
+    PickedVoice? voice,
     int? sim,
   }) async =>
       await _call<bool>('sendPictureMessage', <String, Object?>{
         'addresses': addresses,
         'body': body,
-        'token': picture?.token,
+        'token': voice?.token ?? picture?.token,
         'sim': sim ?? -1,
       }) ??
       false;

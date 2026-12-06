@@ -6,6 +6,7 @@ import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
+import 'package:zerotrust_messages/pages/bubbles_tile.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/backup_page.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
@@ -307,6 +308,7 @@ class MessagesSettingsPage extends ConsumerWidget {
             MaterialPageRoute<void>(builder: (_) => const QuickRepliesPage()),
           ),
         ),
+        const BubblesTile(),
         const OwnNumberTiles(),
         const ExactSchedulingTile(),
         const BackupTile(),
