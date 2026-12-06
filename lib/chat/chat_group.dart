@@ -26,6 +26,7 @@ class ChatGroup {
     DateTime? made,
     this.names = const <String, String>{},
     this.left = false,
+    this.owed = const <String>{},
   }) : made = made ?? at;
 
   /// 32 hex characters, made by the phone that made the group.
@@ -52,6 +53,10 @@ class ChatGroup {
   /// This account is no longer in the group (it left, or was taken out):
   /// what was said stays, nothing more can be sent.
   final bool left;
+
+  /// The people not yet told of the group as it is now (the relay or
+  /// their phones couldn't be reached): told again until they are.
+  final Set<String> owed;
 
   /// The most people in a group (each message is sealed for each).
   static const int maxMembers = 32;
@@ -82,6 +87,7 @@ class ChatGroup {
     DateTime? at,
     Map<String, String>? names,
     bool? left,
+    Set<String>? owed,
   }) => ChatGroup(
     id: id,
     name: name ?? this.name,
@@ -91,6 +97,7 @@ class ChatGroup {
     made: made,
     names: names ?? this.names,
     left: left ?? this.left,
+    owed: owed ?? this.owed,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -103,6 +110,7 @@ class ChatGroup {
     'made': made.millisecondsSinceEpoch,
     if (names.isNotEmpty) 'names': names,
     if (left) 'left': true,
+    if (owed.isNotEmpty) 'owed': owed.toList()..sort(),
   };
 
   static ChatGroup? fromJson(Map<String, Object?>? json) {
@@ -114,6 +122,7 @@ class ChatGroup {
     final Object? at = json['at'];
     final Object? names = json['names'];
     final Object? made = json['made'];
+    final Object? owed = json['owed'];
     if (id is! String ||
         !ChatContent.isId(id) ||
         name is! String ||
@@ -141,6 +150,11 @@ class ChatGroup {
               e.key! as String: e.value! as String,
       },
       left: json['left'] == true,
+      owed: <String>{
+        if (owed is List)
+          for (final Object? o in owed)
+            if (o is String) o,
+      },
     );
   }
 }

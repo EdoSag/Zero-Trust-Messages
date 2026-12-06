@@ -6,6 +6,7 @@ import 'package:zerotrust_messages/chat/chat_content.dart';
 import 'package:zerotrust_messages/chat/chat_group.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_messenger.dart';
+import 'package:zerotrust_messages/chat/chat_relay.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 
 import 'support/chat_phone.dart';
@@ -142,6 +143,63 @@ void main() {
     final List<ChatConversation> list = await p.carol.history.conversations();
     expect(list.single.group?.name, 'Hiking');
     expect(list.single.unread, 2);
+  });
+
+  test('an answer that comes before the group itself is kept until the '
+      'group comes, not lost', () async {
+    final _People p = await _people();
+    // Alice's phone tells Bob first; Carol's copy is slow, and Bob
+    // answers before it comes.
+    const String id = 'abcdefabcdefabcdefabcdefabcdef12';
+    final Uint8List note = ChatContent.groupInfo(
+      id,
+      ChatGroupInfo(
+        name: 'Trip',
+        members: <String>{_alice, _bob, _carol},
+        admin: _alice,
+        made: chatTestNow,
+      ).encode(),
+      sentAt: chatTestNow,
+    ).encode();
+    await _raw(p.alice).send(_bob, note);
+    await p.bob.fetch();
+    final String peer = ChatGroup.peerOf(id);
+    _later();
+    expect(await p.bob.service.send(peer, 'Count me in'), ChatSendOutcome.sent);
+    await p.carol.fetch();
+    expect(await p.carol.service.group(peer), isNull);
+    expect(await _said(p.carol, peer), isEmpty);
+
+    await _raw(p.alice).send(_carol, note);
+    await p.carol.fetch();
+    expect((await _group(p.carol, peer)).name, 'Trip');
+    expect(await _said(p.carol, peer), <String>['$_bob: Count me in']);
+  });
+
+  test('a change that could not be told is told again after the next '
+      'fetch', () async {
+    final _People p = await _people();
+    final ChatGroup g = (await p.alice.service.createGroup(
+      'Book club',
+      <String>[_bob, _carol],
+    ))!;
+    await p.fetchAll();
+    _later();
+    p.server.sendFailing = ChatRelayProblem.failed;
+    expect(await p.carol.service.leaveGroup(g), ChatChangeOutcome.failed);
+    expect((await _group(p.carol, g.peer)).left, isTrue);
+    expect((await _group(p.carol, g.peer)).owed, contains(_alice));
+    await p.alice.fetch();
+    expect((await _group(p.alice, g.peer)).members, contains(_carol));
+
+    p.server.sendFailing = null;
+    await p.carol.fetch();
+    await pumpEventQueue();
+    await p.alice.fetch();
+    await p.bob.fetch();
+    expect((await _group(p.alice, g.peer)).members, <String>{_alice, _bob});
+    expect((await _group(p.bob, g.peer)).members, <String>{_alice, _bob});
+    expect((await _group(p.carol, g.peer)).owed, isEmpty);
   });
 
   test('someone not in the group can neither write in it nor change it, '

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
@@ -630,8 +632,15 @@ class ChatService extends Notifier<ChatServiceState> {
       return;
     }
     final ChatGroup? group = await history.group(groupId);
-    if (group == null) return;
-    if (!mine && (group.left || !group.members.contains(from))) return;
+    if (group == null ||
+        (!mine && !group.left && !group.members.contains(from))) {
+      // Its group (or its writer's joining) may not have arrived yet: a
+      // note to each person goes on its own, and someone who already got
+      // it may answer first. Kept until the group's next note.
+      await _hold(history, groupId, opened);
+      return;
+    }
+    if (!mine && group.left) return;
     final String peer = group.peer;
     if (content.control) {
       await _groupNote(history, peer, content, from: from, mine: mine);
@@ -720,6 +729,91 @@ class ChatService extends Notifier<ChatServiceState> {
   /// only from someone in the group, newer than the last, and (taking
   /// others out) only from the one who made it.
   Future<void> _groupChanged(
+    ChatHistory history,
+    String groupId,
+    ChatContent content, {
+    required String from,
+    required String me,
+  }) async {
+    await _groupChange(history, groupId, content, from: from, me: me);
+    await _release(history, groupId, me: me);
+  }
+
+  /// The most messages kept per group while its note is on its way.
+  static const int maxHeld = 100;
+
+  /// How long such a message is kept.
+  static const Duration heldFor = Duration(days: 14);
+
+  static String _heldId(String groupId) => 'chat-gh-$groupId';
+
+  Future<void> _hold(
+    ChatHistory history,
+    String groupId,
+    ChatReceived opened,
+  ) async {
+    final List<Map<String, Object?>> held = await _held(history, groupId);
+    held.add(<String, Object?>{
+      'u': opened.fromUser,
+      'd': opened.fromDevice,
+      'a': opened.at.millisecondsSinceEpoch,
+      'p': base64.encode(opened.plain),
+      if (opened.identityChanged) 'k': true,
+    });
+    if (held.length > maxHeld) held.removeRange(0, held.length - maxHeld);
+    await history.engine.save(_heldId(groupId), <String, Object?>{
+      'kind': 'chat-group-held',
+      'list': held,
+    });
+  }
+
+  Future<List<Map<String, Object?>>> _held(
+    ChatHistory history,
+    String groupId,
+  ) async {
+    final Map<String, Object?>? item = await history.item(_heldId(groupId));
+    final Object? list = item?['list'];
+    final int oldest = _now.subtract(heldFor).millisecondsSinceEpoch;
+    return <Map<String, Object?>>[
+      if (list is List)
+        for (final Object? e in list)
+          if (e is Map && e['a'] is int && (e['a']! as int) >= oldest)
+            e.cast<String, Object?>(),
+    ];
+  }
+
+  /// The group's note came: what was kept for it is taken in now (or
+  /// kept on, when its writer still isn't in the group).
+  Future<void> _release(
+    ChatHistory history,
+    String groupId, {
+    required String me,
+  }) async {
+    final List<Map<String, Object?>> held = await _held(history, groupId);
+    if (held.isEmpty) return;
+    await history.engine.delete(_heldId(groupId));
+    for (final Map<String, Object?> e in held) {
+      final Object? user = e['u'];
+      final Object? device = e['d'];
+      final Object? at = e['a'];
+      final Object? plain = e['p'];
+      if (user is! String || device is! int || at is! int || plain is! String) {
+        continue;
+      }
+      final ChatReceived opened = ChatReceived(
+        fromUser: user,
+        fromDevice: device,
+        at: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+        plain: base64.decode(plain),
+        identityChanged: e['k'] == true,
+      );
+      final ChatContent? content = ChatContent.decode(opened.plain);
+      if (content == null || content.kind == ChatContent.groupKind) continue;
+      await _arrivedInGroup(history, content, groupId, opened, me: me);
+    }
+  }
+
+  Future<void> _groupChange(
     ChatHistory history,
     String groupId,
     ChatContent content, {
@@ -872,7 +966,7 @@ class ChatService extends Notifier<ChatServiceState> {
       at: group.at,
       mine: true,
     );
-    await _tellGroup(group, group.members);
+    await _told(history, group, group.members);
     return group;
   }
 
@@ -919,6 +1013,42 @@ class ChatService extends Notifier<ChatServiceState> {
     return outcome == ChatSendOutcome.sent;
   }
 
+  /// Some group had people left untold: set when telling fails, so the
+  /// next fetch looks for them (and once at start).
+  bool _groupsOwed = true;
+
+  /// Tells [people] of [group] as it is now. Those it couldn't reach are
+  /// kept on the group, to be told again after the next fetch.
+  Future<bool> _told(
+    ChatHistory history,
+    ChatGroup group,
+    Set<String> people,
+  ) async {
+    final bool told = await _tellGroup(group, people);
+    final ChatGroup? now = await history.group(group.id);
+    // Changed again meanwhile: that change tells everyone anyway.
+    if (now == null || now.at != group.at) return told;
+    final Set<String> owed = told ? const <String>{} : people;
+    if (!setEquals(now.owed, owed)) {
+      await history.saveGroup(now.copyWith(owed: owed));
+    }
+    if (!told) _groupsOwed = true;
+    return told;
+  }
+
+  /// Tells again the groups' people that couldn't be told before.
+  Future<void> _tellOwedGroups() async {
+    final ChatHistory? history = _history;
+    if (!_groupsOwed || history == null || _messenger == null) return;
+    _groupsOwed = false;
+    for (final ChatConversation c in await history.conversations()) {
+      final ChatGroup? group = c.group;
+      if (group == null || group.owed.isEmpty) continue;
+      if (!ref.mounted || _messenger == null) return;
+      await _told(history, group, group.owed);
+    }
+  }
+
   Future<ChatChangeOutcome> _changeGroup(
     ChatGroup group,
     ChatGroup Function(ChatGroup group, String me) change,
@@ -939,7 +1069,11 @@ class ChatService extends Notifier<ChatServiceState> {
       return ChatChangeOutcome.notAllowed;
     }
     // Those taken out (or leaving) hear of it too.
-    final Set<String> tell = <String>{...had.members, ...now.members};
+    final Set<String> tell = <String>{
+      ...had.members,
+      ...now.members,
+      ...had.owed,
+    };
     final ChatGroup saved = now.copyWith(
       left: !now.members.contains(me),
       names: <String, String>{
@@ -970,7 +1104,7 @@ class ChatService extends Notifier<ChatServiceState> {
     ]) {
       await _groupLine(history, saved, line, at: at, mine: true);
     }
-    return await _tellGroup(saved, tell)
+    return await _told(history, saved, tell)
         ? ChatChangeOutcome.done
         : ChatChangeOutcome.failed;
   }
@@ -1096,7 +1230,19 @@ class ChatService extends Notifier<ChatServiceState> {
   /// The app came back to the screen: when it shows the private chats,
   /// their notification comes down.
   void resumed() {
+    // The app was opened: a message that waits now notifies again, even
+    // after the last one's notification was gone without a look.
+    if (_running) {
+      ref.read(chatWakeProvider).seen().catchError((Object _) {});
+    }
     if (_screens > 0) seen();
+  }
+
+  bool get _running => _messenger != null;
+
+  Future<bool> _readReceiptsOn() async {
+    final ChatHistory? history = _history;
+    return history != null && (await history.settings()).readReceipts;
   }
 
   /// The private chats were looked at: their notification comes down.
@@ -1108,9 +1254,15 @@ class ChatService extends Notifier<ChatServiceState> {
   /// Tells senders their messages arrived (once per batch), and sends
   /// the receipts that couldn't go before. What fails now stays owed.
   Future<void> _sendOwed() async {
+    await _tellOwedGroups();
     for (final bool read in <bool>[false, true]) {
       final Map<String, List<String>> list = read ? _owedRead : _owed;
       if (list.isEmpty) continue;
+      // Turned off meanwhile (maybe on another phone): they don't go.
+      if (read && !await _readReceiptsOn()) {
+        list.clear();
+        continue;
+      }
       final Map<String, List<String>> owed = Map<String, List<String>>.of(list);
       list.clear();
       for (final MapEntry<String, List<String>> e in owed.entries) {
@@ -1276,6 +1428,8 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatHistory? history = _history;
     if (history == null) return;
     await history.saveSettings(settings);
+    // Read receipts turned off: those that couldn't go before don't go.
+    if (!settings.readReceipts) _owedRead.clear();
     _bump();
   }
 
@@ -1537,15 +1691,24 @@ class ChatService extends Notifier<ChatServiceState> {
     try {
       await _sendIn(messenger, message.peer, content);
     } on ChatSendException catch (e) {
+      final ChatMessage? now = await _current(history, message);
+      // Deleted ("Delete for me") while it was going: it stays deleted.
+      if (now == null) return ChatSendOutcome.failed;
       // A receipt may have come in while this was sending: it got there.
-      if (await _reached(history, message)) return ChatSendOutcome.sent;
+      if (now.status.reach > ChatStatus.sent.reach) {
+        return ChatSendOutcome.sent;
+      }
       await history.put(
         message.withStatus(ChatStatus.failed, problem: e.problem.name),
       );
       _bump();
       return ChatSendOutcome.failed;
     }
-    if (!await _reached(history, message)) {
+    final ChatMessage? now = await _current(history, message);
+    // Deleted while it was going: not brought back, nor copied to this
+    // account's other phones.
+    if (now == null) return ChatSendOutcome.sent;
+    if (now.status.reach <= ChatStatus.sent.reach) {
       await history.put(message.withStatus(ChatStatus.sent));
     }
     _bump();
@@ -1623,14 +1786,9 @@ class ChatService extends Notifier<ChatServiceState> {
   }
 
   /// Whether a receipt already moved [message] past "sent" here.
-  Future<bool> _reached(ChatHistory history, ChatMessage message) async {
-    final ChatMessage? now = await history.message(
-      message.peer,
-      message.id,
-      mine: true,
-    );
-    return now != null && now.status.reach > ChatStatus.sent.reach;
-  }
+  /// [message] as it is kept now; null once it was deleted.
+  Future<ChatMessage?> _current(ChatHistory history, ChatMessage message) =>
+      history.message(message.peer, message.id, mine: true);
 
   /// The item that holds the name this account goes by in what it shares:
   /// the same one zt_sharing_ui uses, so it stays one name.
