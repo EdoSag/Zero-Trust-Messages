@@ -457,6 +457,23 @@ Texting (SMS), nothing else yet.
   30 days (the server drops the reading rights after 35). Each phone
   keeps its encrypted copy, so a picture downloads once. Pictures and
   voice notes can be answered, reacted to and deleted, not changed.
+- **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
+  "New group" under New chat makes a group from people one already
+  chats with (up to 32). There is no group key and nothing about the
+  group on the server: each message is sealed for each person on its
+  own, carrying the group's id, so the relay can't tell it from a
+  one-to-one message. Who is in the group and its name travel in small
+  notes between its people; each phone keeps its own view. A change is
+  taken only from someone in the group and only when newer than the
+  last; anyone may rename the group or add people, only its maker takes
+  people out, and anyone may leave. Someone not in the group can't
+  write in it, and in a group a message from someone else is kept under
+  their own name, so nobody can write over another's. Groups have no
+  read receipts or "typing". Pictures and voice notes in a group can be
+  read by everyone in it.
+- **More than one phone**: each phone of an account has its own keys,
+  and everything sent (one to one or in a group) is also sent to the
+  account's other phones, which keep the same items.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -477,8 +494,8 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** has no groups yet, and sends no videos or other
-  files. A picture or voice note older than 30 days is gone from the
+- **Private chat** sends no videos or other files, and a group can't
+  hand its maker's role to someone else. A picture or voice note older than 30 days is gone from the
   server: a phone that didn't open it before then can't.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:

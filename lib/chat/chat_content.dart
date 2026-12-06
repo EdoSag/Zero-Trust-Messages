@@ -19,6 +19,8 @@ import 'package:flutter/foundation.dart';
 /// - `delete`: `x` is the sender's own message, gone for everyone.
 /// - `reset`: the sender's phone couldn't open a message from the
 ///   receiver's phone `b` (a device id): that phone starts over.
+/// - `group`: who is in the group `g` and what it is called, as the
+///   sender sees it now (`b` is a ChatGroupInfo).
 ///
 /// Pictures and voice notes are messages of kinds `picture` and `voice`
 /// whose `b` is the encrypted file's place and key (see ChatMedia).
@@ -30,6 +32,8 @@ import 'package:flutter/foundation.dart';
 /// - `to`: only in the copy one sends to one's own other phones: whom the
 ///   message was for, so they file it in the right conversation. Ignored
 ///   in anything that comes from someone else.
+/// - `g`: the group the message (or note) is in; each person in the
+///   group gets their own copy, sealed for them (see ChatGroup).
 @immutable
 class ChatContent {
   const ChatContent({
@@ -42,7 +46,23 @@ class ChatContent {
     this.target,
     this.ids = const <String>[],
     this.control = false,
+    this.group,
   });
+
+  /// Who is in [group] and what it is called (a ChatGroupInfo, encoded).
+  factory ChatContent.groupInfo(
+    String group,
+    String info, {
+    required DateTime sentAt,
+    Random? random,
+  }) => ChatContent(
+    id: newId(random),
+    sentAt: sentAt,
+    kind: groupKind,
+    body: info,
+    group: group,
+    control: true,
+  );
 
   /// A text message.
   factory ChatContent.text(
@@ -148,6 +168,7 @@ class ChatContent {
   static const String resetKind = 'reset';
   static const String pictureKind = 'picture';
   static const String voiceKind = 'voice';
+  static const String groupKind = 'group';
 
   /// The most messages one receipt names.
   static const int maxIds = 100;
@@ -180,6 +201,25 @@ class ChatContent {
   /// this version doesn't know is dropped, not shown.
   final bool control;
 
+  /// The group it is in (its 32-hex id), or null between two people.
+  final String? group;
+
+  /// The same, in [group].
+  ChatContent inGroup(String? group) => group == null
+      ? this
+      : ChatContent(
+          id: id,
+          sentAt: sentAt,
+          kind: kind,
+          body: body,
+          replyTo: replyTo,
+          to: to,
+          target: target,
+          ids: ids,
+          control: control,
+          group: group,
+        );
+
   bool get known => kinds.contains(kind);
 
   /// The kinds of message this version shows ([pictureKind] and
@@ -209,6 +249,7 @@ class ChatContent {
     target: target,
     ids: ids,
     control: control,
+    group: group,
   );
 
   Uint8List encode() => Uint8List.fromList(
@@ -224,6 +265,7 @@ class ChatContent {
         'x': ?target,
         if (ids.isNotEmpty) 'ids': ids,
         if (control) 'c': 1,
+        'g': ?group,
       }),
     ),
   );
@@ -260,6 +302,9 @@ class ChatContent {
           if (i is String && isId(i)) i,
     ];
     final Object? control = json['c'];
+    final Object? group = json['g'];
+    // A group id that isn't one: not something this version can file.
+    if (group != null && (group is! String || !isId(group))) return null;
     return ChatContent(
       id: id,
       sentAt: DateTime.fromMillisecondsSinceEpoch(at.toInt(), isUtc: true),
@@ -270,6 +315,7 @@ class ChatContent {
       target: target is String && isId(target) ? target : null,
       ids: named,
       control: control == 1 || control == true,
+      group: group as String?,
     );
   }
 }

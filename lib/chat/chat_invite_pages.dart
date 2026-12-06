@@ -9,6 +9,7 @@ import 'package:zerotrust_messages/l10n/l10n.dart';
 
 import 'chat_contacts_page.dart';
 import 'chat_find_pages.dart';
+import 'chat_group_pages.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_pages.dart';
@@ -61,6 +62,13 @@ Future<void> showNewChatSheet(BuildContext context) =>
                 title: Text(l.chatContactsTitle),
                 subtitle: Text(l.chatContactsHint),
                 onTap: () => open(const ChatContactsPage()),
+              ),
+              ListTile(
+                key: const ValueKey<String>('chat-new-group'),
+                leading: const Icon(Icons.group_add_outlined),
+                title: Text(l.chatNewGroup),
+                subtitle: Text(l.chatNewGroupHint),
+                onTap: () => open(const ChatNewGroupPage()),
               ),
               ListTile(
                 key: const ValueKey<String>('chat-find-by-number'),

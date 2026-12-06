@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'chat_content.dart';
+import 'chat_group.dart';
 import 'chat_media.dart';
 import 'chat_messenger.dart';
 
@@ -56,10 +57,15 @@ class ChatMessage {
     this.reactions = const <String, String>{},
     this.edited,
     this.gone = false,
+    this.from,
   });
 
-  /// The other person's account.
+  /// The other person's account, or the group's conversation key
+  /// (ChatGroup.peerOf).
   final String peer;
+
+  /// In a group, who wrote it (null when this account did).
+  final String? from;
 
   /// The message's own id (`ChatContent.id`).
   final String id;
@@ -108,7 +114,11 @@ class ChatMessage {
   ChatMedia? get media => isMedia ? ChatMedia.decode(body) : null;
 
   /// Not a message but a line the app wrote into the conversation.
-  bool get isNote => kind == brokenNote || kind == resetNote;
+  bool get isNote =>
+      kind == brokenNote || kind == resetNote || kind == groupNote;
+
+  /// Someone changed the group (body: a ChatGroupNote).
+  static const String groupNote = 'note-group';
 
   /// A message from them couldn't be opened here.
   static const String brokenNote = 'note-broken';
@@ -116,7 +126,7 @@ class ChatMessage {
   /// Their phone couldn't open a message from this account.
   static const String resetNote = 'note-reset';
 
-  String get itemId => ChatHistory.messageId(peer, id, mine: mine);
+  String get itemId => ChatHistory.messageId(peer, id, mine: mine, from: from);
 
   ChatMessage withStatus(ChatStatus status, {String? problem}) => ChatMessage(
     peer: peer,
@@ -134,6 +144,7 @@ class ChatMessage {
     reactions: reactions,
     edited: edited,
     gone: gone,
+    from: from,
   );
 
   /// With [user]'s reaction set to [emoji] (empty takes it away).
@@ -161,6 +172,7 @@ class ChatMessage {
     fromDevice: fromDevice,
     keyChanged: keyChanged,
     gone: true,
+    from: from,
   );
 
   ChatMessage _with({
@@ -183,6 +195,7 @@ class ChatMessage {
     reactions: reactions ?? this.reactions,
     edited: edited ?? this.edited,
     gone: gone,
+    from: from,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -202,6 +215,7 @@ class ChatMessage {
     if (reactions.isNotEmpty) 'reactions': reactions,
     if (edited != null) 'edited': edited!.millisecondsSinceEpoch,
     if (gone) 'gone': true,
+    'from': ?from,
   };
 
   static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(
@@ -226,6 +240,7 @@ class ChatMessage {
     final Object? problem = json['problem'];
     final Object? reactions = json['reactions'];
     final Object? edited = json['edited'];
+    final Object? from = json['from'];
     return ChatMessage(
       peer: peer,
       id: id,
@@ -247,6 +262,7 @@ class ChatMessage {
       },
       edited: edited is num ? _time(edited) : null,
       gone: json['gone'] == true,
+      from: from is String && !mine ? from : null,
     );
   }
 }
@@ -431,10 +447,18 @@ class ChatConversation {
     required this.newest,
     required this.unread,
     this.name,
+    this.group,
+    this.names = const <String, String>{},
   });
 
   final String peer;
   final String? name;
+
+  /// The group, when it is one.
+  final ChatGroup? group;
+
+  /// In a group: what its people are called here.
+  final Map<String, String> names;
   final ChatMessage newest;
 
   /// Messages from them after the last one read.
@@ -468,8 +492,16 @@ class ChatHistory {
   static const String matchesKind = 'chat-contact-matches';
   static const String matchesId = 'chat-contact-matches';
 
-  static String messageId(String peer, String id, {required bool mine}) =>
-      'chat-m-$peer-${mine ? 'o' : 'i'}-$id';
+  /// In a group, a message from someone else is named by its writer too,
+  /// so nobody can write over another's.
+  static String messageId(
+    String peer,
+    String id, {
+    required bool mine,
+    String? from,
+  }) => mine || from == null
+      ? 'chat-m-$peer-${mine ? 'o' : 'i'}-$id'
+      : 'chat-m-$peer-i-$from-$id';
 
   static String peerId(String peer) => 'chat-p-$peer';
 
@@ -488,8 +520,20 @@ class ChatHistory {
     return true;
   }
 
-  Future<ChatMessage?> message(String peer, String id, {required bool mine}) =>
-      _json(messageId(peer, id, mine: mine)).then(ChatMessage.fromJson);
+  Future<ChatMessage?> message(
+    String peer,
+    String id, {
+    required bool mine,
+    String? from,
+  }) => _json(
+    messageId(peer, id, mine: mine, from: from),
+  ).then(ChatMessage.fromJson);
+
+  Future<ChatGroup?> group(String id) =>
+      _json(ChatGroup.itemId(id)).then(ChatGroup.fromJson);
+
+  Future<void> saveGroup(ChatGroup group) =>
+      engine.save(ChatGroup.itemId(group.id), group.toJson());
 
   /// Writes [message] over what is there.
   Future<void> put(ChatMessage message) =>
@@ -551,10 +595,16 @@ class ChatHistory {
       e.value.sort(_byOrder);
       final ChatPeer? p = await peer(e.key);
       final DateTime? read = p?.read;
+      final String? groupId = ChatGroup.idOf(e.key);
+      final ChatGroup? group = groupId == null
+          ? null
+          : await this.group(groupId);
       out.add(
         ChatConversation(
           peer: e.key,
-          name: p?.name,
+          name: group == null ? p?.name : group.name,
+          group: group,
+          names: group == null ? const <String, String>{} : await names(group),
           newest: e.value.last,
           unread: e.value
               .where(
@@ -570,6 +620,17 @@ class ChatHistory {
     return out..sort(
       (ChatConversation a, ChatConversation b) => _byOrder(b.newest, a.newest),
     );
+  }
+
+  /// What [group]'s people are called here: the name this account gave
+  /// them, or else the one the group passed on.
+  Future<Map<String, String>> names(ChatGroup group) async {
+    final Map<String, String> out = <String, String>{...group.names};
+    for (final String user in group.members) {
+      final String? name = (await peer(user))?.name;
+      if (name != null && name.isNotEmpty) out[user] = name;
+    }
+    return out;
   }
 
   Future<ChatPeer?> peer(String userId) =>

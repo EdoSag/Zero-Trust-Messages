@@ -1492,4 +1492,95 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatPictureUnreadable => 'אי אפשר לקרוא את הקובץ כתמונה.';
+
+  @override
+  String get chatNewGroup => 'קבוצה חדשה';
+
+  @override
+  String get chatNewGroupHint => 'כמה אנשים מהצ\'אטים הפרטיים';
+
+  @override
+  String get chatGroupName => 'שם הקבוצה';
+
+  @override
+  String get chatGroupPick => 'מי בקבוצה';
+
+  @override
+  String get chatGroupNoPeople =>
+      'קודם צריך לפתוח צ\'אט פרטי עם מישהו: קבוצה נבנית מאנשים שכבר מדברים איתם.';
+
+  @override
+  String get chatGroupCreate => 'יצירת קבוצה';
+
+  @override
+  String get chatGroupCreateFailed =>
+      'לא ניתן ליצור את הקבוצה. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatGroupInfo => 'קבוצה';
+
+  @override
+  String get chatGroupPeople => 'אנשים';
+
+  @override
+  String get chatGroupAdd => 'הוספת אנשים';
+
+  @override
+  String get chatGroupRemove => 'הוצאה מהקבוצה';
+
+  @override
+  String get chatGroupLeave => 'יציאה מהקבוצה';
+
+  @override
+  String get chatGroupLeaveTitle => 'לצאת מהקבוצה?';
+
+  @override
+  String get chatGroupLeaveBody =>
+      'ההודעות שלה לא יגיעו יותר. מה שנאמר נשאר בטלפונים שלך.';
+
+  @override
+  String get chatGroupRenameTitle => 'שם הקבוצה';
+
+  @override
+  String get chatGroupMaker => 'יצר/ה את הקבוצה';
+
+  @override
+  String get chatGroupYouLeft => 'כבר לא בקבוצה הזו.';
+
+  @override
+  String get chatGroupHowItWorks =>
+      'כל הודעה מוצפנת בנפרד לכל אחד בקבוצה. השרת לא יודע שהקבוצה קיימת.';
+
+  @override
+  String chatGroupMade(String who, String name) {
+    return 'יצירת הקבוצה \"$name\": $who';
+  }
+
+  @override
+  String chatGroupAdded(String who, String people) {
+    return 'הוספה לקבוצה: $people (על ידי $who)';
+  }
+
+  @override
+  String chatGroupRemoved(String who, String people) {
+    return 'הוצאה מהקבוצה: $people (על ידי $who)';
+  }
+
+  @override
+  String chatGroupLeft(String who) {
+    return 'עזיבת הקבוצה: $who';
+  }
+
+  @override
+  String chatGroupRenamed(String who, String name) {
+    return 'שם הקבוצה שונה ל\"$name\" (על ידי $who)';
+  }
+
+  @override
+  String get chatGroupChanged => 'הקבוצה השתנתה';
+
+  @override
+  String chatFrom(String name, String text) {
+    return '$name: $text';
+  }
 }
