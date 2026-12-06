@@ -43,6 +43,9 @@ object MmsFiles {
     /** How the file of a picture picked to send starts. */
     const val PICKED = "picked"
 
+    /** How the file of a voice message recorded to send starts (a kind of [PICKED]). */
+    const val PICKED_VOICE = "pickedvoice"
+
     private fun folder(context: Context): File =
         File(context.cacheDir, FOLDER).apply { mkdirs() }
 

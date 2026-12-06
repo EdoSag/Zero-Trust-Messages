@@ -231,6 +231,26 @@ class AppL10nHe extends AppL10n {
       'מבקש מהרשת לאשר שכל הודעה ששלחת הגיעה לטלפון השני. פועל כש-ZT Messages היא אפליקציית ברירת המחדל. חלק מהמפעילים לא תומכים בזה.';
 
   @override
+  String get bubbles => 'בועות';
+
+  @override
+  String get bubblesBody =>
+      'הודעה חדשה מופיעה כבועה צפה שאפשר לפתוח מעל אפליקציות אחרות ולענות בה. אנדרואיד גם מציג את האנשים שאיתם מתכתבים בקיצורי הדרך של ZT Messages.';
+
+  @override
+  String get bubblesBlocked =>
+      'אנדרואיד עדיין לא מאפשר ל-ZT Messages להציג בועות.';
+
+  @override
+  String get bubblesSelected => 'אנדרואיד מציג בועות רק לשיחות שבוחרים.';
+
+  @override
+  String get bubblesAllow => 'אישור';
+
+  @override
+  String get bubbleOpen => 'פתיחה';
+
+  @override
   String get more => 'עוד';
 
   @override
@@ -332,6 +352,23 @@ class AppL10nHe extends AppL10n {
   @override
   String get couldntSendPicture =>
       'לא ניתן היה לשלוח את התמונה. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
+
+  @override
+  String get voiceNeedsDefault =>
+      'כדי לשלוח הודעה קולית צריך להגדיר את ZT Messages כאפליקציית ההודעות המוגדרת.';
+
+  @override
+  String get couldntSendVoice =>
+      'לא ניתן היה לשלוח את ההודעה הקולית. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
+
+  @override
+  String get recordVoiceMessage => 'הקלטת הודעה קולית';
+
+  @override
+  String get playSound => 'הפעלה';
+
+  @override
+  String get stopSound => 'עצירה';
 
   @override
   String get download => 'הורדה';

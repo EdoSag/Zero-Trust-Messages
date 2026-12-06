@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -151,6 +152,7 @@ class MmsFileChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (file.isSound) return MmsSoundChip(file: file, color: color);
     final AppL10n l = context.l10n;
     final String kind = kindOf(l, file);
     return InkWell(
@@ -188,6 +190,99 @@ class MmsFileChip extends ConsumerWidget {
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A sound of a picture message (a voice message): a tap plays it here,
+/// and a second tap stops it. One the phone can't play is handed to an
+/// app that can.
+class MmsSoundChip extends ConsumerStatefulWidget {
+  const MmsSoundChip({super.key, required this.file, required this.color});
+
+  final MmsAttachment file;
+  final Color color;
+
+  @override
+  ConsumerState<MmsSoundChip> createState() => _MmsSoundChipState();
+}
+
+class _MmsSoundChipState extends ConsumerState<MmsSoundChip> {
+  late final SmsPlatform _sms = ref.read(smsPlatformProvider);
+  bool _playing = false;
+  Duration? _length;
+  Timer? _done;
+
+  @override
+  void dispose() {
+    _done?.cancel();
+    if (_playing) _sms.voiceStopPlaying().ignore();
+    super.dispose();
+  }
+
+  Future<void> _tap() async {
+    final AppL10n l = context.l10n;
+    if (_playing) {
+      _done?.cancel();
+      setState(() => _playing = false);
+      await _sms.voiceStopPlaying();
+      return;
+    }
+    final int millis = await _sms.playMmsSound(widget.file);
+    if (!mounted) return;
+    if (millis < 0) {
+      final bool opened = await _sms.openAttachment(widget.file);
+      if (opened || !mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.noAppToOpen)));
+      return;
+    }
+    _done?.cancel();
+    setState(() {
+      _playing = true;
+      if (millis > 0) _length = Duration(milliseconds: millis);
+    });
+    _done = Timer(Duration(milliseconds: millis > 0 ? millis + 200 : 1000), () {
+      if (mounted) setState(() => _playing = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppL10n l = context.l10n;
+    final Duration? length = _length;
+    return InkWell(
+      key: ValueKey<String>('file-${widget.file.partId}'),
+      onTap: _tap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              _playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
+              key: ValueKey<String>(_playing ? 'sound-stop' : 'sound-play'),
+              color: widget.color,
+              size: 32,
+              semanticLabel: _playing ? l.stopSound : l.playSound,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                length == null
+                    ? l.sound
+                    : '${l.sound} · ${length.inMinutes}:${(length.inSeconds % 60).toString().padLeft(2, '0')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: widget.color),
               ),
             ),
           ],

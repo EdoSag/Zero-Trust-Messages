@@ -53,6 +53,17 @@
         <meta-data
             android:name="bz.zerotrust.core.SCREEN_GUARD"
             android:value="true" />
+        <!-- A conversation in a bubble (Android 11 and later, when turned on
+             in Settings): plain views, see BubbleActivity. -->
+        <activity
+            android:name=".BubbleActivity"
+            android:exported="false"
+            android:label="@string/messages_channel"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
+            android:documentLaunchMode="always"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

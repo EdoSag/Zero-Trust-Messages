@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zerotrust_messages/chat/chat_media_views.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
@@ -84,6 +85,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   PickedPicture? _picture;
   bool _picking = false;
 
+  /// A voice message is recording (sent as a picture message when done).
+  bool _recording = false;
+
   /// The SIM picked for this conversation, on a phone with more than one
   /// ([Sim.id]). Null until the user picks: the conversation's own SIM
   /// is used.
@@ -162,6 +166,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     // A picture attached but never sent isn't kept.
     final PickedPicture? left = _picture;
     if (left != null) _platform.discardPicture(left).ignore();
+    if (_recording) _platform.voiceCancel().ignore();
     _lifecycle.dispose();
     _scroll.dispose();
     _text.dispose();
@@ -338,6 +343,66 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     if (picture == null) return;
     setState(() => _picture = null);
     _platform.discardPicture(picture).ignore();
+  }
+
+  /// Starts recording a voice message. It goes out as a picture message
+  /// (MMS), which only the default Messages app can send.
+  Future<void> _record() async {
+    if (_recording || _sending || _picking || !_canSend) return;
+    final AppL10n l = context.l10n;
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) _say(l.voiceNeedsDefault);
+      return;
+    }
+    if (!await _platform.askMic() || !mounted) {
+      if (mounted) _say(l.chatMicNeeded);
+      return;
+    }
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    if (!await _platform.voiceStartMms(sim: sim?.id)) {
+      if (mounted) _say(l.chatMicNeeded);
+      return;
+    }
+    if (!mounted) {
+      _platform.voiceCancel().ignore();
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _recording = true);
+  }
+
+  /// Ends the recording: throws it away, or sends it at once.
+  Future<void> _stopRecording({required bool send}) async {
+    if (!_recording) return;
+    setState(() => _recording = false);
+    if (!send) {
+      await _platform.voiceCancel();
+      return;
+    }
+    final PickedVoice? voice = await _platform.voiceStopMms();
+    if (voice == null || !mounted) return;
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    setState(() {
+      _sending = true;
+      _before = null;
+    });
+    _tellVisible();
+    final bool ok = await _platform.sendToGroup(
+      widget.addresses,
+      '',
+      voice: voice,
+      sim: sim?.id,
+    );
+    if (!ok) _platform.discardVoice(voice).ignore();
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!ok) _say(context.l10n.couldntSendVoice);
+    if (_threadId == null) {
+      _threadId = await _platform.threadIdFor(widget.addresses);
+      if (!mounted) return;
+      _tellVisible();
+    }
+    await _load();
   }
 
   /// Sends what is in the box (with the picked picture), or else
@@ -981,7 +1046,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                 ),
               ),
             ),
-          if (_canSend)
+          if (_canSend && _recording)
+            ChatVoiceRecorder(
+              onCancel: () => _stopRecording(send: false),
+              onSend: () => _stopRecording(send: true),
+            )
+          else if (_canSend)
             MessageComposer(
               controller: _text,
               sending: _sending || _picking,
@@ -991,6 +1061,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               picture: _picture,
               onAttach: _attach,
               onRemovePicture: _removePicture,
+              onRecord: _picture == null ? _record : null,
+              recordTooltip: context.l10n.recordVoiceMessage,
               sims: sims,
               sim: _simToUse(sims),
               onPickSim: (Sim s) => setState(() => _pickedSim = s.id),
@@ -1518,6 +1590,7 @@ class MessageComposer extends StatelessWidget {
     this.onAttach,
     this.onRemovePicture,
     this.onRecord,
+    this.recordTooltip,
     this.onQuickReply,
     this.hint,
   });
@@ -1537,8 +1610,9 @@ class MessageComposer extends StatelessWidget {
   final VoidCallback? onAttach;
   final VoidCallback? onRemovePicture;
 
-  /// Starts a voice note (private chat).
+  /// Starts a voice note.
   final VoidCallback? onRecord;
+  final String? recordTooltip;
 
   /// Offers the user's quick replies.
   final VoidCallback? onQuickReply;
@@ -1628,7 +1702,7 @@ class MessageComposer extends StatelessWidget {
         if (onRecord != null)
           IconButton(
             key: const ValueKey<String>('chat-record-voice'),
-            tooltip: context.l10n.chatRecordVoice,
+            tooltip: recordTooltip ?? context.l10n.chatRecordVoice,
             onPressed: sending ? null : onRecord,
             icon: const Icon(Icons.mic_none),
           ),

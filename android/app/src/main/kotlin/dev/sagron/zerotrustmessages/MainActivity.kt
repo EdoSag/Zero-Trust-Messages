@@ -291,6 +291,7 @@ class MainActivity : FlutterFragmentActivity() {
                         offMain(result) {
                             if (Roles.isDefaultSmsApp(this)) {
                                 MessageNotifications.cancel(this, threadId)
+                                Bubbles.forget(this, threadId)
                                 SmsStore.deleteThread(this, threadId)
                             } else {
                                 false
@@ -415,6 +416,14 @@ class MainActivity : FlutterFragmentActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         result.success(if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes))
                     }
+                    "bubbles" -> result.success(
+                        mapOf("on" to Bubbles.isOn(this), "allowed" to Bubbles.allowed(this))
+                    )
+                    "setBubbles" -> {
+                        Bubbles.set(applicationContext, call.argument<Boolean>("on") == true)
+                        result.success(null)
+                    }
+                    "openBubbleSettings" -> result.success(Bubbles.openSettings(this))
                     "quickReplies" -> result.success(
                         mapOf(
                             "list" to QuickReplies.get(applicationContext),
@@ -424,6 +433,22 @@ class MainActivity : FlutterFragmentActivity() {
                     "setQuickReplies" -> {
                         QuickReplies.set(applicationContext, call.argument<List<String>>("list"))
                         result.success(null)
+                    }
+                    "voiceStartMms" -> {
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        result.success(
+                            has(Manifest.permission.RECORD_AUDIO) &&
+                                Roles.isDefaultSmsApp(this) &&
+                                VoiceNotes.start(applicationContext, MmsOutgoing.voiceLimit(this, sim))
+                        )
+                    }
+                    "voiceStopMms" -> offMain(result) { VoiceNotes.stopForMms(applicationContext) }
+                    "playMmsSound" -> {
+                        val part = (call.argument<Number>("part") ?: 0).toLong()
+                        offMain(result) {
+                            val bytes = MmsStore.sound(applicationContext, part)
+                            if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes)
+                        }
                     }
                     "voiceStopPlaying" -> {
                         VoiceNotes.stopPlaying()
@@ -499,6 +524,8 @@ class MainActivity : FlutterFragmentActivity() {
                         val keys = call.argument<List<String>>("keys") ?: emptyList()
                         offMain(result) {
                             PrivateTexts.setNumbers(applicationContext, owner, keys)
+                            // A conversation made private keeps no shortcut with its name.
+                            Bubbles.forgetPrivate(applicationContext)
                             true
                         }
                     }

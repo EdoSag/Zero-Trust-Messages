@@ -490,6 +490,24 @@ Texting (SMS), nothing else yet.
   out. Kept in the app's own preferences on the phone (not in the
   account), up to 10; until changed, five usual ones in the app's
   language. No suggestions are made from what people write.
+- **Voice messages by MMS** (`VoiceNotes.kt`, `MmsOutgoing.kt`): the
+  microphone next to the box records a voice message (AMR, the format
+  phones play from a picture message), cut off at the size the network
+  takes (about 3 minutes at the usual 300 KB), and sends it as a picture
+  message at once; only the default Messages app can. A sound in a
+  picture message plays in its bubble with a tap; one the phone can't
+  play opens in another app.
+- **Bubbles** (`Bubbles.kt`, `BubbleActivity.kt`; Android 11 and later,
+  off until turned on in Settings): a text's notification also gets a
+  bubble that floats over other apps, showing the conversation's newest
+  40 messages and a box to answer, as the notification does (Reply).
+  The bubble is plain Android views, not a second copy of the app, so
+  private chat and the backup never run twice; "Open" goes to the full
+  conversation behind the app's lock. Android needs a conversation
+  shortcut for a bubble, which lists the person among the app's
+  shortcuts: turning bubbles off removes them all, and a conversation
+  made private or deleted loses its own. Private conversations never
+  bubble (their notifications name nobody).
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet

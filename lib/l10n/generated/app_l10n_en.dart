@@ -236,6 +236,27 @@ class AppL10nEn extends AppL10n {
       'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.';
 
   @override
+  String get bubbles => 'Bubbles';
+
+  @override
+  String get bubblesBody =>
+      'Shows a new text as a floating bubble you can open over other apps, and answer there. Android also lists the people you text among ZT Messages\' shortcuts.';
+
+  @override
+  String get bubblesBlocked =>
+      'Android doesn\'t let ZT Messages show bubbles yet.';
+
+  @override
+  String get bubblesSelected =>
+      'Android shows bubbles only for the conversations you pick.';
+
+  @override
+  String get bubblesAllow => 'Allow';
+
+  @override
+  String get bubbleOpen => 'Open';
+
+  @override
   String get more => 'More';
 
   @override
@@ -337,6 +358,23 @@ class AppL10nEn extends AppL10n {
   @override
   String get couldntSendPicture =>
       'Couldn\'t send the picture. Check that mobile data is on, then try again.';
+
+  @override
+  String get voiceNeedsDefault =>
+      'To send a voice message, make ZT Messages your default Messages app.';
+
+  @override
+  String get couldntSendVoice =>
+      'Couldn\'t send the voice message. Check that mobile data is on, then try again.';
+
+  @override
+  String get recordVoiceMessage => 'Record a voice message';
+
+  @override
+  String get playSound => 'Play';
+
+  @override
+  String get stopSound => 'Stop';
 
   @override
   String get download => 'Download';
