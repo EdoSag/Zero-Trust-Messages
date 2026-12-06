@@ -1242,7 +1242,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatFindNumberIntro =>
-      'הקלידו את המספר. תמצאו אותם רק אם הפעילו \"לאפשר למצוא אותי לפי המספר\"; אם לא, שלחו להם את ההזמנה שלכם. עד 200 חיפושים ביום.';
+      'הקלידו את המספר. תמצאו אותם רק אם הפעילו \"לאפשר למצוא אותי לפי המספר\"; אם לא, שלחו להם את ההזמנה שלכם. עד 200 חיפושים ביום, יחד עם \"מציאת אנשי הקשר שלי ב־ZT\".';
 
   @override
   String get chatFindNumberGo => 'חיפוש';
@@ -1410,4 +1410,39 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatPushOff => 'בלי';
+
+  @override
+  String get chatFindContacts => 'מציאת אנשי הקשר שלי ב־ZT';
+
+  @override
+  String get chatFindContactsBody =>
+      'בדיקה אילו מספרים ב־ZT Contacts שייכים לאנשים בצ\'אט פרטי שמאפשרים למצוא אותם לפי המספר. המספרים נשלחים לשרת מגובבים. השרת לא שומר רשימה שלהם, אבל יכול לגלות מספר מהגיבוב שלו. עד 150 מספרים ביום.';
+
+  @override
+  String get chatContactsTitle => 'אנשי הקשר שלכם בצ\'אט פרטי';
+
+  @override
+  String get chatContactsHint => 'אנשים מ־ZT Contacts שאפשר לכתוב להם כאן';
+
+  @override
+  String get chatContactsOff =>
+      '\"מציאת אנשי הקשר שלי ב־ZT\" כבוי. הפעילו אותו כדי לראות לאילו מאנשי הקשר שלכם אפשר לכתוב בצ\'אט פרטי.';
+
+  @override
+  String get chatContactsTurnOn => 'הפעלה';
+
+  @override
+  String get chatContactsNone =>
+      'עדיין אי אפשר למצוא אף אחד מאנשי הקשר שלכם. המספרים שלהם נבדקים שוב אחרי שבוע.';
+
+  @override
+  String chatContactsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'עוד $count מספרים ייבדקו בימים הקרובים.',
+      one: 'עוד מספר אחד ייבדק בימים הקרובים.',
+    );
+    return '$_temp0';
+  }
 }

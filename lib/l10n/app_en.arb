@@ -592,7 +592,7 @@
   "chatFindMeLimits": "What this means: Zero Trust keeps a scrambled form of your number (a keyed hash), never the number itself. Phone numbers are few, so anyone who also got our secret key could work the number back out; it guards against a stolen copy of the table, not against us. Twilio, the company that texts the code, sees your number when it sends it. Anyone who has your number can see that you use private chat. Codes go to Israeli numbers only for now, at most 3 a day. Stopping deletes the scrambled number at once.",
   "chatFindNumber": "Find by phone number",
   "chatFindNumberHint": "For people who let others find them by number",
-  "chatFindNumberIntro": "Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.",
+  "chatFindNumberIntro": "Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day, together with Find my ZT Contacts.",
   "chatFindNumberGo": "Find",
   "chatFindNumberNone": "Nobody with that number lets others find them yet. Send them your invite instead.",
   "chatFindNotSetUp": "Finding people by number isn't set up on the server yet.",
@@ -646,5 +646,14 @@
   "chatPushUsing": "Using {name}. The server sends it an empty push when a message waits.",
   "@chatPushUsing": {"placeholders": {"name": {"type": "String"}}},
   "chatPushPick": "Tap to choose your UnifiedPush app.",
-  "chatPushOff": "Don't use one"
+  "chatPushOff": "Don't use one",
+  "chatFindContacts": "Find my ZT Contacts",
+  "chatFindContactsBody": "Check which numbers in ZT Contacts belong to people on private chat who let others find them by number. Numbers go to the server hashed. It keeps no list of them, but it could work a number out from its hash. Up to 150 numbers a day.",
+  "chatContactsTitle": "Your contacts on private chat",
+  "chatContactsHint": "People in ZT Contacts you can write to here",
+  "chatContactsOff": "Find my ZT Contacts is off. Turn it on to see which of your contacts you can write to in private chat.",
+  "chatContactsTurnOn": "Turn on",
+  "chatContactsNone": "None of your contacts can be found yet. Their numbers are checked again after a week.",
+  "chatContactsLeft": "{count, plural, =1{1 more number will be checked in the next days.} other{{count} more numbers will be checked in the next days.}}",
+  "@chatContactsLeft": {"placeholders": {"count": {"type": "int"}}}
 }

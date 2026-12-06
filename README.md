@@ -377,6 +377,20 @@ Texting (SMS), nothing else yet.
   `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`,
   `TWILIO_VERIFY_SERVICE_SID` and `CHAT_NUMBER_PEPPER` (a long random
   string, never changed). Until then both screens say it isn't set up.
+- **Find my ZT Contacts** (opt-in, off by default; `ChatService.matchContacts`,
+  `lib/chat/chat_contacts_page.dart`). With it on, the numbers in ZT
+  Contacts are looked up the same way as "Find by phone number" (SHA-256
+  sent, the server adds its secret), in batches of 50 and at most 150 a
+  day, leaving room in the server's 200 for typed lookups. A number is
+  looked up again after a week. What was found is kept in the
+  account's `chat-contact-matches` item, so the account's phones share
+  the day's lookups. "Your contacts on private chat" under New chat
+  lists them; a tap starts the chat with the contact's name.
+- **"Message securely" from ZT Contacts**: ZT Contacts sends the intent
+  `dev.sagron.zerotrustmessages.CHAT_NUMBER` with the extra `number`.
+  The app opens "Find by phone number" with the number filled in and
+  looks it up at once (no lookup when Find my ZT Contacts already found
+  it), then opens the chat. Nothing is sent without the user.
 - **Receipts, typing, reactions, replies, editing and deleting** in
   private chats (`lib/chat/chat_content.dart`, `chat_service.dart`).
   Each is a small sealed note, marked as "not a message", so a version

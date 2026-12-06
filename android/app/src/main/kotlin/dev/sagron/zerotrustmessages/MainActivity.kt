@@ -111,6 +111,14 @@ class MainActivity : FlutterFragmentActivity() {
             pendingThread = mapOf("threadId" to -1L, "address" to "", "chat" to true)
             return true
         }
+        if (intent.action == ACTION_CHAT_NUMBER) {
+            // "Message securely" in ZT Contacts: private chat with this
+            // number (looked up, or the chat found before).
+            val number = intent.getStringExtra(EXTRA_NUMBER)?.trim()?.take(40)
+            if (number.isNullOrEmpty()) return false
+            pendingThread = mapOf("threadId" to -1L, "address" to number, "chatNumber" to true)
+            return true
+        }
         if (intent.action == ACTION_OPEN_PRIVATE) {
             // The notification of a private conversation says nothing of
             // who wrote: the app opens the private conversations.
@@ -732,6 +740,9 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
         const val ACTION_OPEN_PRIVATE = "dev.sagron.zerotrustmessages.OPEN_PRIVATE"
         const val ACTION_OPEN_CHATS = "dev.sagron.zerotrustmessages.OPEN_CHATS"
+        /** From ZT Contacts: private chat with [EXTRA_NUMBER]. */
+        const val ACTION_CHAT_NUMBER = "dev.sagron.zerotrustmessages.CHAT_NUMBER"
+        const val EXTRA_NUMBER = "number"
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
         private const val REQUEST_PICTURE = 4203

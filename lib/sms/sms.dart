@@ -638,7 +638,11 @@ class ThreadRequest {
     required this.address,
     this.private = false,
     this.chat = false,
+    this.chatNumber = false,
   });
+
+  /// From ZT Contacts' "Message securely": private chat with [address].
+  final bool chatNumber;
 
   /// From the notification of a private conversation, which names
   /// nobody: the private conversations open.
@@ -1321,6 +1325,7 @@ class SmsPlatform {
       address: (m['address'] as String?) ?? '',
       private: m['private'] == true,
       chat: m['chat'] == true,
+      chatNumber: m['chatNumber'] == true,
     );
   }
 }

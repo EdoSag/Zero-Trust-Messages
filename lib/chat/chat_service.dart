@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
+import 'package:zerotrust_messages/contacts/contact.dart';
+import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 
 import 'chat_content.dart';
@@ -171,6 +173,51 @@ final Provider<Future<void> Function()> chatNotifyProvider =
       (Ref ref) =>
           () => ref.read(smsPlatformProvider).notifyChat(),
     );
+
+/// What "Find my ZT Contacts" found: number (E.164) to account, and how
+/// many numbers are still to be looked up on the next days.
+@immutable
+class ChatContactsFound {
+  const ChatContactsFound({
+    this.found = const <String, String>{},
+    this.left = 0,
+  });
+
+  final Map<String, String> found;
+  final int left;
+}
+
+/// The ZT Contacts who can be written to in private chat, while "Find my
+/// ZT Contacts" is on: each contact with the number that found them.
+final chatContactMatchesProvider =
+    FutureProvider.autoDispose<
+      ({List<(Contact, String, String)> people, int left})?
+    >((Ref ref) async {
+      final bool running = ref.watch(
+        chatServiceProvider.select((ChatServiceState s) => s.running),
+      );
+      final ChatSettings settings = await ref.watch(
+        chatSettingsProvider.future,
+      );
+      if (!running || !settings.findContacts) return null;
+      final List<Contact> contacts = await ref.watch(contactsProvider.future);
+      final ChatContactsFound got = await ref
+          .read(chatServiceProvider.notifier)
+          .matchContacts(contacts);
+      final List<(Contact, String, String)> people =
+          <(Contact, String, String)>[];
+      final Set<String> seen = <String>{};
+      for (final Contact c in contacts) {
+        for (final String p in c.phones) {
+          final String? n = chatE164(p);
+          final String? user = n == null ? null : got.found[n];
+          if (n != null && user != null && seen.add('${c.id}/$user')) {
+            people.add((c, n, user));
+          }
+        }
+      }
+      return (people: people, left: got.left);
+    });
 
 /// Takes the private chat notification down.
 final Provider<Future<void> Function()> chatUnnotifyProvider =
@@ -1087,6 +1134,119 @@ class ChatService extends Notifier<ChatServiceState> {
     // The messenger may still hold their old key: it fetches anew.
     _messenger?.forget(peer);
     _bump();
+  }
+
+  /// How many ZT Contacts numbers may be looked up a day (the server
+  /// allows 200 lookups; the rest stay for typing a number).
+  static const int contactLookupsADay = 150;
+
+  /// A number is looked up again after this long.
+  static const Duration contactRecheck = Duration(days: 7);
+
+  Future<ChatContactsFound>? _matching;
+
+  /// The numbers of [contacts] (E.164) that belong to someone on private
+  /// chat, and whose: looked up, hashed, in batches, within the day's
+  /// share of lookups, only while "Find my ZT Contacts" is on. Numbers
+  /// looked up in the last week aren't looked up again.
+  Future<ChatContactsFound> matchContacts(Iterable<Contact> contacts) {
+    final Future<ChatContactsFound>? running = _matching;
+    if (running != null) return running;
+    final Future<ChatContactsFound> run = _matchContacts(
+      contacts,
+    ).whenComplete(() => _matching = null);
+    _matching = run;
+    return run;
+  }
+
+  Future<ChatContactsFound> _matchContacts(Iterable<Contact> contacts) async {
+    final ChatHistory? history = _history;
+    final String? me = _relay.userId;
+    if (history == null || me == null) return const ChatContactsFound();
+    if (!(await history.settings()).findContacts) {
+      return const ChatContactsFound();
+    }
+    final Set<String> numbers = <String>{
+      for (final Contact c in contacts)
+        for (final String p in c.phones) ?chatE164(p),
+    };
+    final ChatContactMatches had = await history.matches();
+    final DateTime now = _now.toUtc();
+    final String today = now.toIso8601String().substring(0, 10);
+    int used = had.day == today ? had.used : 0;
+    final Map<String, String> found = Map<String, String>.of(had.found);
+    final Map<String, int> checked = Map<String, int>.of(had.checked);
+    final int stale = now.subtract(contactRecheck).millisecondsSinceEpoch;
+    final List<String> due = <String>[
+      for (final String n in numbers)
+        if ((checked[n] ?? 0) < stale) n,
+    ]..sort();
+    final int room = max(0, contactLookupsADay - used);
+    final List<String> ask = due.take(room).toList();
+    bool changed = false;
+    for (int i = 0; i < ask.length; i += 50) {
+      final List<String> part = ask.sublist(i, min(i + 50, ask.length));
+      final Map<String, String> got;
+      try {
+        got = await ref.read(chatFinderProvider).lookup(part);
+      } on ChatFindException {
+        break;
+      }
+      used += part.length;
+      changed = true;
+      for (final String n in part) {
+        checked[n] = now.millisecondsSinceEpoch;
+        final String? user = got[n];
+        if (user == null || user == me) {
+          found.remove(n);
+        } else {
+          found[n] = user;
+        }
+      }
+    }
+    if (changed && identical(history, _history)) {
+      await history.saveMatches(
+        ChatContactMatches(
+          found: found,
+          checked: checked,
+          day: today,
+          used: used,
+        ),
+      );
+    }
+    final int stillStale = now.subtract(contactRecheck).millisecondsSinceEpoch;
+    return ChatContactsFound(
+      found: <String, String>{
+        for (final String n in numbers)
+          if (found[n] != null) n: found[n]!,
+      },
+      left: <String>[
+        for (final String n in numbers)
+          if ((checked[n] ?? 0) < stillStale) n,
+      ].length,
+    );
+  }
+
+  /// Who [e164] belongs to, as an earlier ZT Contacts lookup found it
+  /// (no lookup now). Null when it wasn't found, or not looked up.
+  Future<String?> knownNumber(String e164) async {
+    final ChatHistory? history = _history;
+    if (history == null) return null;
+    return (await history.matches()).found[e164];
+  }
+
+  /// Starts a chat with [user], found through ZT Contacts: called [name]
+  /// unless they have a name here already.
+  Future<ChatPeer?> meet(String user, {String? name}) async {
+    final ChatHistory? history = _history;
+    if (history == null || user == _relay.userId) return null;
+    final ChatPeer had = await history.peer(user) ?? ChatPeer(userId: user);
+    final ChatPeer peer = had.name != null
+        ? had
+        : had.copyWith(name: ChatInviteLink.cleanName(name));
+    await history.savePeer(peer);
+    _bump();
+    return peer;
   }
 
   /// What [peer] is called here; null clears it.

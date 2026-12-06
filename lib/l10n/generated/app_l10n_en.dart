@@ -1260,7 +1260,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatFindNumberIntro =>
-      'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.';
+      'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day, together with Find my ZT Contacts.';
 
   @override
   String get chatFindNumberGo => 'Find';
@@ -1433,4 +1433,39 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatPushOff => 'Don\'t use one';
+
+  @override
+  String get chatFindContacts => 'Find my ZT Contacts';
+
+  @override
+  String get chatFindContactsBody =>
+      'Check which numbers in ZT Contacts belong to people on private chat who let others find them by number. Numbers go to the server hashed. It keeps no list of them, but it could work a number out from its hash. Up to 150 numbers a day.';
+
+  @override
+  String get chatContactsTitle => 'Your contacts on private chat';
+
+  @override
+  String get chatContactsHint => 'People in ZT Contacts you can write to here';
+
+  @override
+  String get chatContactsOff =>
+      'Find my ZT Contacts is off. Turn it on to see which of your contacts you can write to in private chat.';
+
+  @override
+  String get chatContactsTurnOn => 'Turn on';
+
+  @override
+  String get chatContactsNone =>
+      'None of your contacts can be found yet. Their numbers are checked again after a week.';
+
+  @override
+  String chatContactsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more numbers will be checked in the next days.',
+      one: '1 more number will be checked in the next days.',
+    );
+    return '$_temp0';
+  }
 }

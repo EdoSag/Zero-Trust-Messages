@@ -99,6 +99,12 @@
                 <data android:scheme="mms"/>
                 <data android:scheme="mmsto"/>
             </intent-filter>
+            <!-- "Message securely" in ZT Contacts: private chat with a number
+                 (extra "number"). Nothing is sent without the user. -->
+            <intent-filter>
+                <action android:name="dev.sagron.zerotrustmessages.CHAT_NUMBER"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
             <!-- Share text from any app into a new message. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
