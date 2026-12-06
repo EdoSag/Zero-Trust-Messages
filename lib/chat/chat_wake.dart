@@ -143,6 +143,9 @@ class ChatWake {
     await _phone.wakeSeen();
   }
 
+  /// The app was opened: the next waiting message notifies again.
+  Future<void> seen() => _phone.wakeSeen();
+
   /// The user turns the checks on again.
   Future<void> turnOn(int device) async {
     await _phone.wakeStop(userOff: false);

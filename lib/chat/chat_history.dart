@@ -511,6 +511,9 @@ class ChatHistory {
     return item.json;
   }
 
+  /// Any item of private chat by its id, null when it isn't there.
+  Future<Map<String, Object?>?> item(String itemId) => _json(itemId);
+
   /// Keeps [message] unless it is there already. False when it was.
   /// A message deleted here ("Delete for me") stays deleted: one the relay
   /// brings again doesn't come back.
