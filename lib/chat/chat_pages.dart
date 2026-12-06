@@ -102,11 +102,22 @@ class PrivateChatsRow extends ConsumerWidget {
 }
 
 /// The private conversations.
-class ChatListPage extends ConsumerWidget {
+class ChatListPage extends ConsumerStatefulWidget {
   const ChatListPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatListPage> createState() => _ChatListPageState();
+}
+
+class _ChatListPageState extends ConsumerState<ChatListPage> {
+  @override
+  void initState() {
+    super.initState();
+    ref.read(chatServiceProvider.notifier).seen();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AppL10n l = context.l10n;
     final bool running = ref.watch(
       chatServiceProvider.select((ChatServiceState s) => s.running),
@@ -283,14 +294,19 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
 
   ChatService get _service => ref.read(chatServiceProvider.notifier);
 
+  late final ChatService _chat = ref.read(chatServiceProvider.notifier);
+
   @override
   void initState() {
     super.initState();
     _text.addListener(_typed);
+    _chat.viewing(widget.peer);
+    _chat.seen();
   }
 
   @override
   void dispose() {
+    _chat.viewing(null);
     _text.removeListener(_typed);
     _text.dispose();
     super.dispose();

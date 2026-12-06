@@ -105,6 +105,12 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return true
         }
+        if (intent.action == ACTION_OPEN_CHATS) {
+            // A private chat message: its notification names nobody, so
+            // the private chats open.
+            pendingThread = mapOf("threadId" to -1L, "address" to "", "chat" to true)
+            return true
+        }
         if (intent.action == ACTION_OPEN_PRIVATE) {
             // The notification of a private conversation says nothing of
             // who wrote: the app opens the private conversations.
@@ -466,6 +472,14 @@ class MainActivity : FlutterFragmentActivity() {
                         val ids = (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }
                         offMain(result) { PrivateTexts.delete(applicationContext, ids) }
                     }
+                    "notifyChat" -> {
+                        MessageNotifications.showChat(this)
+                        result.success(null)
+                    }
+                    "cancelChatNotification" -> {
+                        MessageNotifications.cancelChat(this)
+                        result.success(null)
+                    }
                     "setPrivateVisible" -> {
                         val on = call.argument<Boolean>("on") ?: false
                         MessageNotifications.privateVisible = on
@@ -683,6 +697,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
         const val ACTION_OPEN_PRIVATE = "dev.sagron.zerotrustmessages.OPEN_PRIVATE"
+        const val ACTION_OPEN_CHATS = "dev.sagron.zerotrustmessages.OPEN_CHATS"
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
         private const val REQUEST_PICTURE = 4203

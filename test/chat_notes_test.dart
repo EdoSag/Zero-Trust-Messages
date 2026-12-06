@@ -51,6 +51,7 @@ Future<ChatMessage> _only(ChatPhone phone, String peer) async =>
 
 void main() {
   setUp(() => chatTestNow = DateTime.utc(2026, 12, 6, 9));
+  _notifications();
 
   group('receipts', () {
     test('a message shows delivered once it arrived, and read once looked '
@@ -300,5 +301,47 @@ void main() {
     expect(e.target, isNotNull);
     expect(e.to, _bob);
     expect(e.body, 'new');
+  });
+}
+
+void _notifications() {
+  group('notifications', () {
+    test('a message notifies, unless its conversation is on the screen; '
+        'notes never do', () async {
+      final (_, ChatPhone alice, ChatPhone bob) = await _two();
+      await alice.service.send(_bob, 'one');
+      await bob.fetch();
+      expect(bob.parts.notified.value, 1);
+
+      // Bob looks at the conversation with Alice.
+      bob.parts.onScreen = true;
+      bob.service.viewing(_alice);
+      chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+      await alice.service.send(_bob, 'two');
+      await bob.fetch();
+      expect(bob.parts.notified.value, 1);
+
+      // The app goes off the screen, still on that conversation.
+      bob.parts.onScreen = false;
+      chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+      await alice.service.send(_bob, 'three');
+      await bob.fetch();
+      expect(bob.parts.notified.value, 2);
+
+      // A reaction, a receipt or "typing" says nothing.
+      bob.service.viewing(null);
+      await alice.service.react(
+        (await alice.history.messages(_bob)).first,
+        '👍',
+      );
+      await alice.service.typing(_bob);
+      await bob.fetch();
+      expect(bob.parts.notified.value, 2);
+      // Nor does a copy of one's own message.
+      await bob.service.send(_alice, 'mine');
+      expect(bob.parts.notified.value, 2);
+      await alice.fetch();
+      expect(alice.parts.notified.value, 1);
+    });
   });
 }

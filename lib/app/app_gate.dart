@@ -6,6 +6,7 @@ import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
 import 'package:zerotrust_messages/contacts/contact.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
@@ -253,6 +254,12 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
     if (request == null || !mounted) return;
     final NavigatorState navigator = Navigator.of(context);
     navigator.popUntil((Route<dynamic> r) => r.isFirst);
+    if (request.chat) {
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const ChatListPage()),
+      );
+      return;
+    }
     if (request.private) {
       // Its notification named nobody: the private conversations open.
       await navigator.push(
