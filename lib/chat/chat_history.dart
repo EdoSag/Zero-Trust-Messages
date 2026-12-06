@@ -16,6 +16,23 @@ enum ChatStatus {
 
   /// It came from the other person.
   received,
+
+  /// It reached one of the other person's phones.
+  delivered,
+
+  /// The other person read it (only when both share read receipts).
+  read;
+
+  /// How far a message of this account's got: a receipt only moves it on.
+  int get reach => switch (this) {
+    ChatStatus.sent => 1,
+    ChatStatus.delivered => 2,
+    ChatStatus.read => 3,
+    _ => 0,
+  };
+
+  /// The other side took it (sent, delivered or read).
+  bool get went => reach > 0;
 }
 
 /// One private message, as the account's items keep it.
@@ -34,6 +51,9 @@ class ChatMessage {
     this.fromDevice,
     this.problem,
     this.keyChanged = false,
+    this.reactions = const <String, String>{},
+    this.edited,
+    this.gone = false,
   });
 
   /// The other person's account.
@@ -67,6 +87,15 @@ class ChatMessage {
   /// It came from an account key other than the one seen first.
   final bool keyChanged;
 
+  /// Who reacted (their account) with what.
+  final Map<String, String> reactions;
+
+  /// When its writer last changed it, by the writer's clock.
+  final DateTime? edited;
+
+  /// Its writer deleted it for everyone: only a note that it was there.
+  final bool gone;
+
   bool get known => kind == 'text';
 
   String get itemId => ChatHistory.messageId(peer, id, mine: mine);
@@ -84,6 +113,58 @@ class ChatMessage {
     fromDevice: fromDevice,
     problem: status == ChatStatus.failed ? problem : null,
     keyChanged: keyChanged,
+    reactions: reactions,
+    edited: edited,
+    gone: gone,
+  );
+
+  /// With [user]'s reaction set to [emoji] (empty takes it away).
+  ChatMessage withReaction(String user, String emoji) => _with(
+    reactions: <String, String>{
+      for (final MapEntry<String, String> e in reactions.entries)
+        if (e.key != user) e.key: e.value,
+      if (emoji.isNotEmpty) user: emoji,
+    },
+  );
+
+  /// Changed by its writer to say [text].
+  ChatMessage withEdit(String text, DateTime when) =>
+      _with(body: text, edited: when);
+
+  /// Deleted for everyone by its writer.
+  ChatMessage withGone() => ChatMessage(
+    peer: peer,
+    id: id,
+    mine: mine,
+    at: at,
+    order: order,
+    status: status,
+    kind: kind,
+    fromDevice: fromDevice,
+    keyChanged: keyChanged,
+    gone: true,
+  );
+
+  ChatMessage _with({
+    String? body,
+    DateTime? edited,
+    Map<String, String>? reactions,
+  }) => ChatMessage(
+    peer: peer,
+    id: id,
+    mine: mine,
+    at: at,
+    order: order,
+    status: status,
+    kind: kind,
+    body: body ?? this.body,
+    replyTo: replyTo,
+    fromDevice: fromDevice,
+    problem: problem,
+    keyChanged: keyChanged,
+    reactions: reactions ?? this.reactions,
+    edited: edited ?? this.edited,
+    gone: gone,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -100,6 +181,9 @@ class ChatMessage {
     'device': ?fromDevice,
     'problem': ?problem,
     if (keyChanged) 'keyChanged': true,
+    if (reactions.isNotEmpty) 'reactions': reactions,
+    if (edited != null) 'edited': edited!.millisecondsSinceEpoch,
+    if (gone) 'gone': true,
   };
 
   static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(
@@ -122,6 +206,8 @@ class ChatMessage {
     final Object? reply = json['reply'];
     final Object? device = json['device'];
     final Object? problem = json['problem'];
+    final Object? reactions = json['reactions'];
+    final Object? edited = json['edited'];
     return ChatMessage(
       peer: peer,
       id: id,
@@ -135,8 +221,45 @@ class ChatMessage {
       fromDevice: device is num ? device.toInt() : null,
       problem: problem is String ? problem : null,
       keyChanged: json['keyChanged'] == true,
+      reactions: <String, String>{
+        if (reactions is Map)
+          for (final MapEntry<Object?, Object?> e in reactions.entries)
+            if (e.key is String && e.value is String)
+              e.key! as String: e.value! as String,
+      },
+      edited: edited is num ? _time(edited) : null,
+      gone: json['gone'] == true,
     );
   }
+}
+
+/// How private chat behaves for the account (on all its phones).
+@immutable
+class ChatSettings {
+  const ChatSettings({this.readReceipts = true, this.typing = true});
+
+  /// Tell people when their messages were read, and see when they read
+  /// one's own (only when both have it on).
+  final bool readReceipts;
+
+  /// Show people when one is writing, and see when they are.
+  final bool typing;
+
+  ChatSettings copyWith({bool? readReceipts, bool? typing}) => ChatSettings(
+    readReceipts: readReceipts ?? this.readReceipts,
+    typing: typing ?? this.typing,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.settingsKind,
+    'readReceipts': readReceipts,
+    'typing': typing,
+  };
+
+  static ChatSettings fromJson(Map<String, Object?>? json) => ChatSettings(
+    readReceipts: json?['readReceipts'] != false,
+    typing: json?['typing'] != false,
+  );
 }
 
 /// What the account keeps about one person it chats with.
@@ -252,6 +375,8 @@ class ChatHistory {
 
   static const String messageKind = 'chat-message';
   static const String peerKind = 'chat-peer';
+  static const String settingsKind = 'chat-settings';
+  static const String settingsId = 'chat-settings';
 
   static String messageId(String peer, String id, {required bool mine}) =>
       'chat-m-$peer-${mine ? 'o' : 'i'}-$id';
@@ -277,6 +402,15 @@ class ChatHistory {
   /// Writes [message] over what is there.
   Future<void> put(ChatMessage message) =>
       engine.save(message.itemId, message.toJson());
+
+  /// Takes [message] away on this account's phones only.
+  Future<void> remove(ChatMessage message) => engine.delete(message.itemId);
+
+  Future<ChatSettings> settings() async =>
+      ChatSettings.fromJson(await _json(settingsId));
+
+  Future<void> saveSettings(ChatSettings settings) =>
+      engine.save(settingsId, settings.toJson());
 
   Future<List<ChatMessage>> _all() async => <ChatMessage>[
     for (final LocalItem item in await store.all())

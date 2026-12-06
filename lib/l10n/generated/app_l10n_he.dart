@@ -1269,4 +1269,76 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatFindFailed => 'לא הצלחנו להגיע לשרת. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatReply => 'השב';
+
+  @override
+  String get chatEdit => 'עריכה';
+
+  @override
+  String get chatEditing => 'עריכת הודעה';
+
+  @override
+  String get chatEdited => 'נערכה';
+
+  @override
+  String get chatDeleteForEveryone => 'מחיקה אצל כולם';
+
+  @override
+  String get chatDeleteForMe => 'מחיקה אצלי';
+
+  @override
+  String get chatDeleteEveryoneTitle => 'למחוק אצל כולם?';
+
+  @override
+  String get chatDeleteEveryoneBody =>
+      'ההודעה תימחק גם מהטלפונים שלהם. הם יראו שהודעה נמחקה.';
+
+  @override
+  String get chatDeleteMeTitle => 'למחוק אצלך?';
+
+  @override
+  String get chatDeleteMeBody =>
+      'ההודעה תימחק רק מהטלפונים שלך. אצלם היא נשארת.';
+
+  @override
+  String get chatDeleted => 'ההודעה נמחקה';
+
+  @override
+  String get chatTyping => 'מקלידים…';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'תשובה ל־$name';
+  }
+
+  @override
+  String get chatYouName => 'את/ה';
+
+  @override
+  String get chatChangeFailed => 'לא הצלחנו לשלוח. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatTickSent => 'נשלחה';
+
+  @override
+  String get chatTickDelivered => 'נמסרה';
+
+  @override
+  String get chatTickRead => 'נקראה';
+
+  @override
+  String get chatReadReceipts => 'אישורי קריאה';
+
+  @override
+  String get chatReadReceiptsBody =>
+      'אנשים יראו מתי קראתם את ההודעות שלהם. כשזה כבוי, גם אתם לא תראו מתי הם קראו את שלכם.';
+
+  @override
+  String get chatTypingSetting => 'חיווי הקלדה';
+
+  @override
+  String get chatTypingSettingBody =>
+      'אנשים יראו מתי אתם כותבים להם. כשזה כבוי, גם אתם לא תראו מתי הם כותבים.';
 }

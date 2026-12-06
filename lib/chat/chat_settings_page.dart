@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
+import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_service.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
 /// The Settings row that opens [ChatSettingsPage]. Nothing where private
@@ -107,6 +109,7 @@ class ChatSettingsPage extends ConsumerWidget {
               key: const ValueKey<String>('chat-listed'),
             ),
           if (chat.on && chat.listed) const ChatFindMeTile(),
+          if (chat.on && chat.listed) const _ChatPrivacySwitches(),
           if (chat.on && !chat.listed && !chat.busy)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -131,6 +134,45 @@ class ChatSettingsPage extends ConsumerWidget {
           note(l.chatWhatServerKeeps),
         ],
       ),
+    );
+  }
+}
+
+/// Read receipts and "typing", for the whole account.
+class _ChatPrivacySwitches extends ConsumerWidget {
+  const _ChatPrivacySwitches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppL10n l = context.l10n;
+    final bool running = ref.watch(
+      chatServiceProvider.select((ChatServiceState s) => s.running),
+    );
+    final ChatSettings? settings = ref.watch(chatSettingsProvider).value;
+    if (!running || settings == null) return const SizedBox.shrink();
+    final ChatService service = ref.read(chatServiceProvider.notifier);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SwitchListTile(
+          key: const ValueKey<String>('chat-read-receipts'),
+          secondary: const Icon(Icons.done_all),
+          title: Text(l.chatReadReceipts),
+          subtitle: Text(l.chatReadReceiptsBody),
+          value: settings.readReceipts,
+          onChanged: (bool on) =>
+              service.saveSettings(settings.copyWith(readReceipts: on)),
+        ),
+        SwitchListTile(
+          key: const ValueKey<String>('chat-typing-setting'),
+          secondary: const Icon(Icons.keyboard_outlined),
+          title: Text(l.chatTypingSetting),
+          subtitle: Text(l.chatTypingSettingBody),
+          value: settings.typing,
+          onChanged: (bool on) =>
+              service.saveSettings(settings.copyWith(typing: on)),
+        ),
+      ],
     );
   }
 }
