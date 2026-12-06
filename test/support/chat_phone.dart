@@ -90,6 +90,9 @@ class ChatPhoneParts {
   /// How many times a private message notification was shown.
   final ValueNotifier<int> notified = ValueNotifier<int>(0);
 
+  /// How often the notification was taken down.
+  int unnotified = 0;
+
   /// Whether the app counts as on the screen.
   bool onScreen = false;
 
@@ -104,6 +107,7 @@ class ChatPhoneParts {
     chatClockProvider.overrideWithValue(() => chatTestNow),
     chatSyncDelayProvider.overrideWithValue(Duration.zero),
     chatNotifyProvider.overrideWithValue(() async => notified.value++),
+    chatUnnotifyProvider.overrideWithValue(() async => unnotified++),
     chatOnScreenProvider.overrideWithValue(() => onScreen),
     backupVaultProvider.overrideWith(
       (Ref ref) async => (

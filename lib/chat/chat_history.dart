@@ -399,8 +399,10 @@ class ChatHistory {
   }
 
   /// Keeps [message] unless it is there already. False when it was.
+  /// A message deleted here ("Delete for me") stays deleted: one the relay
+  /// brings again doesn't come back.
   Future<bool> add(ChatMessage message) async {
-    if (await _json(message.itemId) != null) return false;
+    if (await store.get(message.itemId) != null) return false;
     await engine.save(message.itemId, message.toJson());
     return true;
   }

@@ -244,7 +244,9 @@ class _MessagesHomeState extends ConsumerState<_MessagesHome>
       ref.invalidate(defaultSmsAppProvider);
       _platform.changes.value++;
       // Private messages that waited while the app was away.
-      ref.read(chatServiceProvider.notifier).fetch().ignore();
+      final ChatService chat = ref.read(chatServiceProvider.notifier);
+      chat.fetch().ignore();
+      chat.resumed();
     }
   }
 

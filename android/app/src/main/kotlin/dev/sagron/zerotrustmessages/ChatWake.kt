@@ -24,7 +24,10 @@ import java.net.URL
  *   the server sends an empty push when something is put on the relay
  *   for this phone, and the same notification shows at once.
  *
- * The notification is shown once until the app is opened again.
+ * The notification is shown once until the app is opened again. A
+ * receipt, "typing" and other notes are sent "quiet": they don't count
+ * here. A new push address is handed to the server at once, with the
+ * secret, even while the app is closed.
  */
 object ChatWake {
     private const val PREFS = "zt_messages_chat_wake"
@@ -106,15 +109,18 @@ object ChatWake {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    /** Asks the server whether anything waits; notifies when it does. Off the main thread. */
-    fun check(context: Context) {
+    /**
+     * Calls the server function [name] with this phone's secret and [args],
+     * signed out (the server's public key only). Its answer, or null when
+     * the call failed. Off the main thread.
+     */
+    private fun call(context: Context, name: String, args: JSONObject): String? {
         val p = prefs(context)
-        val url = p.getString("url", null) ?: return
-        val key = p.getString("key", null) ?: return
-        val secret = p.getString("secret", null) ?: return
-        if (appOpen || p.getBoolean("told", false)) return
-        val waiting = try {
-            val conn = URL("${url.trimEnd('/')}/rest/v1/rpc/zt_chat_waiting")
+        val url = p.getString("url", null) ?: return null
+        val key = p.getString("key", null) ?: return null
+        val secret = p.getString("secret", null) ?: return null
+        return try {
+            val conn = URL("${url.trimEnd('/')}/rest/v1/rpc/$name")
                 .openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.connectTimeout = 15000
@@ -124,16 +130,40 @@ object ChatWake {
             conn.setRequestProperty("Authorization", "Bearer $key")
             conn.setRequestProperty("Content-Type", "application/json")
             conn.outputStream.use {
-                it.write(JSONObject().put("p_check", secret).toString().toByteArray())
+                it.write(args.put("p_check", secret).toString().toByteArray())
             }
             val ok = conn.responseCode == 200
-            val text = if (ok) conn.inputStream.bufferedReader().use { it.readText() } else ""
+            val text = if (ok) conn.inputStream.bufferedReader().use { it.readText() } else null
             conn.disconnect()
-            ok && text.trim() == "true"
+            text?.trim()
         } catch (e: Exception) {
-            false
+            null
         }
-        if (waiting) tell(context)
+    }
+
+    /** Asks the server whether anything waits; notifies when it does. Off the main thread. */
+    fun check(context: Context) {
+        val p = prefs(context)
+        if (appOpen || p.getBoolean("told", false)) return
+        if (call(context, "zt_chat_waiting", JSONObject()) == "true") tell(context)
+    }
+
+    /**
+     * Hands the server the push address the distributor gave last (or
+     * none), when it doesn't have it yet: the app may be closed for days.
+     */
+    fun uploadEndpoint(context: Context) {
+        val app = context.applicationContext
+        Thread {
+            synchronized(this) {
+                val p = prefs(app)
+                if (p.getString("secret", null) == null) return@Thread
+                val endpoint = p.getString("endpoint", null)
+                if (endpoint == p.getString("uploaded", null)) return@Thread
+                val args = JSONObject().put("p_push_url", endpoint ?: JSONObject.NULL)
+                if (call(app, "zt_chat_set_push", args) == "true") uploaded(app, endpoint)
+            }
+        }.start()
     }
 
     /** Something waits for this phone. */
@@ -215,13 +245,16 @@ class ChatPushReceiver : MessagingReceiver() {
 
     override fun onNewEndpoint(context: Context, endpoint: String, instance: String) {
         ChatWake.saveEndpoint(context.applicationContext, endpoint)
+        ChatWake.uploadEndpoint(context)
     }
 
     override fun onRegistrationFailed(context: Context, instance: String) {
         ChatWake.saveEndpoint(context.applicationContext, null)
+        ChatWake.uploadEndpoint(context)
     }
 
     override fun onUnregistered(context: Context, instance: String) {
         ChatWake.saveEndpoint(context.applicationContext, null)
+        ChatWake.uploadEndpoint(context)
     }
 }

@@ -45,9 +45,16 @@ class ChatOutgoing {
     required this.deviceId,
     required this.registrationId,
     required this.body,
+    this.quiet = false,
   });
 
   final int deviceId;
+
+  /// A note (a receipt, "typing", a copy for one's own phones) rather
+  /// than a message: it doesn't wake a closed app or show a
+  /// notification. The server sees this flag (it could mostly tell from
+  /// the size anyway); servers without it ignore it.
+  final bool quiet;
 
   /// The phone's registration number as the sender knows it. The server
   /// compares it, so a message sealed for a phone that was set up again
@@ -59,6 +66,7 @@ class ChatOutgoing {
     'device_id': deviceId,
     'registration_id': registrationId,
     'body': body,
+    if (quiet) 'quiet': true,
   };
 }
 

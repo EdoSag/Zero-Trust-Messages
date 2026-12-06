@@ -172,6 +172,13 @@ final Provider<Future<void> Function()> chatNotifyProvider =
           () => ref.read(smsPlatformProvider).notifyChat(),
     );
 
+/// Takes the private chat notification down.
+final Provider<Future<void> Function()> chatUnnotifyProvider =
+    Provider<Future<void> Function()>(
+      (Ref ref) =>
+          () => ref.read(smsPlatformProvider).cancelChatNotification(),
+    );
+
 /// Whether the app is on the screen now.
 final Provider<bool Function()> chatOnScreenProvider =
     Provider<bool Function()>(
@@ -202,6 +209,10 @@ class ChatService extends Notifier<ChatServiceState> {
 
   /// Messages that arrived and still owe their sender a "delivered".
   final Map<String, List<String>> _owed = <String, List<String>>{};
+
+  /// Messages read here whose "read" couldn't go yet: tried again with
+  /// the next fetch.
+  final Map<String, List<String>> _owedRead = <String, List<String>>{};
 
   /// The conversation on the screen, if one is.
   String? _viewing;
@@ -364,6 +375,7 @@ class ChatService extends Notifier<ChatServiceState> {
     _history = null;
     _deviceId = null;
     _owed.clear();
+    _owedRead.clear();
     _saidTyping.clear();
     _startedOver.clear();
     await _itemChanges?.cancel();
@@ -381,6 +393,8 @@ class ChatService extends Notifier<ChatServiceState> {
     } on Object {
       // Comes on the next ring or fetch.
     }
+    // Receipts that couldn't go before (no connection, say).
+    unawaited(_sendOwed());
   }
 
   void _bump() {
@@ -488,7 +502,8 @@ class ChatService extends Notifier<ChatServiceState> {
         for (final String id in note.ids) {
           final ChatMessage? m = await history.message(peer, id, mine: true);
           if (m == null || m.gone || m.status.reach >= now.reach) continue;
-          if (!m.status.went) continue;
+          // A receipt proves the message got there, even when the send
+          // here hasn't finished yet (or came back with an error).
           await history.put(m.withStatus(now));
           changed = true;
         }
@@ -604,21 +619,41 @@ class ChatService extends Notifier<ChatServiceState> {
   /// don't notify while the app is on the screen.
   void viewing(String? peer) => _viewing = peer;
 
+  /// How many private chat screens are open (the list, a conversation).
+  int _screens = 0;
+
+  /// A private chat screen opened ([open]) or closed.
+  void screen({required bool open}) =>
+      _screens = max(0, _screens + (open ? 1 : -1));
+
+  /// The app came back to the screen: when it shows the private chats,
+  /// their notification comes down.
+  void resumed() {
+    if (_screens > 0) seen();
+  }
+
   /// The private chats were looked at: their notification comes down.
   void seen() {
     _notifyOwed = false;
-    ref.read(smsPlatformProvider).cancelChatNotification().ignore();
+    ref.read(chatUnnotifyProvider)().catchError((Object _) {});
   }
 
-  /// Tells senders their messages arrived, once per batch.
+  /// Tells senders their messages arrived (once per batch), and sends
+  /// the receipts that couldn't go before. What fails now stays owed.
   Future<void> _sendOwed() async {
-    if (_owed.isEmpty) return;
-    final Map<String, List<String>> owed = Map<String, List<String>>.of(_owed);
-    _owed.clear();
-    for (final MapEntry<String, List<String>> e in owed.entries) {
-      await _receipt(e.key, e.value, read: false);
+    for (final bool read in <bool>[false, true]) {
+      final Map<String, List<String>> list = read ? _owedRead : _owed;
+      if (list.isEmpty) continue;
+      final Map<String, List<String>> owed = Map<String, List<String>>.of(list);
+      list.clear();
+      for (final MapEntry<String, List<String>> e in owed.entries) {
+        await _receipt(e.key, e.value, read: read);
+      }
     }
   }
+
+  /// At most this many receipts wait per conversation: older ones go.
+  static const int maxOwed = 500;
 
   Future<void> _receipt(
     String peer,
@@ -626,15 +661,23 @@ class ChatService extends Notifier<ChatServiceState> {
     required bool read,
   }) async {
     for (int i = 0; i < ids.length; i += ChatContent.maxIds) {
+      // The app (or a test) may have closed meanwhile.
+      if (!ref.mounted || _messenger == null) return;
       final List<String> part = ids.sublist(
         i,
         min(i + ChatContent.maxIds, ids.length),
       );
-      await _sendNote(
+      final bool went = await _sendNote(
         peer,
         ChatContent.receipt(part, read: read, sentAt: _now.toUtc()),
         copy: false,
       );
+      if (!went && _messenger != null) {
+        final List<String> owed = ((read ? _owedRead : _owed)[peer] ??=
+            <String>[]);
+        owed.addAll(part);
+        if (owed.length > maxOwed) owed.removeRange(0, owed.length - maxOwed);
+      }
     }
   }
 
@@ -650,13 +693,13 @@ class ChatService extends Notifier<ChatServiceState> {
       final String? me = _relay.userId;
       if (messenger == null || me == null) return ChatSendOutcome.notRunning;
       try {
-        await messenger.send(peer, note.encode());
+        await messenger.send(peer, note.encode(), quiet: true);
       } on ChatSendException {
         return ChatSendOutcome.failed;
       }
       if (copy) {
         try {
-          await messenger.send(me, note.copyFor(peer).encode());
+          await messenger.send(me, note.copyFor(peer).encode(), quiet: true);
         } on ChatSendException {
           // The account's items carry the change to them anyway.
         }
@@ -854,22 +897,40 @@ class ChatService extends Notifier<ChatServiceState> {
     try {
       await messenger.send(message.peer, content.encode());
     } on ChatSendException catch (e) {
+      // A receipt may have come in while this was sending: it got there.
+      if (await _reached(history, message)) return ChatSendOutcome.sent;
       await history.put(
         message.withStatus(ChatStatus.failed, problem: e.problem.name),
       );
       _bump();
       return ChatSendOutcome.failed;
     }
-    await history.put(message.withStatus(ChatStatus.sent));
+    if (!await _reached(history, message)) {
+      await history.put(message.withStatus(ChatStatus.sent));
+    }
     _bump();
     // A copy for this account's other phones. When it can't go, they
     // still get the message through the account's items.
     try {
-      await messenger.send(me, content.copyFor(message.peer).encode());
+      await messenger.send(
+        me,
+        content.copyFor(message.peer).encode(),
+        quiet: true,
+      );
     } on ChatSendException {
       // See above.
     }
     return ChatSendOutcome.sent;
+  }
+
+  /// Whether a receipt already moved [message] past "sent" here.
+  Future<bool> _reached(ChatHistory history, ChatMessage message) async {
+    final ChatMessage? now = await history.message(
+      message.peer,
+      message.id,
+      mine: true,
+    );
+    return now != null && now.status.reach > ChatStatus.sent.reach;
   }
 
   /// The item that holds the name this account goes by in what it shares:
@@ -1023,6 +1084,8 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatHistory? history = _history;
     if (history == null) return;
     await VaultChatTrust(history).accept(peer, theirs);
+    // The messenger may still hold their old key: it fetches anew.
+    _messenger?.forget(peer);
     _bump();
   }
 

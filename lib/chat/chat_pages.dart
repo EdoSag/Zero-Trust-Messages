@@ -113,7 +113,16 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
   @override
   void initState() {
     super.initState();
-    ref.read(chatServiceProvider.notifier).seen();
+    _chat.screen(open: true);
+    _chat.seen();
+  }
+
+  late final ChatService _chat = ref.read(chatServiceProvider.notifier);
+
+  @override
+  void dispose() {
+    _chat.screen(open: false);
+    super.dispose();
   }
 
   @override
@@ -301,12 +310,14 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     super.initState();
     _text.addListener(_typed);
     _chat.viewing(widget.peer);
+    _chat.screen(open: true);
     _chat.seen();
   }
 
   @override
   void dispose() {
     _chat.viewing(null);
+    _chat.screen(open: false);
     _text.removeListener(_typed);
     _text.dispose();
     super.dispose();

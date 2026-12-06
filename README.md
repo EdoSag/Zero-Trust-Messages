@@ -422,6 +422,11 @@ Texting (SMS), nothing else yet.
   phone hands its push address to the server, which sends an empty
   push through pg_net when something is put on the relay for the phone
   (at most one every 10 seconds), so the notification shows at once.
+  A new push address the distributor gives while the app is closed is
+  handed over at once with the secret (`zt_chat_set_push`). Receipts,
+  "typing", reactions, changes and copies for one's own phones go
+  "quiet": they wait on the relay like messages but wake nothing (the
+  server sees that flag, which it could mostly tell from the size).
   Both can be turned off in the private chat settings; the row goes
   with the phone's chat keys.
 - **English and Hebrew**, with right-to-left layout.
