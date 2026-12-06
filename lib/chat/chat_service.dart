@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,6 +78,70 @@ class ChatServiceState {
 final NotifierProvider<ChatService, ChatServiceState> chatServiceProvider =
     NotifierProvider<ChatService, ChatServiceState>(ChatService.new);
 
+/// Who is writing to this account right now (their accounts).
+final NotifierProvider<ChatTyping, Set<String>> chatTypingProvider =
+    NotifierProvider<ChatTyping, Set<String>>(ChatTyping.new);
+
+/// People who said they are writing, each until a little after they last
+/// said so.
+class ChatTyping extends Notifier<Set<String>> {
+  final Map<String, Timer> _until = <String, Timer>{};
+
+  /// How long "writing" shows after the last word of it.
+  static const Duration shows = Duration(seconds: 6);
+
+  @override
+  Set<String> build() {
+    ref.onDispose(() {
+      for (final Timer t in _until.values) {
+        t.cancel();
+      }
+      _until.clear();
+    });
+    return const <String>{};
+  }
+
+  void saw(String peer) {
+    _until.remove(peer)?.cancel();
+    _until[peer] = Timer(shows, () => stopped(peer));
+    if (!state.contains(peer)) state = <String>{...state, peer};
+  }
+
+  void stopped(String peer) {
+    _until.remove(peer)?.cancel();
+    if (state.contains(peer)) {
+      state = <String>{
+        for (final String p in state)
+          if (p != peer) p,
+      };
+    }
+  }
+}
+
+/// Why a change to a message didn't go.
+enum ChatChangeOutcome {
+  done,
+
+  /// Private chat isn't running here.
+  notRunning,
+
+  /// The message can't be changed (not this account's, too old, gone).
+  notAllowed,
+
+  /// It couldn't be sent; nothing changed.
+  failed,
+}
+
+/// The settings for private chat, read again when anything changes.
+final FutureProvider<ChatSettings> chatSettingsProvider =
+    FutureProvider.autoDispose<ChatSettings>((Ref ref) async {
+      ref.watch(chatServiceProvider.select((ChatServiceState s) => s.version));
+      final ChatHistory? history = ref
+          .read(chatServiceProvider.notifier)
+          .history;
+      return history == null ? const ChatSettings() : history.settings();
+    });
+
 /// How long after a change the account's items are sent.
 final Provider<Duration> chatSyncDelayProvider = Provider<Duration>(
   (Ref ref) => const Duration(seconds: 2),
@@ -95,6 +160,22 @@ class ChatService extends Notifier<ChatServiceState> {
   Future<void> _turns = Future<void>.value();
   Timer? _syncSoon;
   StreamSubscription<Set<String>>? _itemChanges;
+
+  /// Messages that arrived and still owe their sender a "delivered".
+  final Map<String, List<String>> _owed = <String, List<String>>{};
+
+  /// When this phone last said it was writing to each person.
+  final Map<String, DateTime> _saidTyping = <String, DateTime>{};
+
+  /// How long after it was written a message can be changed or deleted
+  /// for everyone.
+  static const Duration changeWindow = Duration(hours: 24);
+
+  /// How often, at most, "writing" goes to the same person.
+  static const Duration typingEvery = Duration(seconds: 4);
+
+  /// "Writing" older than this (it waited on the relay) means nothing.
+  static const Duration typingFresh = Duration(seconds: 20);
 
   ChatRelay get _relay => ref.read(chatRelayProvider);
   DateTime get _now => ref.read(chatClockProvider)();
@@ -115,6 +196,9 @@ class ChatService extends Notifier<ChatServiceState> {
 
   /// The conversations, once running.
   ChatHistory? get history => _history;
+
+  /// This account, once signed in.
+  String? get me => _relay.userId;
 
   void _changed() {
     _turns = _turns.then((_) => _update()).catchError((Object _) {});
@@ -167,7 +251,11 @@ class ChatService extends Notifier<ChatServiceState> {
       _relay,
       deviceId: deviceId,
       handle: _arrived,
-      onTaken: messenger.stored,
+      onTaken: (List<int> ids) async {
+        await messenger.stored(ids);
+        // After the batch, without holding up what comes next.
+        unawaited(_sendOwed());
+      },
     );
     _history = history;
     _messenger = messenger;
@@ -215,6 +303,8 @@ class ChatService extends Notifier<ChatServiceState> {
     _messenger = null;
     _history = null;
     _deviceId = null;
+    _owed.clear();
+    _saidTyping.clear();
     await _itemChanges?.cancel();
     _itemChanges = null;
     if (inbox != null) await inbox.stop();
@@ -263,6 +353,10 @@ class ChatService extends Notifier<ChatServiceState> {
     final String? peer = mine ? content.to : opened.fromUser;
     // A copy from one's own phone must say whom it was for.
     if (peer == null || peer == me) return;
+    if (content.control) {
+      await _note(history, content, peer: peer, from: opened.fromUser);
+      return;
+    }
     final bool added = await history.add(
       ChatMessage(
         peer: peer,
@@ -288,10 +382,238 @@ class ChatService extends Notifier<ChatServiceState> {
         content.id,
         mine: true,
       );
-      if (had != null && had.status != ChatStatus.sent) {
+      if (had != null && !had.status.went) {
         await history.put(had.withStatus(ChatStatus.sent));
       }
     }
+    if (!mine) {
+      ref.read(chatTypingProvider.notifier).stopped(peer);
+      if (content.known) (_owed[peer] ??= <String>[]).add(content.id);
+    }
+    _bump();
+  }
+
+  /// A note about messages (see [ChatContent]) from [from], in the
+  /// conversation with [peer]. Each can only touch that conversation, and
+  /// an edit or deletion only its sender's own messages.
+  Future<void> _note(
+    ChatHistory history,
+    ChatContent note, {
+    required String peer,
+    required String from,
+  }) async {
+    final bool mine = from != peer;
+    switch (note.kind) {
+      case ChatContent.receiptKind:
+        // Only the other person says what reached them.
+        if (mine) return;
+        final bool read =
+            note.body == 'r' && (await history.settings()).readReceipts;
+        final ChatStatus now = read ? ChatStatus.read : ChatStatus.delivered;
+        bool changed = false;
+        for (final String id in note.ids) {
+          final ChatMessage? m = await history.message(peer, id, mine: true);
+          if (m == null || m.gone || m.status.reach >= now.reach) continue;
+          if (!m.status.went) continue;
+          await history.put(m.withStatus(now));
+          changed = true;
+        }
+        if (changed) _bump();
+      case ChatContent.typingKind:
+        if (mine) return;
+        final Duration age = _now.toUtc().difference(note.sentAt).abs();
+        if (age > typingFresh || !(await history.settings()).typing) return;
+        ref.read(chatTypingProvider.notifier).saw(peer);
+      case ChatContent.reactionKind:
+        final String? target = note.target;
+        if (target == null || note.body.length > ChatContent.maxReaction) {
+          return;
+        }
+        final ChatMessage? m =
+            await history.message(peer, target, mine: true) ??
+            await history.message(peer, target, mine: false);
+        if (m == null || m.gone) return;
+        final String who = mine ? (_relay.userId ?? from) : peer;
+        if (m.reactions[who] == note.body) return;
+        await history.put(m.withReaction(who, note.body));
+        _bump();
+      case ChatContent.editKind:
+      case ChatContent.deleteKind:
+        final String? target = note.target;
+        if (target == null) return;
+        // The sender's own message: on this side, theirs (or this
+        // account's, in a copy from its own phone).
+        final ChatMessage? m = await history.message(peer, target, mine: mine);
+        if (m == null || m.gone) return;
+        if (note.sentAt.difference(m.at) > changeWindow + _slack) return;
+        if (note.kind == ChatContent.deleteKind) {
+          await history.put(m.withGone());
+        } else {
+          final String body = note.body.trim();
+          if (body.isEmpty) return;
+          if (m.edited != null && !note.sentAt.isAfter(m.edited!)) return;
+          await history.put(m.withEdit(body, note.sentAt));
+        }
+        _bump();
+      default:
+        // A newer version's note: nothing this one can do with it.
+        return;
+    }
+  }
+
+  /// Clocks differ a little between phones.
+  static const Duration _slack = Duration(hours: 1);
+
+  /// Tells senders their messages arrived, once per batch.
+  Future<void> _sendOwed() async {
+    if (_owed.isEmpty) return;
+    final Map<String, List<String>> owed = Map<String, List<String>>.of(_owed);
+    _owed.clear();
+    for (final MapEntry<String, List<String>> e in owed.entries) {
+      await _receipt(e.key, e.value, read: false);
+    }
+  }
+
+  Future<void> _receipt(
+    String peer,
+    List<String> ids, {
+    required bool read,
+  }) async {
+    for (int i = 0; i < ids.length; i += ChatContent.maxIds) {
+      final List<String> part = ids.sublist(
+        i,
+        min(i + ChatContent.maxIds, ids.length),
+      );
+      await _sendNote(
+        peer,
+        ChatContent.receipt(part, read: read, sentAt: _now.toUtc()),
+        copy: false,
+      );
+    }
+  }
+
+  /// Sends [note] to [peer] (and, with [copy], to this account's other
+  /// phones). False when it couldn't go to [peer].
+  Future<bool> _sendNote(
+    String peer,
+    ChatContent note, {
+    bool copy = true,
+  }) async {
+    final ChatSendOutcome outcome = await _queue(() async {
+      final ChatMessenger? messenger = _messenger;
+      final String? me = _relay.userId;
+      if (messenger == null || me == null) return ChatSendOutcome.notRunning;
+      try {
+        await messenger.send(peer, note.encode());
+      } on ChatSendException {
+        return ChatSendOutcome.failed;
+      }
+      if (copy) {
+        try {
+          await messenger.send(me, note.copyFor(peer).encode());
+        } on ChatSendException {
+          // The account's items carry the change to them anyway.
+        }
+      }
+      return ChatSendOutcome.sent;
+    });
+    return outcome == ChatSendOutcome.sent;
+  }
+
+  /// Says this phone is writing to [peer] (at most every few seconds, and
+  /// only when the account shares that).
+  Future<void> typing(String peer) async {
+    final ChatHistory? history = _history;
+    if (history == null) return;
+    final DateTime now = _now.toUtc();
+    final DateTime? last = _saidTyping[peer];
+    if (last != null && now.difference(last).abs() < typingEvery) return;
+    _saidTyping[peer] = now;
+    if (!(await history.settings()).typing) return;
+    await _sendNote(peer, ChatContent.typing(sentAt: now), copy: false);
+  }
+
+  /// Whether this account can still change or delete [m] for everyone.
+  bool canChange(ChatMessage m) =>
+      m.mine &&
+      m.known &&
+      !m.gone &&
+      m.status.went &&
+      _now.toUtc().difference(m.at) < changeWindow;
+
+  /// Sets this account's reaction to [m] to [emoji]; the same one again,
+  /// or empty, takes it back.
+  Future<ChatChangeOutcome> react(ChatMessage m, String emoji) async {
+    final ChatHistory? history = _history;
+    final String? me = _relay.userId;
+    if (history == null || me == null) return ChatChangeOutcome.notRunning;
+    if (m.gone || !m.known || emoji.length > ChatContent.maxReaction) {
+      return ChatChangeOutcome.notAllowed;
+    }
+    final String set = m.reactions[me] == emoji ? '' : emoji;
+    if (!await _sendNote(
+      m.peer,
+      ChatContent.reaction(m.id, set, sentAt: _now.toUtc()),
+    )) {
+      return ChatChangeOutcome.failed;
+    }
+    final ChatMessage? now = await history.message(m.peer, m.id, mine: m.mine);
+    if (now != null) await history.put(now.withReaction(me, set));
+    _bump();
+    return ChatChangeOutcome.done;
+  }
+
+  /// Changes this account's message [m] to say [text], for everyone.
+  Future<ChatChangeOutcome> edit(ChatMessage m, String text) async {
+    final ChatHistory? history = _history;
+    final String body = text.trim();
+    if (history == null) return ChatChangeOutcome.notRunning;
+    if (!canChange(m) || body.isEmpty || body.length > ChatContent.maxBody) {
+      return ChatChangeOutcome.notAllowed;
+    }
+    if (body == m.body) return ChatChangeOutcome.done;
+    final DateTime now = _now.toUtc();
+    if (!await _sendNote(m.peer, ChatContent.edit(m.id, body, sentAt: now))) {
+      return ChatChangeOutcome.failed;
+    }
+    final ChatMessage? had = await history.message(m.peer, m.id, mine: true);
+    if (had != null) await history.put(had.withEdit(body, now));
+    _bump();
+    return ChatChangeOutcome.done;
+  }
+
+  /// Deletes this account's message [m] for everyone: a note that it was
+  /// there stays.
+  Future<ChatChangeOutcome> deleteForEveryone(ChatMessage m) async {
+    final ChatHistory? history = _history;
+    if (history == null) return ChatChangeOutcome.notRunning;
+    if (!canChange(m)) return ChatChangeOutcome.notAllowed;
+    if (!await _sendNote(
+      m.peer,
+      ChatContent.delete(m.id, sentAt: _now.toUtc()),
+    )) {
+      return ChatChangeOutcome.failed;
+    }
+    final ChatMessage? had = await history.message(m.peer, m.id, mine: true);
+    if (had != null) await history.put(had.withGone());
+    _bump();
+    return ChatChangeOutcome.done;
+  }
+
+  /// Takes [m] away on this account's phones; the other person keeps it.
+  Future<ChatChangeOutcome> deleteForMe(ChatMessage m) async {
+    final ChatHistory? history = _history;
+    if (history == null) return ChatChangeOutcome.notRunning;
+    await history.remove(m);
+    _bump();
+    return ChatChangeOutcome.done;
+  }
+
+  /// Turns read receipts or "writing" on or off for the account.
+  Future<void> saveSettings(ChatSettings settings) async {
+    final ChatHistory? history = _history;
+    if (history == null) return;
+    await history.saveSettings(settings);
     _bump();
   }
 
@@ -338,7 +660,7 @@ class ChatService extends Notifier<ChatServiceState> {
       return ChatSendOutcome.notRunning;
     }
     final ChatMessage? had = await history.message(peer, id, mine: true);
-    if (had == null || had.status == ChatStatus.sent || !had.known) {
+    if (had == null || had.status.went || !had.known || had.gone) {
       return ChatSendOutcome.badText;
     }
     final ChatMessage message = had.withStatus(ChatStatus.sending);
@@ -533,9 +855,20 @@ class ChatService extends Notifier<ChatServiceState> {
     final ChatHistory? history = _history;
     if (history == null) return;
     final List<ChatMessage> all = await history.messages(peer);
-    final Iterable<ChatMessage> theirs = all.where((ChatMessage m) => !m.mine);
+    final List<ChatMessage> theirs = <ChatMessage>[
+      for (final ChatMessage m in all)
+        if (!m.mine) m,
+    ];
     if (theirs.isEmpty) return;
+    final DateTime? before = (await history.peer(peer))?.read;
     await history.markRead(peer, theirs.last.order);
     _bump();
+    if (!(await history.settings()).readReceipts) return;
+    final List<String> fresh = <String>[
+      for (final ChatMessage m in theirs)
+        if (m.known && !m.gone && (before == null || m.order.isAfter(before)))
+          m.id,
+    ];
+    if (fresh.isNotEmpty) await _receipt(peer, fresh, read: true);
   }
 }

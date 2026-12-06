@@ -1289,4 +1289,77 @@ class AppL10nEn extends AppL10n {
   @override
   String get chatFindFailed =>
       'Couldn\'t reach the server. Check the connection and try again.';
+
+  @override
+  String get chatReply => 'Reply';
+
+  @override
+  String get chatEdit => 'Edit';
+
+  @override
+  String get chatEditing => 'Editing message';
+
+  @override
+  String get chatEdited => 'edited';
+
+  @override
+  String get chatDeleteForEveryone => 'Delete for everyone';
+
+  @override
+  String get chatDeleteForMe => 'Delete for me';
+
+  @override
+  String get chatDeleteEveryoneTitle => 'Delete for everyone?';
+
+  @override
+  String get chatDeleteEveryoneBody =>
+      'It goes from their phones too. They\'ll see that a message was deleted.';
+
+  @override
+  String get chatDeleteMeTitle => 'Delete for you?';
+
+  @override
+  String get chatDeleteMeBody =>
+      'It goes from your phones only. They keep their copy.';
+
+  @override
+  String get chatDeleted => 'This message was deleted';
+
+  @override
+  String get chatTyping => 'typing…';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get chatYouName => 'You';
+
+  @override
+  String get chatChangeFailed =>
+      'Couldn\'t send that. Check the connection and try again.';
+
+  @override
+  String get chatTickSent => 'Sent';
+
+  @override
+  String get chatTickDelivered => 'Delivered';
+
+  @override
+  String get chatTickRead => 'Read';
+
+  @override
+  String get chatReadReceipts => 'Read receipts';
+
+  @override
+  String get chatReadReceiptsBody =>
+      'Let people see when you read their messages. When it\'s off, you don\'t see when they read yours either.';
+
+  @override
+  String get chatTypingSetting => 'Typing indicator';
+
+  @override
+  String get chatTypingSettingBody =>
+      'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.';
 }

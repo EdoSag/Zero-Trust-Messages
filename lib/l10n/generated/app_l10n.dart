@@ -2202,6 +2202,138 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the server. Check the connection and try again.'**
   String get chatFindFailed;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatReply;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get chatEdit;
+
+  /// No description provided for @chatEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
+  String get chatEditing;
+
+  /// No description provided for @chatEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'edited'**
+  String get chatEdited;
+
+  /// No description provided for @chatDeleteForEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for everyone'**
+  String get chatDeleteForEveryone;
+
+  /// No description provided for @chatDeleteForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for me'**
+  String get chatDeleteForMe;
+
+  /// No description provided for @chatDeleteEveryoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for everyone?'**
+  String get chatDeleteEveryoneTitle;
+
+  /// No description provided for @chatDeleteEveryoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from their phones too. They\'ll see that a message was deleted.'**
+  String get chatDeleteEveryoneBody;
+
+  /// No description provided for @chatDeleteMeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for you?'**
+  String get chatDeleteMeTitle;
+
+  /// No description provided for @chatDeleteMeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from your phones only. They keep their copy.'**
+  String get chatDeleteMeBody;
+
+  /// No description provided for @chatDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get chatDeleted;
+
+  /// No description provided for @chatTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTyping;
+
+  /// No description provided for @chatReplyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String chatReplyingTo(String name);
+
+  /// No description provided for @chatYouName.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get chatYouName;
+
+  /// No description provided for @chatChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send that. Check the connection and try again.'**
+  String get chatChangeFailed;
+
+  /// No description provided for @chatTickSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatTickSent;
+
+  /// No description provided for @chatTickDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get chatTickDelivered;
+
+  /// No description provided for @chatTickRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatTickRead;
+
+  /// No description provided for @chatReadReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Read receipts'**
+  String get chatReadReceipts;
+
+  /// No description provided for @chatReadReceiptsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people see when you read their messages. When it\'s off, you don\'t see when they read yours either.'**
+  String get chatReadReceiptsBody;
+
+  /// No description provided for @chatTypingSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing indicator'**
+  String get chatTypingSetting;
+
+  /// No description provided for @chatTypingSettingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.'**
+  String get chatTypingSettingBody;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

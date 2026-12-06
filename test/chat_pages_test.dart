@@ -9,6 +9,7 @@ import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
+import 'package:zerotrust_messages/chat/chat_settings_page.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -122,6 +123,9 @@ void main() {
       () => w.service.history!.conversations(),
     ))!;
     expect(list.single.unread, 0);
+    // Receipts still on their way.
+    await _settle(tester, () => w.bob.fetch());
+    await _settle(tester, () => w.service.fetch());
   });
 
   testWidgets('writing sends a private message; a failed one says why and '
@@ -146,7 +150,7 @@ void main() {
     final ChatMessage sent = (await tester.runAsync(
       () => w.service.history!.messages(_bob),
     ))!.single;
-    expect(sent.status, ChatStatus.sent);
+    expect(sent.status.went, isTrue);
     // Mine are in the accent colour.
     final Material bubble = tester.widget<Material>(
       find
@@ -191,7 +195,9 @@ void main() {
     final List<ChatMessage> mine = (await tester.runAsync(
       () => w.service.history!.messages(_bob),
     ))!;
-    expect(mine.last.status, ChatStatus.sent);
+    expect(mine.last.status.went, isTrue);
+    await _settle(tester, () => w.bob.fetch());
+    await _settle(tester, () => w.service.fetch());
   });
 
   testWidgets('without private chat running, nothing can be written', (
@@ -532,5 +538,114 @@ void main() {
       find.text("Finding people by number isn't set up on the server yet."),
       findsOneWidget,
     );
+  });
+
+  testWidgets('holding a message reacts, answers, changes and deletes it; '
+      'typing shows at the top', (WidgetTester tester) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'lunch?');
+      await w.service.fetch();
+    });
+    expect(find.text('lunch?'), findsOneWidget);
+
+    // A reaction.
+    await tester.longPress(find.text('lunch?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-react-👍')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-reaction-👍')),
+      findsOneWidget,
+    );
+    await _settle(tester, () => w.bob.fetch());
+    final ChatMessage his = (await tester.runAsync(
+      () => w.bob.history.messages(_alice),
+    ))!.single;
+    expect(his.reactions, <String, String>{_alice: '👍'});
+
+    // An answer.
+    await tester.longPress(find.text('lunch?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-action-reply')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Replying to'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'sure, at 1',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.textContaining('Replying to'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('chat-quote')), findsOneWidget);
+
+    // A change.
+    await tester.longPress(find.text('sure, at 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-action-edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing message'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'sure, at 2',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('sure, at 2'), findsOneWidget);
+    expect(find.textContaining('edited'), findsOneWidget);
+
+    // Deleted for everyone.
+    await tester.longPress(find.text('sure, at 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-action-delete-all')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-delete-sure')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('sure, at 2'), findsNothing);
+    expect(find.text('This message was deleted'), findsOneWidget);
+
+    // Bob writes.
+    w.app.read(chatTypingProvider.notifier).saw(_bob);
+    await tester.pump();
+    expect(find.byKey(const ValueKey<String>('chat-typing')), findsOneWidget);
+    await tester.pump(ChatTyping.shows + const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey<String>('chat-typing')), findsNothing);
+  });
+
+  testWidgets('read receipts and typing can be turned off for the account', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatSettingsPage());
+    await _settle(tester, () async {});
+    final Finder receipts = find.byKey(
+      const ValueKey<String>('chat-read-receipts'),
+    );
+    await tester.scrollUntilVisible(receipts, 100);
+    expect(tester.widget<SwitchListTile>(receipts).value, isTrue);
+    await tester.tap(receipts);
+    await _settle(tester, () async => pumpEventQueue());
+    final Finder typing = find.byKey(
+      const ValueKey<String>('chat-typing-setting'),
+    );
+    await tester.scrollUntilVisible(typing, 100);
+    await tester.tap(typing);
+    await _settle(tester, () async => pumpEventQueue());
+    final ChatSettings saved = (await tester.runAsync(
+      () => w.service.history!.settings(),
+    ))!;
+    expect(saved.readReceipts, isFalse);
+    expect(saved.typing, isFalse);
+    expect(tester.widget<SwitchListTile>(receipts).value, isFalse);
   });
 }

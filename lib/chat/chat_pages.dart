@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart' show MessageComposer;
@@ -191,7 +192,11 @@ class _ConversationTile extends StatelessWidget {
     final ChatConversation c = conversation;
     final String name = chatName(l, c.peer, c.name);
     final ChatMessage m = c.newest;
-    final String text = m.known ? m.body : l.chatNeedsNewer;
+    final String text = m.gone
+        ? l.chatDeleted
+        : m.known
+        ? m.body
+        : l.chatNeedsNewer;
     final String preview = m.status == ChatStatus.failed
         ? l.notSent
         : m.mine
@@ -264,27 +269,92 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
   bool _sending = false;
   int _readCount = -1;
 
+  /// The message the next one answers.
+  ChatMessage? _replyTo;
+
+  /// This account's message the box is changing.
+  ChatMessage? _editing;
+  String _lastText = '';
+
+  ChatService get _service => ref.read(chatServiceProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_typed);
+  }
+
   @override
   void dispose() {
+    _text.removeListener(_typed);
     _text.dispose();
     super.dispose();
   }
 
+  /// Something was written (not only the cursor moved): they may see it.
+  void _typed() {
+    final String now = _text.text;
+    if (now == _lastText) return;
+    _lastText = now;
+    if (now.trim().isNotEmpty && _editing == null) {
+      _service.typing(widget.peer).ignore();
+    }
+  }
+
+  void _failed(ChatChangeOutcome outcome) {
+    if (!mounted) return;
+    final AppL10n l = context.l10n;
+    final String? text = switch (outcome) {
+      ChatChangeOutcome.done || ChatChangeOutcome.notAllowed => null,
+      ChatChangeOutcome.notRunning => l.chatNotRunning,
+      ChatChangeOutcome.failed => l.chatChangeFailed,
+    };
+    if (text != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> _saveEdit(ChatMessage m) async {
+    final String body = _text.text.trim();
+    if (body.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    final ChatChangeOutcome outcome = await _service.edit(m, body);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (outcome == ChatChangeOutcome.done ||
+          outcome == ChatChangeOutcome.notAllowed) {
+        _editing = null;
+        _text.clear();
+      }
+    });
+    _failed(outcome);
+  }
+
   Future<void> _send() async {
+    final ChatMessage? editing = _editing;
+    if (editing != null) return _saveEdit(editing);
     final String body = _text.text.trim();
     if (body.isEmpty || _sending) return;
     final AppL10n l = context.l10n;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    setState(() => _sending = true);
+    final ChatMessage? replyTo = _replyTo;
+    setState(() {
+      _sending = true;
+      _replyTo = null;
+    });
     _text.clear();
-    final ChatSendOutcome outcome = await ref
-        .read(chatServiceProvider.notifier)
-        .send(widget.peer, body);
+    final ChatSendOutcome outcome = await _service.send(
+      widget.peer,
+      body,
+      replyTo: replyTo?.id,
+    );
     if (!mounted) return;
     setState(() => _sending = false);
     switch (outcome) {
       case ChatSendOutcome.notRunning:
         _text.text = body;
+        setState(() => _replyTo = replyTo);
         messenger.showSnackBar(SnackBar(content: Text(l.chatNotRunning)));
       case ChatSendOutcome.badText:
         _text.text = body;
@@ -303,6 +373,137 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     );
     if (name == null || !mounted) return;
     await ref.read(chatServiceProvider.notifier).rename(widget.peer, name);
+  }
+
+  Future<bool> _sure(String title, String body, String yes) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              key: const ValueKey<String>('chat-delete-sure'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(yes),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  /// What can be done with [m]: react, answer, copy, change, delete.
+  Future<void> _actions(ChatMessage m) async {
+    final AppL10n l = context.l10n;
+    final bool shown = m.known && !m.gone;
+    final bool canChange = _service.canChange(m);
+    final String? me = _service.me;
+    final String? action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: <Widget>[
+            if (shown)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: <Widget>[
+                    for (final String emoji in chatQuickReactions)
+                      IconButton(
+                        key: ValueKey<String>('chat-react-$emoji'),
+                        isSelected: me != null && m.reactions[me] == emoji,
+                        onPressed: () =>
+                            Navigator.of(context).pop('react:$emoji'),
+                        icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      ),
+                  ],
+                ),
+              ),
+            if (shown)
+              ListTile(
+                key: const ValueKey<String>('chat-action-reply'),
+                leading: const Icon(Icons.reply),
+                title: Text(l.chatReply),
+                onTap: () => Navigator.of(context).pop('reply'),
+              ),
+            if (shown)
+              ListTile(
+                key: const ValueKey<String>('chat-action-copy'),
+                leading: const Icon(Icons.copy),
+                title: Text(l.copy),
+                onTap: () => Navigator.of(context).pop('copy'),
+              ),
+            if (canChange)
+              ListTile(
+                key: const ValueKey<String>('chat-action-edit'),
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(l.chatEdit),
+                onTap: () => Navigator.of(context).pop('edit'),
+              ),
+            if (canChange)
+              ListTile(
+                key: const ValueKey<String>('chat-action-delete-all'),
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: Text(l.chatDeleteForEveryone),
+                onTap: () => Navigator.of(context).pop('deleteAll'),
+              ),
+            ListTile(
+              key: const ValueKey<String>('chat-action-delete-me'),
+              leading: const Icon(Icons.delete_outline),
+              title: Text(l.chatDeleteForMe),
+              onTap: () => Navigator.of(context).pop('deleteMe'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action.startsWith('react:')) {
+      _failed(await _service.react(m, action.substring(6)));
+      return;
+    }
+    switch (action) {
+      case 'reply':
+        setState(() {
+          _editing = null;
+          _replyTo = m;
+        });
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: m.body));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.copied)));
+        }
+      case 'edit':
+        setState(() {
+          _replyTo = null;
+          _editing = m;
+          _lastText = m.body;
+          _text.text = m.body;
+        });
+      case 'deleteAll':
+        if (await _sure(
+          l.chatDeleteEveryoneTitle,
+          l.chatDeleteEveryoneBody,
+          l.delete,
+        )) {
+          _failed(await _service.deleteForEveryone(m));
+        }
+      case 'deleteMe':
+        if (await _sure(l.chatDeleteMeTitle, l.chatDeleteMeBody, l.delete)) {
+          _failed(await _service.deleteForMe(m));
+        }
+    }
   }
 
   /// What arrived was looked at: it no longer counts as unread.
@@ -336,6 +537,15 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
     final String? called = peer != null ? peer.name : widget.name;
     final String name = chatName(l, widget.peer, called);
     final bool verified = peer?.verified ?? false;
+    final bool typing = ref.watch(
+      chatTypingProvider.select((Set<String> s) => s.contains(widget.peer)),
+    );
+    final String? me = ref.read(chatServiceProvider.notifier).me;
+    final Map<String, ChatMessage> byId = <String, ChatMessage>{
+      for (final ChatMessage m in messages) m.id: m,
+    };
+    final ChatMessage? replyTo = _replyTo;
+    final ChatMessage? editing = _editing;
     return Scaffold(
       appBar: AppBar(
         actions: <Widget>[
@@ -369,9 +579,14 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          verified
+                          typing
+                              ? l.chatTyping
+                              : verified
                               ? l.chatVerifiedEncrypted
                               : l.privateChatEncrypted,
+                          key: typing
+                              ? const ValueKey<String>('chat-typing')
+                              : null,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall,
@@ -395,13 +610,20 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
               itemCount: messages.length,
               itemBuilder: (BuildContext context, int i) {
                 final ChatMessage m = messages[messages.length - 1 - i];
+                final String? answers = m.replyTo;
                 return ChatBubble(
                   key: ValueKey<String>('chat-bubble-${m.itemId}'),
                   message: m,
+                  me: me,
+                  peerName: name,
+                  quoted: answers == null ? null : byId[answers],
                   onRetry: m.status == ChatStatus.failed && running
-                      ? () => ref
-                            .read(chatServiceProvider.notifier)
-                            .resend(widget.peer, m.id)
+                      ? () => _service.resend(widget.peer, m.id)
+                      : null,
+                  onActions: running && chatOn ? () => _actions(m) : null,
+                  onReaction: running && chatOn
+                      ? (String emoji) async =>
+                            _failed(await _service.react(m, emoji))
                       : null,
                 );
               },
@@ -419,13 +641,27 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 ),
               ),
             )
-          else
+          else ...<Widget>[
+            if (replyTo != null || editing != null)
+              _ComposerNote(
+                key: const ValueKey<String>('chat-composer-note'),
+                title: editing != null
+                    ? l.chatEditing
+                    : l.chatReplyingTo(replyTo!.mine ? l.chatYouName : name),
+                text: (editing ?? replyTo)!.body,
+                onClose: () => setState(() {
+                  if (editing != null) _text.clear();
+                  _editing = null;
+                  _replyTo = null;
+                }),
+              ),
             MessageComposer(
               controller: _text,
               sending: _sending,
               onSend: _send,
               hint: l.chatWriteHint,
             ),
+          ],
         ],
       ),
     );
@@ -480,14 +716,97 @@ class _RenameDialogState extends State<_RenameDialog> {
   }
 }
 
+/// The reactions offered first.
+const List<String> chatQuickReactions = <String>[
+  '👍',
+  '❤️',
+  '😂',
+  '😮',
+  '😢',
+  '🙏',
+];
+
+/// What the next message answers, or the message being changed, above
+/// the box.
+class _ComposerNote extends StatelessWidget {
+  const _ComposerNote({
+    super.key,
+    required this.title,
+    required this.text,
+    required this.onClose,
+  });
+
+  final String title;
+  final String text;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Container(
+      color: theme.colorScheme.surfaceContainerHigh,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.tertiary,
+                  ),
+                ),
+                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey<String>('chat-composer-note-close'),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            icon: const Icon(Icons.close),
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A private message: the accent colour and a lock tell it from a text.
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.message, this.onRetry});
+  const ChatBubble({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.onActions,
+    this.onReaction,
+    this.quoted,
+    this.peerName,
+    this.me,
+  });
 
   final ChatMessage message;
 
   /// Set for a message that wasn't sent: tapping it sends it again.
   final VoidCallback? onRetry;
+
+  /// Holding it opens what can be done with it.
+  final VoidCallback? onActions;
+
+  /// Tapping a reaction under it sets (or takes back) the same one.
+  final ValueChanged<String>? onReaction;
+
+  /// The message it answers, when that is here.
+  final ChatMessage? quoted;
+
+  /// What the other person is called, for an answer to them.
+  final String? peerName;
+
+  /// This account, to tell its own reactions.
+  final String? me;
 
   @override
   Widget build(BuildContext context) {
@@ -506,15 +825,54 @@ class ChatBubble extends StatelessWidget {
         : m.mine
         ? scheme.onTertiaryContainer
         : scheme.onSurface;
+    final String time = timeLabel(context, m.at.toLocal());
     final String status = switch (m.status) {
       ChatStatus.sending => l.sending,
       ChatStatus.failed =>
         '${onRetry == null ? l.notSent : l.notSentTapToRetry} '
             '${chatProblemText(l, m.problem)}',
-      _ => timeLabel(context, m.at.toLocal()),
+      _ => m.edited != null && !m.gone ? '$time · ${l.chatEdited}' : time,
     };
+    final (IconData, String, Color)? tick = !m.mine || m.gone
+        ? null
+        : switch (m.status) {
+            ChatStatus.sent => (Icons.done, l.chatTickSent, scheme.tertiary),
+            ChatStatus.delivered => (
+              Icons.done_all,
+              l.chatTickDelivered,
+              scheme.tertiary,
+            ),
+            ChatStatus.read => (Icons.done_all, l.chatTickRead, scheme.primary),
+            _ => null,
+          };
     const Radius round = Radius.circular(18);
     const Radius tail = Radius.circular(4);
+    final TextStyle? textStyle = theme.textTheme.bodyLarge?.copyWith(
+      color: foreground,
+    );
+    final TextStyle? noteStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: foreground,
+      fontStyle: FontStyle.italic,
+    );
+    final Widget text = m.gone
+        ? Text(
+            l.chatDeleted,
+            key: const ValueKey<String>('chat-deleted'),
+            style: noteStyle,
+          )
+        : !m.known
+        ? Text(l.chatNeedsNewer, style: noteStyle)
+        // Selectable, except where a tap or a hold does something
+        // (selection would take it).
+        : onRetry == null && onActions == null
+        ? SelectableText(m.body, style: textStyle)
+        : Text(m.body, style: textStyle);
+    final ChatMessage? q = quoted;
+    final Map<String, int> reactions = <String, int>{};
+    for (final String emoji in m.reactions.values) {
+      reactions[emoji] = (reactions[emoji] ?? 0) + 1;
+    }
+    final String? mineReaction = me == null ? null : m.reactions[me];
     return Align(
       alignment: m.mine
           ? AlignmentDirectional.centerEnd
@@ -563,37 +921,86 @@ class ChatBubble extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onRetry,
+                  onLongPress: onActions,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
                     ),
-                    child: m.known
-                        // Selectable, except where a tap sends it again
-                        // (selection would take the tap).
-                        ? onRetry == null
-                              ? SelectableText(
-                                  m.body,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (q != null && !m.gone)
+                          Container(
+                            key: const ValueKey<String>('chat-quote'),
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              8,
+                              4,
+                              8,
+                              4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: foreground.withValues(alpha: 0.08),
+                              border: BorderDirectional(
+                                start: BorderSide(
+                                  color: scheme.tertiary,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  q.mine ? l.chatYouName : peerName ?? '',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: scheme.tertiary,
+                                  ),
+                                ),
+                                Text(
+                                  q.gone ? l.chatDeleted : q.body,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
                                     color: foreground,
                                   ),
-                                )
-                              : Text(
-                                  m.body,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    color: foreground,
-                                  ),
-                                )
-                        : Text(
-                            l.chatNeedsNewer,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: foreground,
-                              fontStyle: FontStyle.italic,
+                                ),
+                              ],
                             ),
                           ),
+                        text,
+                      ],
+                    ),
                   ),
                 ),
               ),
+              if (reactions.isNotEmpty && !m.gone)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Wrap(
+                    spacing: 4,
+                    children: <Widget>[
+                      for (final MapEntry<String, int> r in reactions.entries)
+                        ActionChip(
+                          key: ValueKey<String>('chat-reaction-${r.key}'),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          backgroundColor: r.key == mineReaction
+                              ? scheme.tertiaryContainer
+                              : null,
+                          label: Text(
+                            r.value > 1 ? '${r.key} ${r.value}' : r.key,
+                          ),
+                          onPressed: onReaction == null
+                              ? null
+                              : () => onReaction!(r.key),
+                        ),
+                    ],
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
                 child: Row(
@@ -611,6 +1018,16 @@ class ChatBubble extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (tick != null) ...<Widget>[
+                      const SizedBox(width: 4),
+                      Icon(
+                        tick.$1,
+                        key: ValueKey<String>('chat-tick-${m.status.name}'),
+                        size: 14,
+                        color: tick.$3,
+                        semanticLabel: tick.$2,
+                      ),
+                    ],
                   ],
                 ),
               ),

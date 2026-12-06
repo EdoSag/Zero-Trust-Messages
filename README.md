@@ -377,6 +377,20 @@ Texting (SMS), nothing else yet.
   `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`,
   `TWILIO_VERIFY_SERVICE_SID` and `CHAT_NUMBER_PEPPER` (a long random
   string, never changed). Until then both screens say it isn't set up.
+- **Receipts, typing, reactions, replies, editing and deleting** in
+  private chats (`lib/chat/chat_content.dart`, `chat_service.dart`).
+  Each is a small sealed note, marked as "not a message", so a version
+  that doesn't know a kind drops it instead of showing it. A message
+  shows one tick when the relay took it, two when it reached one of the
+  person's phones, and two in colour once they read it. Holding a
+  message reacts to it, answers it, copies it, or (one's own, for 24
+  hours) changes it or deletes it for everyone; "Delete for me" takes it
+  off one's own phones only. A note can only touch its own conversation,
+  and an edit or a deletion only its sender's own messages. Read
+  receipts and "typing" can each be turned off in the private chat
+  settings, for the whole account; whoever turns one off doesn't see
+  the other side's either. "Typing" isn't kept anywhere and is ignored
+  when it arrives late.
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
@@ -400,8 +414,7 @@ Texting (SMS), nothing else yet.
 - **Private chat** starts from an invite or a number; matching ZT
   Contacts comes next. Then waking a closed app
   when a message waits (without Google's push service), notifications for
-  private messages, comparing keys with a person, receipts, typing,
-  reactions, replies, editing and deleting.
+  private messages, and comparing keys with a person.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
   until the sender looks the person up again (within the hour), its
