@@ -19,4 +19,5 @@
     <string name="copy_code">העתקת %s</string>
     <string name="code_copied">הקוד הועתק</string>
     <string name="private_open">אפשר לפתוח את ZT Messages כדי לראות אותה.</string>
+    <string name="quick_replies">בדרך\nלא יכול/ה לדבר עכשיו, אחזור אליך\nתודה!\nבסדר, מתאים\nמתעכב/ת, סליחה</string>
 </resources>

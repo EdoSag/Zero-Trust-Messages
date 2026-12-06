@@ -1583,4 +1583,41 @@ class AppL10nHe extends AppL10n {
   String chatFrom(String name, String text) {
     return '$name: $text';
   }
+
+  @override
+  String get smsReactHint =>
+      'נשלח כהודעת טקסט, שאייפונים ורוב הטלפונים מציגים כתגובה.';
+
+  @override
+  String get quickReplies => 'תשובות מהירות';
+
+  @override
+  String get quickRepliesBody =>
+      'תשובות קצרות שמוצעות בהתראה על הודעה וליד תיבת הכתיבה.';
+
+  @override
+  String get quickRepliesDefault =>
+      'בדרך\nלא יכול/ה לדבר עכשיו, אחזור אליך\nתודה!\nבסדר, מתאים\nמתעכב/ת, סליחה';
+
+  @override
+  String get quickReplyAdd => 'הוספה';
+
+  @override
+  String get quickReplyNew => 'תשובה מהירה חדשה';
+
+  @override
+  String get quickRepliesReset => 'חזרה לתשובות הרגילות';
+
+  @override
+  String get quickRepliesFull =>
+      'אפשר עד 10 תשובות מהירות. הסירו אחת כדי להוסיף.';
+
+  @override
+  String get quickRepliesNone => 'אין תשובות מהירות.';
+
+  @override
+  String get quickReplyPick => 'תשובה מהירה';
+
+  @override
+  String get quickRepliesEdit => 'עריכת התשובות המהירות';
 }
