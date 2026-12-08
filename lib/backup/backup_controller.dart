@@ -130,9 +130,10 @@ typedef BackupVault = ({
   String userId,
 });
 
-/// The account signed in, or null.
+/// Whose vault is open: the account's id, or 'local' when Messages is
+/// used without an account. Null while locked.
 final backupAccountProvider = Provider<String?>(
-  (ref) => ref.watch(accountServiceProvider).currentUserId,
+  (ref) => ref.watch(ztVaultOwnerProvider),
 );
 
 /// The app's own encrypted items of the unlocked account. Read only when

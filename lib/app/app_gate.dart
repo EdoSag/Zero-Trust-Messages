@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zerotrust_messages/app/auth_providers.dart';
 import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
@@ -18,11 +17,15 @@ import 'package:zerotrust_messages/pages/thread_page.dart';
 import 'package:zerotrust_messages/private/private_controller.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 
-/// Routes between the shared account screens and the conversations.
+/// The shared account gate ([ZtAccountGate]) around the conversations.
 ///
-/// Signed out: sign in or create an account. Signed in but locked (cold
-/// start, auto-lock): unlock with the account password or biometrics. A new
-/// recovery key is always shown, and confirmed, before the vault opens.
+/// With an account: sign in, unlock with the password or biometrics,
+/// recovery key first. Without one ("Use without an account"): texts,
+/// their backup and private conversations stay on this device under a key
+/// made on the device, and unlock with the phone's screen lock or the app
+/// passcode. Signing in later offers to move them into the account.
+/// Private chat and the ZT Contacts address book go through the account,
+/// so they need one.
 ///
 /// Texts still arrive, notify and can be answered from the notification
 /// while this screen is locked or the app is closed: that part runs in
@@ -34,18 +37,12 @@ class AppGate extends ConsumerStatefulWidget {
   ConsumerState<AppGate> createState() => _AppGateState();
 }
 
-class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
-  /// Stays on the sign-in screen until it hands back a result, even though
-  /// Supabase reports the session a moment earlier.
-  late bool _signingIn = ref.read(currentUserProvider) == null;
-  UnlockResult? _awaitingRecoveryKey;
-
+class _AppGateState extends ConsumerState<AppGate> {
   late final SmsPlatform _platform = ref.read(smsPlatformProvider);
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _platform.listen();
     // Already unlocked when this screen starts (it is told about every
     // later unlock in build): the backup catches up now.
@@ -59,8 +56,10 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
   }
 
   /// Private chat, when it is on: this phone's keys check in, then
-  /// messages are received while the app is unlocked.
+  /// messages are received while the app is unlocked. Without an account
+  /// there is none.
   void _chatUnlocked() {
+    if (ref.read(ztLocalVaultOpenProvider)) return;
     ref
         .read(chatKeysProvider.notifier)
         .unlocked()
@@ -68,59 +67,22 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
         .ignore();
   }
 
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  /// A key still waiting behind the recovery-key screen is zeroed when the
-  /// app leaves the foreground, so coming back asks for the password.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      final UnlockResult? pending = _awaitingRecoveryKey;
-      if (pending != null) {
-        pending.dek.fillRange(0, pending.dek.length, 0);
-        setState(() => _awaitingRecoveryKey = null);
-      }
-    }
-  }
-
-  Future<void> _onUnlocked(UnlockResult result) async {
-    // Messages reads the address book ZT Contacts keeps in the same
-    // account, so it also derives the Contacts key while it holds the
-    // account key.
-    await ref.read(contactsKeyProvider.notifier).deriveFrom(result.dek);
-    if (!mounted) return;
-    if (result.newRecoveryKey != null) {
-      setState(() {
-        _signingIn = false;
-        _awaitingRecoveryKey = result;
-      });
+  /// Messages reads the address book ZT Contacts keeps in the same
+  /// account, so it also derives the Contacts key while it holds the
+  /// account key. Without an account there is none to read.
+  Future<void> _beforeOpen(UnlockResult result) async {
+    if (result.local) {
+      ref.read(contactsKeyProvider.notifier).clear();
       return;
     }
-    setState(() => _signingIn = false);
-    ref
-        .read(vaultControllerProvider.notifier)
-        .unlock(result.dek, legacyDek: result.legacyDek);
+    await ref.read(contactsKeyProvider.notifier).deriveFrom(result.dek);
   }
-
-  void _forgotPassword() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          ZtForgotPasswordScreen(redirectTo: EmailLinks.passwordReset),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
     ref.listen(vaultControllerProvider, (VaultState? before, VaultState next) {
       if (next is VaultLocked) {
-        // Don't leave a conversation open over a locked vault, and drop
-        // the names held in memory for notifications.
-        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+        // Drop the names held in memory for notifications.
         _platform.setVisibleThread(null).ignore();
         _platform.lockNames().ignore();
         _platform.setPrivateVisible(false).ignore();
@@ -131,64 +93,22 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
         // in while the app was closed.
         ref.read(backupProvider.notifier).unlocked().ignore();
         // The private texts the phone held back meanwhile move into the
-        // account's items.
+        // vault's items.
         ref.read(privateProvider.notifier).unlocked().ignore();
         // Private chat, when it is on: this phone's keys check in, and
         // messages are received.
         _chatUnlocked();
       }
     });
-    ref.listen(currentUserProvider, (_, user) {
-      if (user == null) {
-        // The names kept for locked notifications go with the account.
-        _platform.clearNames().ignore();
-        ref.read(vaultControllerProvider.notifier).lock();
-        setState(() => _signingIn = true);
-      }
-    });
-
-    final UnlockResult? pending = _awaitingRecoveryKey;
-    if (pending != null) {
-      return ZtRecoveryKeyScreen(
-        recoveryKey: pending.newRecoveryKey!,
-        onDone: () {
-          setState(() => _awaitingRecoveryKey = null);
-          ref
-              .read(vaultControllerProvider.notifier)
-              .unlock(pending.dek, legacyDek: pending.legacyDek);
-        },
-      );
-    }
-
-    if (ref.watch(passwordRecoveryProvider)) {
-      return ZtResetPasswordScreen(
-        onUnlocked: (UnlockResult result) {
-          ref.read(passwordRecoveryProvider.notifier).done();
-          _onUnlocked(result);
-        },
-      );
-    }
-
-    final user = ref.watch(currentUserProvider);
-    if (user == null || _signingIn) {
-      return ZtSignInScreen(
-        emailRedirectTo: EmailLinks.confirmed,
-        onUnlocked: _onUnlocked,
-        onForgotPassword: _forgotPassword,
-      );
-    }
-
-    if (ref.watch(vaultControllerProvider) is VaultLocked) {
-      return ZtUnlockScreen(
-        email: user.email,
-        onUnlocked: _onUnlocked,
-        onSignOut: () => ref.read(accountServiceProvider).signOut(),
-        onForgotPassword: _forgotPassword,
-      );
-    }
-
-    // Touches count as activity for auto-lock: see ZeroTrustMessagesApp.
-    return const _MessagesHome();
+    return ZtAccountGate(
+      emailRedirectTo: EmailLinks.confirmed,
+      passwordResetRedirectTo: EmailLinks.passwordReset,
+      beforeOpen: _beforeOpen,
+      // The names kept for locked notifications go with the account.
+      onSignedOut: () => _platform.clearNames().ignore(),
+      // Touches count as activity for auto-lock: see ZeroTrustMessagesApp.
+      home: (_) => const _MessagesHome(),
+    );
   }
 }
 

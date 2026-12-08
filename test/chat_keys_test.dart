@@ -530,6 +530,7 @@ void main() {
       FakeChatPlatform? platform,
       Locale locale = const Locale('en'),
       Widget child = const ChatSettingsPage(),
+      bool local = false,
     }) async {
       final FakeChatServer s = server ?? FakeChatServer();
       final ZtIdentity identity =
@@ -547,6 +548,7 @@ void main() {
             ),
             chatIdentityProvider.overrideWithValue(identity),
             chatClockProvider.overrideWithValue(() => p.now),
+            ztLocalVaultOpenProvider.overrideWithValue(local),
           ],
         ),
       );
@@ -696,6 +698,24 @@ void main() {
         expect(find.byType(ChatSettingsPage), findsOneWidget);
       },
     );
+
+    testWidgets('without an account the Settings row says it needs one', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        local: true,
+        child: const Scaffold(body: ChatTile()),
+      );
+      expect(find.text('Private chat'), findsOneWidget);
+      expect(
+        find.text('This needs an account. Sign in to use it.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('chat-row')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatSettingsPage), findsNothing);
+    });
 
     testWidgets('no Settings row where private chat can\'t run', (
       WidgetTester tester,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
@@ -17,6 +18,16 @@ class ChatTile extends ConsumerWidget {
     final ChatKeysState chat = ref.watch(chatKeysProvider);
     if (!chat.supported) return const SizedBox.shrink();
     final AppL10n l = context.l10n;
+    // Private chat goes through the account.
+    if (ref.watch(ztLocalVaultOpenProvider)) {
+      return ListTile(
+        key: const ValueKey<String>('chat-row'),
+        leading: const Icon(Icons.lock_outline),
+        title: Text(l.privateChat),
+        subtitle: Text(ZtL10n.of(context).errNeedsAccount),
+        enabled: false,
+      );
+    }
     return ListTile(
       key: const ValueKey<String>('chat-row'),
       leading: const Icon(Icons.lock_outline),
