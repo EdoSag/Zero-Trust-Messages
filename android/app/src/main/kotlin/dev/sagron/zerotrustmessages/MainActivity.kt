@@ -529,6 +529,14 @@ class MainActivity : FlutterFragmentActivity() {
                             true
                         }
                     }
+                    "adoptPrivate" -> {
+                        val from = call.argument<String>("from") ?: ""
+                        val to = call.argument<String>("to") ?: ""
+                        offMain(result) {
+                            PrivateTexts.adopt(applicationContext, from, to)
+                            true
+                        }
+                    }
                     "privateJournal" -> {
                         val owner = call.argument<String>("owner") ?: ""
                         offMain(result) { PrivateTexts.journal(applicationContext, owner) }
