@@ -930,6 +930,18 @@ class FakeSmsPlatform extends SmsPlatform {
   }
 
   @override
+  Future<void> adoptPrivate(String from, String to) async {
+    final List<String>? moved = privateLists.remove(from);
+    if (moved != null) {
+      privateLists[to] = <String>{...?privateLists[to], ...moved}.toList()
+        ..sort();
+    }
+    for (var i = 0; i < journal.length; i++) {
+      if (journal[i].$1 == from) journal[i] = (to, journal[i].$2);
+    }
+  }
+
+  @override
   Future<List<PrivateEntry>> privateJournal(String owner) async =>
       <PrivateEntry>[
         for (final (String, PrivateEntry) line in journal)

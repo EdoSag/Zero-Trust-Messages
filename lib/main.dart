@@ -10,6 +10,7 @@ import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/messages_config.dart';
 import 'package:zerotrust_messages/app/native_strings.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zerotrust_messages/private/private_move.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +24,13 @@ Future<void> main() async {
   await ZtLanguageController.preload();
   runApp(
     ProviderScope(
-      overrides: [ztAppConfigProvider.overrideWithValue(messagesAppConfig)],
+      overrides: [
+        ztAppConfigProvider.overrideWithValue(messagesAppConfig),
+        // Private conversations kept without an account stay private in it.
+        ztLocalMoveSourceProvider.overrideWith(
+          (ref) => ref.watch(messagesLocalMoveSourceProvider),
+        ),
+      ],
       child: const ZeroTrustMessagesApp(),
     ),
   );

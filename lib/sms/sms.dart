@@ -1181,6 +1181,12 @@ class SmsPlatform {
         'keys': keys,
       });
 
+  /// Data kept without an account ([from]) moved into account [to]: the
+  /// numbers [from] marked private on this phone, and the texts held for
+  /// it, become [to]'s.
+  Future<void> adoptPrivate(String from, String to) =>
+      _call<void>('adoptPrivate', <String, Object?>{'from': from, 'to': to});
+
   /// The private texts the phone holds for [owner] until they are moved
   /// into the account's items, oldest first. At most 500 a call.
   Future<List<PrivateEntry>> privateJournal(String owner) async {
