@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zerotrust_messages/util/file_size.dart';
 import 'package:zerotrust_messages/chat/chat_media_views.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
@@ -315,53 +316,23 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       return;
     }
     if (!mounted) return;
-    final _AttachKind? kind = await showModalBottomSheet<_AttachKind>(
-      context: context,
-      showDragHandle: true,
-      builder: (BuildContext context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              key: const ValueKey<String>('attach-kind-picture'),
-              leading: const Icon(Icons.image_outlined),
-              title: Text(context.l10n.picture),
-              onTap: () => Navigator.pop(context, _AttachKind.picture),
-            ),
-            ListTile(
-              key: const ValueKey<String>('attach-kind-video'),
-              leading: const Icon(Icons.videocam_outlined),
-              title: Text(context.l10n.attachVideo),
-              subtitle: Text(context.l10n.attachVideoHint),
-              onTap: () => Navigator.pop(context, _AttachKind.video),
-            ),
-            ListTile(
-              key: const ValueKey<String>('attach-kind-file'),
-              leading: const Icon(Icons.attach_file),
-              title: Text(context.l10n.attachFile),
-              subtitle: Text(context.l10n.attachFileHint),
-              onTap: () => Navigator.pop(context, _AttachKind.file),
-            ),
-          ],
-        ),
-      ),
-    );
+    final AttachKind? kind = await pickAttachKind(context);
     if (kind == null || !mounted || _picking || _sending) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
     setState(() {
       _picking = true;
       // Making a video smaller takes a while: say so.
-      _shrinking = kind == _AttachKind.video;
+      _shrinking = kind == AttachKind.video;
     });
     PickedPicture? picked;
     bool unreadable = false;
     FileTooBig? tooBig;
     try {
-      picked = kind == _AttachKind.picture
+      picked = kind == AttachKind.picture
           ? await _platform.pickPicture(sim: sim?.id)
           : await _platform.pickFile(
               sim: sim?.id,
-              video: kind == _AttachKind.video,
+              video: kind == AttachKind.video,
             );
     } on FileTooBig catch (e) {
       tooBig = e;
@@ -389,13 +360,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _say(
         seconds != null
             ? context.l10n.videoTooLong(seconds)
-            : kind == _AttachKind.video
+            : kind == AttachKind.video
             ? context.l10n.videoTooBig(most)
             : context.l10n.fileTooBig(most),
       );
     } else if (unreadable) {
       _say(
-        kind == _AttachKind.picture
+        kind == AttachKind.picture
             ? context.l10n.pictureUnreadable
             : context.l10n.fileUnreadable,
       );
@@ -1962,14 +1933,53 @@ class _Note extends StatelessWidget {
 }
 
 /// What the attach button offers.
-enum _AttachKind { picture, video, file }
+enum AttachKind { picture, video, file }
 
-/// A size for people: "240 KB", "1.2 MB".
-String fileSize(int bytes) {
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} KB';
-  final double mb = bytes / (1024 * 1024);
-  return '${mb.toStringAsFixed(mb >= 10 ? 0 : 1)} MB';
-}
+/// Asks what to attach: a picture, a video or a file. In a text
+/// conversation it says how little fits a picture message; with
+/// [forChat], how much private chat takes.
+Future<AttachKind?> pickAttachKind(
+  BuildContext context, {
+  bool forChat = false,
+}) => showModalBottomSheet<AttachKind>(
+  context: context,
+  showDragHandle: true,
+  builder: (BuildContext context) => SafeArea(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        ListTile(
+          key: const ValueKey<String>('attach-kind-picture'),
+          leading: const Icon(Icons.image_outlined),
+          title: Text(context.l10n.picture),
+          onTap: () => Navigator.pop(context, AttachKind.picture),
+        ),
+        ListTile(
+          key: const ValueKey<String>('attach-kind-video'),
+          leading: const Icon(Icons.videocam_outlined),
+          title: Text(context.l10n.attachVideo),
+          subtitle: Text(
+            forChat
+                ? context.l10n.chatAttachVideoHint
+                : context.l10n.attachVideoHint,
+          ),
+          onTap: () => Navigator.pop(context, AttachKind.video),
+        ),
+        ListTile(
+          key: const ValueKey<String>('attach-kind-file'),
+          leading: const Icon(Icons.attach_file),
+          title: Text(context.l10n.attachFile),
+          subtitle: Text(
+            forChat
+                ? context.l10n.chatAttachFileHint
+                : context.l10n.attachFileHint,
+          ),
+          onTap: () => Navigator.pop(context, AttachKind.file),
+        ),
+      ],
+    ),
+  ),
+);
 
 /// A video or another file that goes out with the next message, shown
 /// above the box: its first picture when it is a video, its name and how

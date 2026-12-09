@@ -2707,6 +2707,36 @@ abstract class AppL10n {
   /// **'That file can\'t be read as a picture.'**
   String get chatPictureUnreadable;
 
+  /// No description provided for @chatAttachVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 8 MB. A bigger video is made smaller on your phone first.'**
+  String get chatAttachVideoHint;
+
+  /// No description provided for @chatAttachFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Any file up to 8 MB.'**
+  String get chatAttachFileHint;
+
+  /// No description provided for @chatFileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big for private chat. At most {size} fits.'**
+  String chatFileTooBig(String size);
+
+  /// No description provided for @chatVideoTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is too long for private chat. About {minutes} minutes fit.'**
+  String chatVideoTooLong(int minutes);
+
+  /// No description provided for @chatNoAppOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone opens this file.'**
+  String get chatNoAppOpens;
+
   /// No description provided for @chatNewGroup.
   ///
   /// In en, this message translates to:

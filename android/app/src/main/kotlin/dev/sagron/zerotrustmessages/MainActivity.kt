@@ -14,6 +14,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import java.io.File
 import dev.sagron.zerotrustmessages.chat.ChatChannel
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -35,6 +36,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingPictureSim = -1
     private var pendingFile: MethodChannel.Result? = null
     private var pendingFileSim = -1
+    private var pendingFileForChat = false
     private var pendingChatPicture: MethodChannel.Result? = null
     private var pendingMic: MethodChannel.Result? = null
 
@@ -467,7 +469,17 @@ class MainActivity : FlutterFragmentActivity() {
                         result,
                         (call.argument<Number>("sim") ?: -1).toInt(),
                         call.argument<Boolean>("video") == true,
+                        forChat = false,
                     )
+                    "pickChatFile" -> pickFile(
+                        result, -1, call.argument<Boolean>("video") == true, forChat = true,
+                    )
+                    "openChatFile" -> {
+                        val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                        val name = call.argument<String>("name") ?: ""
+                        val type = call.argument<String>("type") ?: ""
+                        offMain(result) { openChatFile(bytes, name, type) }
+                    }
                     "discardPicture" -> {
                         MmsOutgoing.discard(this, call.argument<String>("token") ?: "")
                         result.success(null)
@@ -736,12 +748,15 @@ class MainActivity : FlutterFragmentActivity() {
      * picture message from the SIM [sim]. Answers like [pickPicture],
      * with the file's `name` and `type` too; or `tooBig` with the most
      * that fits (`limit`, bytes) and, for a video too long to be made
-     * small enough, how many `seconds` fit.
+     * small enough, how many `seconds` fit. With [forChat], the file is
+     * for private chat instead: the answer carries its `bytes`, and it
+     * may weigh up to [CHAT_FILE_BYTES].
      */
-    private fun pickFile(result: MethodChannel.Result, sim: Int, video: Boolean) {
+    private fun pickFile(result: MethodChannel.Result, sim: Int, video: Boolean, forChat: Boolean) {
         pendingFile?.success(null)
         pendingFile = result
         pendingFileSim = sim
+        pendingFileForChat = forChat
         val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(if (video) "video/*" else "*/*")
@@ -765,12 +780,15 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /** Makes the picked file ready to send; a video too big as it is gets made smaller first. */
-    private fun prepareFile(waiting: MethodChannel.Result, picked: Uri, sim: Int) {
+    private fun prepareFile(waiting: MethodChannel.Result, picked: Uri, sim: Int, forChat: Boolean) {
         val app = applicationContext
         val failed = mapOf<String, Any?>("failed" to true)
         Thread {
             val ready = try {
-                MmsOutgoing.prepareFile(app, picked, sim) ?: failed
+                (
+                    if (forChat) MmsOutgoing.prepareChatFile(app, picked, CHAT_FILE_BYTES)
+                    else MmsOutgoing.prepareFile(app, picked, sim)
+                    ) ?: failed
             } catch (_: Exception) {
                 failed
             }
@@ -795,7 +813,10 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                     } else {
                         offMain(waiting) {
-                            MmsOutgoing.prepareShrunk(app, picked, file, sim) ?: failed
+                            (
+                                if (forChat) MmsOutgoing.prepareChatShrunk(app, picked, file, limit)
+                                else MmsOutgoing.prepareShrunk(app, picked, file, sim)
+                                ) ?: failed
                         }
                     }
                 }
@@ -873,6 +894,32 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * Hands a video or file of a private chat to another app to open. It
+     * is written, opened, into the app's own shared folder for that; the
+     * copies made before are removed first, and Android clears the folder
+     * with the app's cache.
+     */
+    private fun openChatFile(bytes: ByteArray, name: String, type: String): Boolean {
+        if (bytes.isEmpty()) return false
+        return try {
+            val folder = File(cacheDir, "shared")
+            folder.listFiles()?.forEach { it.delete() }
+            folder.mkdirs()
+            val file = File(folder, "chat-" + MmsOutgoing.safeName(name, type))
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, type.ifBlank { "*/*" })
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun openNotificationSettings() {
         startActivity(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -906,7 +953,11 @@ class MainActivity : FlutterFragmentActivity() {
             val waiting = pendingFile ?: return
             pendingFile = null
             val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
-            if (picked == null) waiting.success(null) else prepareFile(waiting, picked, pendingFileSim)
+            if (picked == null) {
+                waiting.success(null)
+            } else {
+                prepareFile(waiting, picked, pendingFileSim, pendingFileForChat)
+            }
         }
         if (requestCode == REQUEST_PICTURE) {
             val waiting = pendingPicture ?: return
@@ -952,5 +1003,8 @@ class MainActivity : FlutterFragmentActivity() {
         private const val REQUEST_CHAT_PICTURE = 4204
         private const val REQUEST_MIC = 4205
         private const val REQUEST_FILE = 4206
+
+        /** The most a video or file in private chat may weigh (ChatMedia.maxBytes). */
+        private const val CHAT_FILE_BYTES = 8 * 1024 * 1024
     }
 }

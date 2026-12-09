@@ -22,8 +22,9 @@ import 'package:flutter/foundation.dart';
 /// - `group`: who is in the group `g` and what it is called, as the
 ///   sender sees it now (`b` is a ChatGroupInfo).
 ///
-/// Pictures and voice notes are messages of kinds `picture` and `voice`
-/// whose `b` is the encrypted file's place and key (see ChatMedia).
+/// Pictures, voice notes, videos and other files are messages of kinds
+/// `picture`, `voice`, `video` and `file` whose `b` is the encrypted
+/// file's place and key (see ChatMedia).
 ///
 /// - `i`: the message's own id, 32 hex characters, made by the sender. A
 ///   message sent again keeps it, so the other side keeps one copy.
@@ -168,6 +169,8 @@ class ChatContent {
   static const String resetKind = 'reset';
   static const String pictureKind = 'picture';
   static const String voiceKind = 'voice';
+  static const String videoKind = 'video';
+  static const String fileKind = 'file';
   static const String groupKind = 'group';
 
   /// The most messages one receipt names.
@@ -222,9 +225,23 @@ class ChatContent {
 
   bool get known => kinds.contains(kind);
 
-  /// The kinds of message this version shows ([pictureKind] and
-  /// [voiceKind] carry a ChatMedia as their body).
-  static const Set<String> kinds = <String>{textKind, pictureKind, voiceKind};
+  /// The kinds of message this version shows (all but [textKind] carry a
+  /// ChatMedia as their body).
+  static const Set<String> kinds = <String>{
+    textKind,
+    pictureKind,
+    voiceKind,
+    videoKind,
+    fileKind,
+  };
+
+  /// The kinds whose body is a ChatMedia.
+  static const Set<String> mediaKinds = <String>{
+    pictureKind,
+    voiceKind,
+    videoKind,
+    fileKind,
+  };
 
   static final RegExp _id = RegExp(r'^[0-9a-f]{32}$');
 

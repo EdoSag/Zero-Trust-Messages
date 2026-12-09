@@ -470,6 +470,15 @@ Texting (SMS), nothing else yet.
   30 days (the server drops the reading rights after 35). Each phone
   keeps its encrypted copy, so a picture downloads once. Pictures and
   voice notes can be answered, reacted to and deleted, not changed.
+- **Videos and files in private chat.** The same button offers Video and
+  File, up to 8 MB each, encrypted and kept like pictures. A bigger
+  video is made smaller on the phone first (`VideoShrink.kt`): at 8 MB
+  a minute or two still looks good, and about 13 minutes is the most
+  that fits. A video or file shows as a row with its name and size; a
+  tap downloads it, opens it on the phone and hands it to another app
+  (it is written, opened, into the app's cache for that, and replaced
+  by the next one). A version before 0.27 shows "needs a newer version"
+  in its place.
 - **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
   "New group" under New chat makes a group from people one already
   chats with (up to 32). There is no group key and nothing about the
@@ -540,7 +549,7 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** sends no videos or other files, and a group can't
+- **Private chat**: a group can't
   hand its maker's role to someone else. A picture or voice note older than 30 days is gone from the
   server: a phone that didn't open it before then can't.
 - A phone set up again under the same number that also drew the same

@@ -7,7 +7,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 
 import 'chat_content.dart';
 
-/// A picture or a voice note in private chat. The file is encrypted on the
+/// A picture, a voice note, a video or another file in private chat. The file is encrypted on the
 /// sending phone with its own random key (Core's [AttachmentCipher]) and
 /// put in the bucket `zt-chat-media` at `<sender>/<32 hex>`; this, with
 /// the key, travels inside the sealed message as its body. The server
@@ -23,7 +23,12 @@ class ChatMedia {
     this.width,
     this.height,
     this.millis,
+    this.fileName,
   });
+
+  /// The name a video or another file had on the sender's phone. Only
+  /// shown, and used for the ending when another app opens the file.
+  final String? fileName;
 
   static const String pictureKind = 'picture';
   static const String voiceKind = 'voice';
@@ -67,6 +72,7 @@ class ChatMedia {
     'w': ?width,
     'h': ?height,
     'd': ?millis,
+    'f': ?fileName,
   });
 
   /// Null when [body] isn't one.
@@ -101,7 +107,23 @@ class ChatMedia {
       width: small(json['w'], 100000),
       height: small(json['h'], 100000),
       millis: small(json['d'], maxVoice.inMilliseconds * 2),
+      fileName: cleanFileName(json['f']),
     );
+  }
+
+  /// A file name as shown: nothing that could be read as a folder or
+  /// that doesn't print, at most 100 characters. Null when nothing is
+  /// left (or [raw] isn't text).
+  static String? cleanFileName(Object? raw) {
+    if (raw is! String) return null;
+    final String clean = String.fromCharCodes(
+      raw.runes.where((int c) => c >= 0x20 && c != 0x2f && c != 0x5c),
+    ).trim();
+    if (clean.isEmpty) return null;
+    final List<int> runes = clean.runes.toList();
+    return runes.length <= 100
+        ? clean
+        : String.fromCharCodes(runes.sublist(runes.length - 100));
   }
 
   /// [plain] sealed with a new key, to be put at `<owner>/<new id>`.
@@ -112,6 +134,7 @@ class ChatMedia {
     int? width,
     int? height,
     int? millis,
+    String? fileName,
   }) async {
     final String id = ChatContent.newId();
     final Uint8List key = Kdf.randomBytes(32);
@@ -129,6 +152,7 @@ class ChatMedia {
         width: width,
         height: height,
         millis: millis,
+        fileName: cleanFileName(fileName),
       ),
       sealed,
     );

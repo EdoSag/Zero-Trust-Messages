@@ -1480,8 +1480,8 @@ class ChatService extends Notifier<ChatServiceState> {
     return _queue(() => _deliver(history, message, content));
   }
 
-  /// Sends a picture or voice note ([kind] is ChatContent.pictureKind or
-  /// voiceKind): encrypted here, put on the server for [peer] and this
+  /// Sends a picture, voice note, video or file ([kind] is one of
+  /// ChatContent.mediaKinds): encrypted here, put on the server for [peer] and this
   /// account's other phones, then sent like a message. The encrypted copy
   /// stays on this phone, so it shows at once and can be sent again.
   Future<ChatSendOutcome> sendMedia(
@@ -1492,6 +1492,7 @@ class ChatService extends Notifier<ChatServiceState> {
     int? width,
     int? height,
     int? millis,
+    String? fileName,
     String? replyTo,
   }) async {
     final ChatHistory? history = _history;
@@ -1501,7 +1502,7 @@ class ChatService extends Notifier<ChatServiceState> {
     }
     if (plain.isEmpty ||
         plain.length > ChatMedia.maxBytes ||
-        (kind != ChatContent.pictureKind && kind != ChatContent.voiceKind)) {
+        !ChatContent.mediaKinds.contains(kind)) {
       return ChatSendOutcome.badText;
     }
     final (ChatMedia media, Uint8List sealed) = await ChatMedia.seal(
@@ -1511,6 +1512,7 @@ class ChatService extends Notifier<ChatServiceState> {
       width: width,
       height: height,
       millis: millis,
+      fileName: fileName,
     );
     final AttachmentCache cache = await ref.read(chatMediaCacheProvider.future);
     await cache.write(chatMediaCacheId(media), sealed);

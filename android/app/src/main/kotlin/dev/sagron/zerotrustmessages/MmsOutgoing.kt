@@ -367,6 +367,58 @@ object MmsOutgoing {
         }
     }
 
+    /**
+     * The video or file the user picked, for private chat: its bytes,
+     * name and kind, when it is at most [limit] bytes. Else `tooBig`
+     * with `limit`, and `video` for a video (which can be made smaller,
+     * see [VideoShrink]). Null when it can't be read.
+     */
+    fun prepareChatFile(context: Context, picked: Uri, limit: Int): Map<String, Any?>? {
+        return try {
+            val type = typeOf(context, picked)
+            val bytes = readUpTo(context, picked, limit)
+                ?: return mapOf(
+                    "tooBig" to true, "limit" to limit, "video" to type.startsWith("video/")
+                )
+            if (bytes.isEmpty()) return null
+            mapOf(
+                "bytes" to bytes, "type" to type,
+                "name" to chatName(nameOf(context, picked), type),
+            )
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
+    /** A video made smaller by [VideoShrink], for private chat. */
+    fun prepareChatShrunk(context: Context, picked: Uri, shrunk: File, limit: Int): Map<String, Any?>? {
+        return try {
+            if (shrunk.length() <= 0L || shrunk.length() > limit) return null
+            val name = nameOf(context, picked).substringBeforeLast('.') + ".mp4"
+            mapOf(
+                "bytes" to shrunk.readBytes(), "type" to "video/mp4",
+                "name" to chatName(name, "video/mp4"),
+            )
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        } finally {
+            shrunk.delete()
+        }
+    }
+
+    /**
+     * A file's name as private chat carries it: any letters, but nothing
+     * that could be read as a folder, and not too long.
+     */
+    internal fun chatName(name: String, type: String): String {
+        val clean = name.filter { it != '/' && it != '\\' && it >= ' ' }.trim().trim('.')
+        return if (clean.isEmpty()) safeName("", type) else clean.takeLast(100)
+    }
+
     /** The most a file sent from [sim] may weigh. */
     fun fileLimit(context: Context, sim: Int): Int = maxBytes(context, sim) - ROOM_FOR_REST
 
