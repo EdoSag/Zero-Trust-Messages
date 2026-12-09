@@ -167,6 +167,9 @@ abstract final class WebLinkErrors {
   /// Private chat isn't on (or not running) on the phone.
   static const String noChat = 'noChat';
   static const String tooBig = 'tooBig';
+
+  /// The request didn't name this phone: say hello first.
+  static const String noHost = 'noHost';
 }
 
 /// The phone said no.

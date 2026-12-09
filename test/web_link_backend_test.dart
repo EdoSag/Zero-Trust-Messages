@@ -96,6 +96,37 @@ void main() {
     expect(thread['more'], isFalse);
   });
 
+  test('a spam, blocked or unknown conversation is not handed over', () async {
+    for (final int id in <int>[2, 99]) {
+      await expectLater(
+        backend.answer(WebLinkOps.smsThread, <String, Object?>{'id': id}),
+        throwsA(isA<WebLinkRefused>()),
+      );
+    }
+    // One the browser had open is blocked on the phone meanwhile.
+    await backend.answer(WebLinkOps.smsThread, const <String, Object?>{
+      'id': 1,
+    });
+    phone.threads = <Conversation>[
+      Conversation(
+        threadId: 1,
+        addresses: const <String>[_ada],
+        snippet: 'See you',
+        date: DateTime(2026, 12, 1),
+        blocked: true,
+      ),
+    ];
+    await expectLater(
+      backend.answer(WebLinkOps.smsThread, const <String, Object?>{'id': 1}),
+      throwsA(isA<WebLinkRefused>()),
+    );
+    // A picture is given only from a conversation that was handed over.
+    await expectLater(
+      backend.answer(WebLinkOps.smsPicture, const <String, Object?>{'part': 7}),
+      throwsA(isA<WebLinkRefused>()),
+    );
+  });
+
   test('a text from the browser goes out from the phone', () async {
     await backend.answer(WebLinkOps.smsSend, const <String, Object?>{
       'to': <String>[_ada],

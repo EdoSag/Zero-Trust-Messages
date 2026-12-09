@@ -88,7 +88,19 @@ class WebLinkHost extends Notifier<WebLinkHostState> {
   Timer? _retry;
   int _generation = 0;
 
+  /// This phone's name on the link, new each time the app starts. A
+  /// browser learns it from "hello" and puts it on what it asks next, so
+  /// that with two phones on one account only the one it talks to
+  /// answers, and a text is never sent twice.
+  final String _id = WebLinkProtocol.newId();
+
+  /// When this app started listening for the first time. Nothing written
+  /// before it is taken: what was taken then is no longer remembered.
+  DateTime? _born;
+
   /// Requests taken, by session and id, with when: none is taken twice.
+  /// Kept while the link is down (locked, switched off and on), so a
+  /// recorded request can't be played again after it comes back.
   final Map<String, DateTime> _taken = <String, DateTime>{};
 
   /// When each browser tab last asked.
@@ -178,6 +190,7 @@ class WebLinkHost extends Notifier<WebLinkHostState> {
     }
     _keys = keys;
     _channel = channel;
+    _born ??= _now;
     _frames = channel.frames.listen(_incoming);
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => _sweep());
     state = state.copyWith(running: true, failed: false);
@@ -193,7 +206,6 @@ class WebLinkHost extends Notifier<WebLinkHostState> {
     final WebLinkChannel? channel = _channel;
     _channel = null;
     _keys = null;
-    _taken.clear();
     final bool had = _seen.isNotEmpty;
     _seen.clear();
     if (had) _backend.browsersChanged(0).ignore();
@@ -244,6 +256,11 @@ class WebLinkHost extends Notifier<WebLinkHostState> {
     // Too old, too new, or taken before: not answered at all, so a
     // recorded request can't be played again.
     if (now.difference(at).abs() > WebLinkProtocol.maxAge) return;
+    final DateTime? born = _born;
+    if (born != null && at.isBefore(born)) return;
+    // Meant for another phone of this account.
+    final Object? host = frame['h'];
+    if (host != null && host != _id) return;
     final String name = '$session/$id';
     if (_taken.containsKey(name)) return;
     _taken[name] = now;
@@ -263,9 +280,16 @@ class WebLinkHost extends Notifier<WebLinkHostState> {
         : const <String, Object?>{};
     Map<String, Object?> answer;
     try {
+      // Everything but "hello" must name this phone.
+      if (op != WebLinkOps.hello && host != _id) {
+        throw const WebLinkRefused(WebLinkErrors.noHost);
+      }
       answer = <String, Object?>{
         'ok': true,
-        'r': await _backend.answer(op, args),
+        'r': <String, Object?>{
+          ...await _backend.answer(op, args),
+          if (op == WebLinkOps.hello) 'host': _id,
+        },
       };
     } on WebLinkRefused catch (e) {
       answer = <String, Object?>{'ok': false, 'e': e.why};
