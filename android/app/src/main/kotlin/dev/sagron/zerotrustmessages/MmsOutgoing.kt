@@ -455,12 +455,13 @@ object MmsOutgoing {
      * that fits [type] when the name has none.
      */
     internal fun safeName(name: String, type: String): String {
-        val plain = name.trim().map { c ->
+        fun plain(text: String): String = text.map { c ->
             if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '.' || c == '-' || c == '_') c else '_'
-        }.joinToString("").trim('.', '_')
-        val dot = plain.lastIndexOf('.')
-        var stem = if (dot > 0) plain.substring(0, dot) else plain
-        var ending = if (dot > 0) plain.substring(dot + 1) else ""
+        }.joinToString("")
+        val trimmed = name.trim()
+        val dot = trimmed.lastIndexOf('.')
+        var stem = plain(if (dot > 0) trimmed.substring(0, dot) else trimmed).trim('.', '_')
+        var ending = plain(if (dot > 0) trimmed.substring(dot + 1) else "").replace("_", "").replace(".", "")
         if (ending.isEmpty() || ending.length > 5) {
             ending = when {
                 type == "video/mp4" -> "mp4"
