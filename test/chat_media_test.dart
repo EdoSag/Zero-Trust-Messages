@@ -51,6 +51,35 @@ void main() {
   setUp(() => chatTestNow = DateTime.utc(2026, 12, 7, 9));
 
   group('ChatMedia', () {
+    test('a file keeps its name, cleaned of folders and odd characters', () {
+      expect(ChatMedia.cleanFileName('bill.pdf'), 'bill.pdf');
+      expect(ChatMedia.cleanFileName('../../etc/passwd'), '....etcpasswd');
+      expect(ChatMedia.cleanFileName('a\\b\u0000c.txt'), 'abc.txt');
+      expect(ChatMedia.cleanFileName('  '), isNull);
+      expect(ChatMedia.cleanFileName(7), isNull);
+      expect(ChatMedia.cleanFileName('x' * 300)!.length, 100);
+      expect(ChatMedia.cleanFileName('חשבון.pdf'), 'חשבון.pdf');
+    });
+
+    test('an older message without a file name still opens', () {
+      final ChatMedia media = ChatMedia(
+        name: '11111111-2222-3333-4444-555555555555/${'a' * 32}',
+        key: Uint8List(32),
+        size: 10,
+        mime: 'video/mp4',
+        fileName: 'clip.mp4',
+      );
+      expect(ChatMedia.decode(media.encode())!.fileName, 'clip.mp4');
+      final ChatMedia plain = ChatMedia(
+        name: media.name,
+        key: Uint8List(32),
+        size: 10,
+        mime: 'image/jpeg',
+      );
+      expect(plain.encode().contains('"f"'), isFalse);
+      expect(ChatMedia.decode(plain.encode())!.fileName, isNull);
+    });
+
     test('seals and opens, and what travels says where and how', () async {
       final (ChatMedia media, Uint8List sealed) = await ChatMedia.seal(
         _picture,

@@ -107,8 +107,7 @@ class ChatMessage {
   bool get known => ChatContent.kinds.contains(kind);
 
   /// A picture or a voice note: [body] is where its file is, and its key.
-  bool get isMedia =>
-      kind == ChatContent.pictureKind || kind == ChatContent.voiceKind;
+  bool get isMedia => ChatContent.mediaKinds.contains(kind);
 
   /// The picture or voice note, when this is one.
   ChatMedia? get media => isMedia ? ChatMedia.decode(body) : null;

@@ -30,6 +30,9 @@ Map<String, String> nativeStrings(AppL10n l) => <String, String>{
   'nativeOpenApp': l.bubbleOpen,
   'nativeSend': l.send,
   'nativeTextMessage': l.textMessage,
+  'nativeWebLinkChannel': l.webLink,
+  'nativeWebLinkTitle': l.nativeWebLinkTitle,
+  'nativeWebLinkText': l.nativeWebLinkText,
 };
 
 /// Sends [nativeStrings] to Android whenever the app's language changes.

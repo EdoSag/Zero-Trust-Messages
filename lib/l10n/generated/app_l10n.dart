@@ -2707,6 +2707,354 @@ abstract class AppL10n {
   /// **'That file can\'t be read as a picture.'**
   String get chatPictureUnreadable;
 
+  /// No description provided for @chatAttachVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 8 MB. A bigger video is made smaller on your phone first.'**
+  String get chatAttachVideoHint;
+
+  /// No description provided for @chatAttachFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Any file up to 8 MB.'**
+  String get chatAttachFileHint;
+
+  /// No description provided for @chatFileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big for private chat. At most {size} fits.'**
+  String chatFileTooBig(String size);
+
+  /// No description provided for @chatVideoTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is too long for private chat. About {minutes} minutes fit.'**
+  String chatVideoTooLong(int minutes);
+
+  /// No description provided for @chatNoAppOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone opens this file.'**
+  String get chatNoAppOpens;
+
+  /// No description provided for @webLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Web companion'**
+  String get webLink;
+
+  /// No description provided for @webLinkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get webLinkOff;
+
+  /// No description provided for @webLinkOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Open messages.zerotrust.bz on your computer.'**
+  String get webLinkOn;
+
+  /// No description provided for @webLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A browser is connected now} other{{count} browser tabs are connected now}}'**
+  String webLinkUsed(int count);
+
+  /// No description provided for @webLinkSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ZT Messages in a browser'**
+  String get webLinkSwitch;
+
+  /// No description provided for @webLinkIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Read and send your texts and private chats from a computer, at messages.zerotrust.bz. Sign in there with your Zero-Trust account. No code to scan.'**
+  String get webLinkIntro;
+
+  /// No description provided for @webLinkHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get webLinkHowTitle;
+
+  /// No description provided for @webLinkHow.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser asks, and this phone answers. Everything between them is encrypted with a key only your account has, so the server passes on bytes it can\'t read and keeps none of them. Your messages stay on this phone.'**
+  String get webLinkHow;
+
+  /// No description provided for @webLinkNeedsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What it needs'**
+  String get webLinkNeedsTitle;
+
+  /// No description provided for @webLinkNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone must be on, online, and ZT Messages unlocked. While a browser is connected, a notification shows and the app stays unlocked. Spam, blocked and private conversations are never shown in the browser.'**
+  String get webLinkNeeds;
+
+  /// No description provided for @webLinkAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'messages.zerotrust.bz'**
+  String get webLinkAddress;
+
+  /// No description provided for @webLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the address'**
+  String get webLinkCopy;
+
+  /// No description provided for @webLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied.'**
+  String get webLinkCopied;
+
+  /// No description provided for @webLinkNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t connect right now. Trying again.'**
+  String get webLinkNoConnection;
+
+  /// No description provided for @webLinkNeedsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a Zero-Trust account.'**
+  String get webLinkNeedsAccount;
+
+  /// No description provided for @nativeWebLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A browser is using ZT Messages'**
+  String get nativeWebLinkTitle;
+
+  /// No description provided for @nativeWebLinkText.
+  ///
+  /// In en, this message translates to:
+  /// **'It shows and sends messages through this phone.'**
+  String get nativeWebLinkText;
+
+  /// No description provided for @webTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts'**
+  String get webTexts;
+
+  /// No description provided for @webChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chats'**
+  String get webChats;
+
+  /// No description provided for @webPhoneThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {name}'**
+  String webPhoneThere(String name);
+
+  /// No description provided for @webPhoneThereNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to your phone'**
+  String get webPhoneThereNoName;
+
+  /// No description provided for @webPhoneConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for your phone…'**
+  String get webPhoneConnecting;
+
+  /// No description provided for @webPhoneAway.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach your phone'**
+  String get webPhoneAway;
+
+  /// No description provided for @webPhoneAwayHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'On your phone, open ZT Messages, unlock it, and turn on Settings > Web companion. The phone must be online and signed in to this account.'**
+  String get webPhoneAwayHelp;
+
+  /// No description provided for @webTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get webTryAgain;
+
+  /// No description provided for @webNoTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'No texts'**
+  String get webNoTexts;
+
+  /// No description provided for @webNoChats.
+  ///
+  /// In en, this message translates to:
+  /// **'No private chats yet. Start one on your phone.'**
+  String get webNoChats;
+
+  /// No description provided for @webNeedsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'ZT Messages can\'t read texts on your phone yet. Make it the default SMS app there.'**
+  String get webNeedsRead;
+
+  /// No description provided for @webNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat is off on your phone.'**
+  String get webNoChat;
+
+  /// No description provided for @webPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a conversation'**
+  String get webPick;
+
+  /// No description provided for @webWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message'**
+  String get webWrite;
+
+  /// No description provided for @webSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get webSend;
+
+  /// No description provided for @webNewText.
+  ///
+  /// In en, this message translates to:
+  /// **'New text'**
+  String get webNewText;
+
+  /// No description provided for @webNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get webNumber;
+
+  /// No description provided for @webCouldntSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send. Check your phone.'**
+  String get webCouldntSend;
+
+  /// No description provided for @webNotDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To send texts from here, make ZT Messages the default SMS app on your phone.'**
+  String get webNotDefault;
+
+  /// No description provided for @webCouldntLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this from your phone.'**
+  String get webCouldntLoad;
+
+  /// No description provided for @webEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier messages'**
+  String get webEarlier;
+
+  /// No description provided for @webShowPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Show picture'**
+  String get webShowPicture;
+
+  /// No description provided for @webOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it on your phone'**
+  String get webOnPhone;
+
+  /// No description provided for @webTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Too big to show here. Open it on your phone.'**
+  String get webTooBig;
+
+  /// No description provided for @webSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get webSettings;
+
+  /// No description provided for @webDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted message'**
+  String get webDeleted;
+
+  /// No description provided for @webNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This message needs a newer version of this page.'**
+  String get webNewer;
+
+  /// No description provided for @webPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get webPicture;
+
+  /// No description provided for @webVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get webVideo;
+
+  /// No description provided for @webVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get webVoice;
+
+  /// No description provided for @webFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get webFile;
+
+  /// No description provided for @webNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get webNotSent;
+
+  /// No description provided for @webSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get webSending;
+
+  /// No description provided for @webWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded yet. Open it on your phone.'**
+  String get webWaiting;
+
+  /// No description provided for @webBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get webBack;
+
+  /// No description provided for @webThroughPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are shown and sent through your phone, encrypted on the way. Nothing is kept in this browser.'**
+  String get webThroughPhone;
+
   /// No description provided for @chatNewGroup.
   ///
   /// In en, this message translates to:

@@ -17,6 +17,11 @@
          contacts, which hold ZT Contacts' opt-in copies. -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- The web companion: while a browser is showing and sending
+         messages through this phone, a service with a notification keeps
+         the app running (WebLinkService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
     <!-- Voice notes in private chat, only while the user records one. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Which SIMs are in the phone, to choose the one a text goes out
@@ -160,6 +165,12 @@
              here. -->
         <receiver
             android:name=".MmsSentReceiver"
+            android:exported="false"/>
+
+        <!-- Keeps the app running while a browser uses the web companion. -->
+        <service
+            android:name=".WebLinkService"
+            android:foregroundServiceType="remoteMessaging"
             android:exported="false"/>
 
         <!-- "Reply with a message" when declining a call: the Phone app

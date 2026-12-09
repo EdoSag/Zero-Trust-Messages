@@ -213,6 +213,101 @@ void main() {
     await _settle(tester, () => w.service.fetch());
   });
 
+  testWidgets('a video goes from the composer as a file row, the other side '
+      'gets it, and a tap opens it in another app', (
+    WidgetTester tester,
+  ) async {
+    final Uint8List clip = Uint8List.fromList(
+      List<int>.generate(3000, (int i) => i % 251),
+    );
+    final FakeSmsPlatform sms = FakeSmsPlatform()
+      ..nextChatFile = ChatFile(
+        bytes: clip,
+        name: 'beach day.mp4',
+        type: 'video/mp4',
+      );
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Up to 8 MB. A bigger video is made smaller on your phone first.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('attach-kind-video')));
+    await tester.pumpAndSettle();
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.chatFileRequests, <bool>[true]);
+    expect(find.byKey(const ValueKey<String>('chat-file')), findsOneWidget);
+    expect(find.text('beach day.mp4'), findsOneWidget);
+    expect(find.text('3 KB'), findsOneWidget);
+    // The row stays inside the screen.
+    final Rect row = tester.getRect(
+      find.byKey(const ValueKey<String>('chat-file')),
+    );
+    expect(row.left, greaterThanOrEqualTo(0));
+    expect(row.right, lessThanOrEqualTo(800));
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-file')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.openedChatFiles.single, ('beach day.mp4', 'video/mp4', 3000));
+
+    final List<ChatMessage> mine = (await tester.runAsync(
+      () => w.service.history!.messages(_bob),
+    ))!;
+    expect(mine.single.kind, ChatContent.videoKind);
+    expect(mine.single.status.went, isTrue);
+    await _settle(tester, () => w.bob.fetch());
+    final List<ChatMessage> got = (await tester.runAsync(
+      () => w.bob.history.messages(_alice),
+    ))!;
+    expect(got.single.kind, ChatContent.videoKind);
+    expect(got.single.media!.fileName, 'beach day.mp4');
+    expect(
+      await tester.runAsync(() => w.bob.service.mediaOf(got.single)),
+      clip,
+    );
+    expect(
+      chatMessageText(lookupAppL10n(const Locale('en')), got.single),
+      '🎬 beach day.mp4',
+    );
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('a file too big for private chat says how much fits', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform sms = FakeSmsPlatform()
+      ..nextChatFile = const FileTooBig(limit: 8 * 1024 * 1024);
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('attach-kind-file')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(sms.chatFileRequests, <bool>[false]);
+    expect(
+      find.text('This file is too big for private chat. At most 8.0 MB fits.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('chat-file')), findsNothing);
+    expect(
+      (await tester.runAsync(() => w.service.history!.messages(_bob)))!,
+      isEmpty,
+    );
+  });
+
   testWidgets('a picture and a voice note go from the composer, show in '
       'the conversation, and the other side gets them', (
     WidgetTester tester,
@@ -233,6 +328,9 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('attach-kind-picture')));
+    await tester.pumpAndSettle();
     await _settle(tester, () => pumpEventQueue());
     await _settle(tester, () => pumpEventQueue());
     expect(find.byKey(const ValueKey<String>('chat-picture')), findsOneWidget);

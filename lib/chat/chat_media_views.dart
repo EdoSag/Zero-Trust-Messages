@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
+import 'package:zerotrust_messages/util/file_size.dart';
 
 import 'chat_content.dart';
 import 'chat_history.dart';
@@ -17,6 +18,8 @@ String chatMessageText(AppL10n l, ChatMessage m) {
   if (!m.known) return l.chatNeedsNewer;
   return switch (m.kind) {
     ChatContent.pictureKind => '📷 ${l.chatPicture}',
+    ChatContent.videoKind => '🎬 ${m.media?.fileName ?? l.attachVideo}',
+    ChatContent.fileKind => '📎 ${m.media?.fileName ?? l.attachFile}',
     ChatContent.voiceKind =>
       '🎤 ${l.chatVoiceNote}'
           '${_voiceLength(m.media?.millis)}',
@@ -58,6 +61,36 @@ class _ChatMediaBodyState extends ConsumerState<ChatMediaBody> {
   Timer? _playing;
 
   bool get _picture => widget.message.kind == ChatContent.pictureKind;
+
+  /// A video or another file: shown as a row, opened in another app.
+  bool get _file =>
+      widget.message.kind == ChatContent.videoKind ||
+      widget.message.kind == ChatContent.fileKind;
+
+  bool _opening = false;
+
+  Future<void> _openFile() async {
+    if (_opening) return;
+    final ChatMedia? media = widget.message.media;
+    if (media == null) return;
+    final String noApp = context.l10n.chatNoAppOpens;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _opening = true);
+    final Uint8List? bytes = await _load();
+    bool opened = true;
+    if (bytes != null) {
+      opened = await ref
+          .read(smsPlatformProvider)
+          .openChatFile(bytes, name: media.fileName ?? '', type: media.mime);
+    }
+    if (!mounted) return;
+    setState(() => _opening = false);
+    if (!opened) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(noApp)));
+    }
+  }
 
   @override
   void initState() {
@@ -225,6 +258,70 @@ class _ChatMediaBodyState extends ConsumerState<ChatMediaBody> {
                   ),
           ),
         ),
+      );
+    }
+    if (_file) {
+      final bool video = widget.message.kind == ChatContent.videoKind;
+      final bool busy = _loading || _opening;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          InkWell(
+            key: const ValueKey<String>('chat-file'),
+            onTap: busy ? null : _openFile,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox.square(
+                    dimension: 40,
+                    child: busy
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            video
+                                ? Icons.play_circle_outline
+                                : Icons.insert_drive_file_outlined,
+                            color: widget.foreground,
+                            size: 32,
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          media?.fileName ??
+                              (video ? l.attachVideo : l.attachFile),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: widget.foreground,
+                          ),
+                        ),
+                        if (media != null)
+                          Text(
+                            fileSize(media.size),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: widget.foreground.withValues(alpha: 0.8),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ),
+          ),
+          ?trouble,
+        ],
       );
     }
     final bool playing = _playing != null;

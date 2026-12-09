@@ -470,6 +470,49 @@ Texting (SMS), nothing else yet.
   30 days (the server drops the reading rights after 35). Each phone
   keeps its encrypted copy, so a picture downloads once. Pictures and
   voice notes can be answered, reacted to and deleted, not changed.
+- **Videos and files in private chat.** The same button offers Video and
+  File, up to 8 MB each, encrypted and kept like pictures. A bigger
+  video is made smaller on the phone first (`VideoShrink.kt`): at 8 MB
+  a minute or two still looks good, and about 13 minutes is the most
+  that fits. A video or file shows as a row with its name and size; a
+  tap downloads it, opens it on the phone and hands it to another app
+  (it is written, opened, into the app's cache for that, and replaced
+  by the next one). A version before 0.27 shows "needs a newer version"
+  in its place.
+- **Web companion, the phone's side** (`lib/web_link/`; Settings, "Web
+  companion", off by default, needs an account). A browser signed in to
+  the same account at messages.zerotrust.bz shows and sends texts and
+  private chats **through this phone**: the browser asks, the phone
+  answers, and the messages stay on the phone. Both hold the app's key
+  from the unlocked vault, so there is no code to scan. Every request
+  and answer is JSON sealed with a key made from it (AES-256-GCM,
+  `WebLinkProtocol`) and passed over a Supabase Realtime broadcast
+  channel whose name is also made from that key: the server passes on
+  bytes it can't read, keeps none, and no table or SQL is involved. A
+  request is taken once, and only within two minutes of the phone's
+  clock. Long answers go in parts. The phone answers only while the app
+  is unlocked; each request counts as use, so the app stays unlocked
+  while a browser is connected, and a notification says so
+  (`WebLinkService`, a foreground service that only keeps the app
+  running). Spam, blocked and private conversations are never handed
+  to a browser. Limits: the phone must be on and online; closing the
+  app from the recents list stops it; Android refuses to start the
+  notification when a browser connects while the app is in the
+  background, and may then stop the app after a while.
+- **Web companion, the page** (`lib/main_web.dart`, `lib/web/`; built
+  by `.github/workflows/web.yml` with the suite's web kit and published
+  to Cloudflare Pages project `zt-messages`, for messages.zerotrust.bz,
+  on a release). It is its own small program: it signs in to the
+  account, makes the same link key as the phone, and then only asks the
+  phone. It shows texts and private chats, opens a conversation, sends
+  text, starts a text to a new number, marks as read, and fetches a
+  picture when asked. It keeps nothing: no message is stored in the
+  browser, and closing the tab leaves nothing behind but the sign-in.
+  A bar says whether the phone answers and what to do when it doesn't.
+  Not there yet: sending pictures or files from the browser, playing
+  videos, voice notes and files (they are named, to open on the phone),
+  reactions, replies, new private chats and groups, and search.
+  Try it locally: `flutter run -d chrome -t lib/main_web.dart`.
 - **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
   "New group" under New chat makes a group from people one already
   chats with (up to 32). There is no group key and nothing about the
@@ -540,7 +583,7 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** sends no videos or other files, and a group can't
+- **Private chat**: a group can't
   hand its maker's role to someone else. A picture or voice note older than 30 days is gone from the
   server: a phone that didn't open it before then can't.
 - A phone set up again under the same number that also drew the same

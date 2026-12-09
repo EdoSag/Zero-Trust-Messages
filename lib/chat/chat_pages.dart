@@ -4,7 +4,9 @@ import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/quick_replies_page.dart';
-import 'package:zerotrust_messages/pages/thread_page.dart' show MessageComposer;
+import 'package:zerotrust_messages/pages/thread_page.dart'
+    show AttachKind, MessageComposer, pickAttachKind;
+import 'package:zerotrust_messages/util/file_size.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 
@@ -324,6 +326,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
 
   /// A voice note is being recorded.
   bool _recording = false;
+
+  /// A picked video may be getting smaller right now.
+  bool _preparing = false;
   String _lastText = '';
 
   ChatService get _service => ref.read(chatServiceProvider.notifier);
@@ -445,6 +450,55 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
       case ChatSendOutcome.failed:
         break;
     }
+  }
+
+  /// Asks what to attach, then picks and sends it.
+  Future<void> _attach() async {
+    final AttachKind? kind = await pickAttachKind(context, forChat: true);
+    if (kind == null || !mounted) return;
+    if (kind == AttachKind.picture) {
+      await _sendPicture();
+      return;
+    }
+    final AppL10n l = context.l10n;
+    final bool video = kind == AttachKind.video;
+    if (_preparing) return;
+    setState(() => _preparing = video);
+    ChatFile? file;
+    String? trouble;
+    try {
+      file = await _sms.pickChatFile(video: video);
+    } on FileTooBig catch (e) {
+      final int? seconds = e.seconds;
+      trouble = seconds != null
+          ? l.chatVideoTooLong((seconds / 60).floor())
+          : video
+          ? l.videoTooBig(fileSize(e.limit))
+          : l.chatFileTooBig(fileSize(e.limit));
+    } on Object {
+      trouble = l.fileUnreadable;
+    }
+    if (!mounted) return;
+    setState(() => _preparing = false);
+    if (trouble != null) {
+      _say(trouble);
+      return;
+    }
+    if (file == null) return;
+    final ChatMessage? replyTo = _replyTo;
+    setState(() => _replyTo = null);
+    _mediaSent(
+      await _service.sendMedia(
+        widget.peer,
+        file.bytes,
+        kind: file.type.startsWith('video/')
+            ? ChatContent.videoKind
+            : ChatContent.fileKind,
+        mime: file.type,
+        fileName: file.name,
+        replyTo: replyTo?.id,
+      ),
+    );
   }
 
   Future<void> _sendPicture() async {
@@ -867,6 +921,22 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                   _replyTo = null;
                 }),
               ),
+            if (_preparing)
+              Padding(
+                key: const ValueKey<String>('making-video-smaller'),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+                child: Row(
+                  children: <Widget>[
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(l.makingVideoSmaller)),
+                  ],
+                ),
+              ),
             if (_recording)
               ChatVoiceRecorder(
                 onCancel: () => _stopRecording(send: false),
@@ -878,7 +948,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 sending: _sending,
                 onSend: _send,
                 hint: l.chatWriteHint,
-                onAttach: editing == null ? _sendPicture : null,
+                onAttach: editing == null ? _attach : null,
                 onRecord: editing == null ? _record : null,
                 onQuickReply: () async {
                   final String? reply = await pickQuickReply(context, ref);

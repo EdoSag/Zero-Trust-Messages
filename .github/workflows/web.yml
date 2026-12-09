@@ -1,0 +1,31 @@
+# The web companion (messages.zerotrust.bz): lib/main_web.dart built for
+# the browser with the suite's web kit. Pull requests only build it; a
+# push to main (a release) also publishes it to Cloudflare Pages, once
+# the repository has CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+name: Web
+
+on:
+  pull_request:
+    branches: [Dev, main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    uses: EdoSag/Zero-Trust-Core/.github/workflows/web-deploy.yml@Dev
+    with:
+      core-ref: Dev
+      app-name: Zero-Trust Messages
+      short-name: ZT Messages
+      description: Your texts and private chats in the browser, through your phone.
+      theme-color: '#22C55E'
+      pages-project: zt-messages
+      build-args: -t lib/main_web.dart
+      deploy: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

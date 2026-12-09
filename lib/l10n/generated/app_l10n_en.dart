@@ -1590,6 +1590,203 @@ class AppL10nEn extends AppL10n {
   String get chatPictureUnreadable => 'That file can\'t be read as a picture.';
 
   @override
+  String get chatAttachVideoHint =>
+      'Up to 8 MB. A bigger video is made smaller on your phone first.';
+
+  @override
+  String get chatAttachFileHint => 'Any file up to 8 MB.';
+
+  @override
+  String chatFileTooBig(String size) {
+    return 'This file is too big for private chat. At most $size fits.';
+  }
+
+  @override
+  String chatVideoTooLong(int minutes) {
+    return 'This video is too long for private chat. About $minutes minutes fit.';
+  }
+
+  @override
+  String get chatNoAppOpens => 'No app on this phone opens this file.';
+
+  @override
+  String get webLink => 'Web companion';
+
+  @override
+  String get webLinkOff => 'Off';
+
+  @override
+  String get webLinkOn => 'On. Open messages.zerotrust.bz on your computer.';
+
+  @override
+  String webLinkUsed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count browser tabs are connected now',
+      one: 'A browser is connected now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get webLinkSwitch => 'Use ZT Messages in a browser';
+
+  @override
+  String get webLinkIntro =>
+      'Read and send your texts and private chats from a computer, at messages.zerotrust.bz. Sign in there with your Zero-Trust account. No code to scan.';
+
+  @override
+  String get webLinkHowTitle => 'How it works';
+
+  @override
+  String get webLinkHow =>
+      'The browser asks, and this phone answers. Everything between them is encrypted with a key only your account has, so the server passes on bytes it can\'t read and keeps none of them. Your messages stay on this phone.';
+
+  @override
+  String get webLinkNeedsTitle => 'What it needs';
+
+  @override
+  String get webLinkNeeds =>
+      'This phone must be on, online, and ZT Messages unlocked. While a browser is connected, a notification shows and the app stays unlocked. Spam, blocked and private conversations are never shown in the browser.';
+
+  @override
+  String get webLinkAddress => 'messages.zerotrust.bz';
+
+  @override
+  String get webLinkCopy => 'Copy the address';
+
+  @override
+  String get webLinkCopied => 'Address copied.';
+
+  @override
+  String get webLinkNoConnection => 'Can\'t connect right now. Trying again.';
+
+  @override
+  String get webLinkNeedsAccount => 'Needs a Zero-Trust account.';
+
+  @override
+  String get nativeWebLinkTitle => 'A browser is using ZT Messages';
+
+  @override
+  String get nativeWebLinkText =>
+      'It shows and sends messages through this phone.';
+
+  @override
+  String get webTexts => 'Texts';
+
+  @override
+  String get webChats => 'Private chats';
+
+  @override
+  String webPhoneThere(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String get webPhoneThereNoName => 'Connected to your phone';
+
+  @override
+  String get webPhoneConnecting => 'Looking for your phone…';
+
+  @override
+  String get webPhoneAway => 'Can\'t reach your phone';
+
+  @override
+  String get webPhoneAwayHelp =>
+      'On your phone, open ZT Messages, unlock it, and turn on Settings > Web companion. The phone must be online and signed in to this account.';
+
+  @override
+  String get webTryAgain => 'Try again';
+
+  @override
+  String get webNoTexts => 'No texts';
+
+  @override
+  String get webNoChats => 'No private chats yet. Start one on your phone.';
+
+  @override
+  String get webNeedsRead =>
+      'ZT Messages can\'t read texts on your phone yet. Make it the default SMS app there.';
+
+  @override
+  String get webNoChat => 'Private chat is off on your phone.';
+
+  @override
+  String get webPick => 'Pick a conversation';
+
+  @override
+  String get webWrite => 'Write a message';
+
+  @override
+  String get webSend => 'Send';
+
+  @override
+  String get webNewText => 'New text';
+
+  @override
+  String get webNumber => 'Phone number';
+
+  @override
+  String get webCouldntSend => 'Couldn\'t send. Check your phone.';
+
+  @override
+  String get webNotDefault =>
+      'To send texts from here, make ZT Messages the default SMS app on your phone.';
+
+  @override
+  String get webCouldntLoad => 'Couldn\'t load this from your phone.';
+
+  @override
+  String get webEarlier => 'Earlier messages';
+
+  @override
+  String get webShowPicture => 'Show picture';
+
+  @override
+  String get webOnPhone => 'Open it on your phone';
+
+  @override
+  String get webTooBig => 'Too big to show here. Open it on your phone.';
+
+  @override
+  String get webSettings => 'Settings';
+
+  @override
+  String get webDeleted => 'Deleted message';
+
+  @override
+  String get webNewer => 'This message needs a newer version of this page.';
+
+  @override
+  String get webPicture => 'Picture';
+
+  @override
+  String get webVideo => 'Video';
+
+  @override
+  String get webVoice => 'Voice message';
+
+  @override
+  String get webFile => 'File';
+
+  @override
+  String get webNotSent => 'Not sent';
+
+  @override
+  String get webSending => 'Sending…';
+
+  @override
+  String get webWaiting => 'Not downloaded yet. Open it on your phone.';
+
+  @override
+  String get webBack => 'Back';
+
+  @override
+  String get webThroughPhone =>
+      'Messages are shown and sent through your phone, encrypted on the way. Nothing is kept in this browser.';
+
+  @override
   String get chatNewGroup => 'New group';
 
   @override

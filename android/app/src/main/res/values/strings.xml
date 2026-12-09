@@ -25,4 +25,7 @@
     <string name="open_app">Open</string>
     <string name="send">Send</string>
     <string name="text_message">Text message</string>
+    <string name="web_link_channel">Web companion</string>
+    <string name="web_link_title">A browser is using ZT Messages</string>
+    <string name="web_link_text">It shows and sends messages through this phone.</string>
 </resources>
