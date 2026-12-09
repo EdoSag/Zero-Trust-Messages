@@ -585,6 +585,25 @@ object MmsOutgoing {
     private fun jpeg(bytes: ByteArray) = Attachment("image/jpeg", "image.jpg", bytes)
 
     /**
+     * The names the files carry inside one message. No two are the same,
+     * and none is a name the message's own parts use: the layout sheet's,
+     * or one a Messages app gives the words ("text.txt"), which would
+     * make an attached text file read as the words when sent again.
+     */
+    internal fun partNames(files: List<String>): List<String> {
+        val names = ArrayList<String>()
+        for ((index, given) in files.withIndex()) {
+            var name = given
+            if (name.equals("smil.xml", ignoreCase = true) || MmsStore.isWords(name, null, null)) {
+                name = "file-$name"
+            }
+            if (names.any { it.equals(name, ignoreCase = true) }) name = "$index-$name"
+            names.add(name)
+        }
+        return names
+    }
+
+    /**
      * The message in the form the mobile network takes: a layout sheet,
      * the files when there are any, the words. Everyone in [numbers] is
      * named in it, which is what makes it a group message.
@@ -595,11 +614,7 @@ object MmsOutgoing {
         files: List<Attachment>,
     ): SendReq {
         val body = PduBody()
-        // Two files never carry the same name inside one message.
-        val names = ArrayList<String>()
-        for ((index, file) in files.withIndex()) {
-            names.add(if (file.name in names) "$index-${file.name}" else file.name)
-        }
+        val names = partNames(files.map { it.name })
         val layout = PduPart()
         layout.setContentType("application/smil".toByteArray())
         layout.setContentId("<smil>".toByteArray())
