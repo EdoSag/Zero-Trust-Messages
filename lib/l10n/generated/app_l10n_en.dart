@@ -1673,6 +1673,120 @@ class AppL10nEn extends AppL10n {
       'It shows and sends messages through this phone.';
 
   @override
+  String get webTexts => 'Texts';
+
+  @override
+  String get webChats => 'Private chats';
+
+  @override
+  String webPhoneThere(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String get webPhoneThereNoName => 'Connected to your phone';
+
+  @override
+  String get webPhoneConnecting => 'Looking for your phone…';
+
+  @override
+  String get webPhoneAway => 'Can\'t reach your phone';
+
+  @override
+  String get webPhoneAwayHelp =>
+      'On your phone, open ZT Messages, unlock it, and turn on Settings > Web companion. The phone must be online and signed in to this account.';
+
+  @override
+  String get webTryAgain => 'Try again';
+
+  @override
+  String get webNoTexts => 'No texts';
+
+  @override
+  String get webNoChats => 'No private chats yet. Start one on your phone.';
+
+  @override
+  String get webNeedsRead =>
+      'ZT Messages can\'t read texts on your phone yet. Make it the default SMS app there.';
+
+  @override
+  String get webNoChat => 'Private chat is off on your phone.';
+
+  @override
+  String get webPick => 'Pick a conversation';
+
+  @override
+  String get webWrite => 'Write a message';
+
+  @override
+  String get webSend => 'Send';
+
+  @override
+  String get webNewText => 'New text';
+
+  @override
+  String get webNumber => 'Phone number';
+
+  @override
+  String get webCouldntSend => 'Couldn\'t send. Check your phone.';
+
+  @override
+  String get webNotDefault =>
+      'To send texts from here, make ZT Messages the default SMS app on your phone.';
+
+  @override
+  String get webCouldntLoad => 'Couldn\'t load this from your phone.';
+
+  @override
+  String get webEarlier => 'Earlier messages';
+
+  @override
+  String get webShowPicture => 'Show picture';
+
+  @override
+  String get webOnPhone => 'Open it on your phone';
+
+  @override
+  String get webTooBig => 'Too big to show here. Open it on your phone.';
+
+  @override
+  String get webSettings => 'Settings';
+
+  @override
+  String get webDeleted => 'Deleted message';
+
+  @override
+  String get webNewer => 'This message needs a newer version of this page.';
+
+  @override
+  String get webPicture => 'Picture';
+
+  @override
+  String get webVideo => 'Video';
+
+  @override
+  String get webVoice => 'Voice message';
+
+  @override
+  String get webFile => 'File';
+
+  @override
+  String get webNotSent => 'Not sent';
+
+  @override
+  String get webSending => 'Sending…';
+
+  @override
+  String get webWaiting => 'Not downloaded yet. Open it on your phone.';
+
+  @override
+  String get webBack => 'Back';
+
+  @override
+  String get webThroughPhone =>
+      'Messages are shown and sent through your phone, encrypted on the way. Nothing is kept in this browser.';
+
+  @override
   String get chatNewGroup => 'New group';
 
   @override
