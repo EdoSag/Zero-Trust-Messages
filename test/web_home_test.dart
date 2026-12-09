@@ -75,6 +75,9 @@ class _Session extends WebSession {
   @override
   WebSessionState build() => first;
 
+  /// The phone says its texts changed.
+  void bump() => state = state.copyWith(sms: state.sms + 1);
+
   @override
   Future<void> hello() async {}
 
@@ -170,6 +173,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a text that arrives while open is marked read, once', (
+    WidgetTester tester,
+  ) async {
+    final _Session session = await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('web-sms-1')));
+    await tester.pumpAndSettle();
+    int reads() =>
+        session.asked.where((a) => a.$1 == WebLinkOps.smsRead).length;
+    expect(reads(), 1);
+
+    // The phone says texts changed, with nothing new: not said again.
+    session.bump();
+    await tester.pumpAndSettle();
+    expect(reads(), 1);
+
+    // A new text from Ada shows, and is marked read.
+    final List<Object?> items =
+        session.answers[WebLinkOps.smsThread]!['items']! as List<Object?>;
+    session.answers[WebLinkOps.smsThread] = <String, Object?>{
+      ...session.answers[WebLinkOps.smsThread]!,
+      'items': <Object?>[
+        ...items,
+        <String, Object?>{
+          'id': 7,
+          'text': 'Where are you?',
+          'at': DateTime(2026, 12, 1, 11).millisecondsSinceEpoch,
+          'mine': false,
+          'state': 'received',
+        },
+      ],
+    };
+    session.bump();
+    await tester.pumpAndSettle();
+    expect(find.text('Where are you?'), findsOneWidget);
+    expect(reads(), 2);
+    session.bump();
+    await tester.pumpAndSettle();
+    expect(reads(), 2);
+  });
 
   testWidgets('private chats show what kind the last message is', (
     WidgetTester tester,

@@ -519,6 +519,9 @@ class _ThreadState extends ConsumerState<_Thread> {
   bool _failed = false;
   int _asked = 0;
 
+  /// The newest message from the other side that was marked read.
+  Object? _readUpTo;
+
   WebSession get _session => ref.read(webSessionProvider.notifier);
 
   @override
@@ -559,22 +562,21 @@ class _ThreadState extends ConsumerState<_Thread> {
       final Map<String, Object?> r = await _page();
       if (!mounted || asked != _asked) return;
       final List<Map<String, Object?>> newest = _maps(r['items']);
-      // Earlier pages already shown stay.
-      final List<Map<String, Object?>> old = _items ?? const [];
-      final Set<Object?> ids = <Object?>{
-        for (final Map<String, Object?> m in newest) m['id'],
-      };
-      final int firstAt = newest.isEmpty ? 0 : newest.first['at']! as int;
+      // Only the newest page is kept: an earlier one shown before may
+      // hold a message that was changed or deleted since.
       setState(() {
-        _items = <Map<String, Object?>>[
-          for (final Map<String, Object?> m in old)
-            if (!ids.contains(m['id']) && (m['at']! as int) <= firstAt) m,
-          ...newest,
-        ];
-        if (old.isEmpty) _more = r['more'] == true;
+        _items = newest;
+        _more = r['more'] == true;
         _failed = false;
       });
-      if (read) {
+      // What is on screen has been read: said once for each new arrival,
+      // so the phone's own news of it doesn't start a loop.
+      Object? arrived;
+      for (final Map<String, Object?> m in newest) {
+        if (m['mine'] != true) arrived = m['id'];
+      }
+      if (read || (arrived != null && arrived != _readUpTo)) {
+        _readUpTo = arrived;
         _session
             .ask(
               open.isChat ? WebLinkOps.chatRead : WebLinkOps.smsRead,
