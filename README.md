@@ -499,6 +499,20 @@ Texting (SMS), nothing else yet.
   app from the recents list stops it; Android refuses to start the
   notification when a browser connects while the app is in the
   background, and may then stop the app after a while.
+- **Web companion, the page** (`lib/main_web.dart`, `lib/web/`; built
+  by `.github/workflows/web.yml` with the suite's web kit and published
+  to Cloudflare Pages project `zt-messages`, for messages.zerotrust.bz,
+  on a release). It is its own small program: it signs in to the
+  account, makes the same link key as the phone, and then only asks the
+  phone. It shows texts and private chats, opens a conversation, sends
+  text, starts a text to a new number, marks as read, and fetches a
+  picture when asked. It keeps nothing: no message is stored in the
+  browser, and closing the tab leaves nothing behind but the sign-in.
+  A bar says whether the phone answers and what to do when it doesn't.
+  Not there yet: sending pictures or files from the browser, playing
+  videos, voice notes and files (they are named, to open on the phone),
+  reactions, replies, new private chats and groups, and search.
+  Try it locally: `flutter run -d chrome -t lib/main_web.dart`.
 - **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
   "New group" under New chat makes a group from people one already
   chats with (up to 32). There is no group key and nothing about the

@@ -1647,6 +1647,120 @@ class AppL10nHe extends AppL10n {
   String get nativeWebLinkText => 'הוא מציג ושולח הודעות דרך הטלפון הזה.';
 
   @override
+  String get webTexts => 'הודעות טקסט';
+
+  @override
+  String get webChats => 'צ\'אטים פרטיים';
+
+  @override
+  String webPhoneThere(String name) {
+    return 'מחובר אל $name';
+  }
+
+  @override
+  String get webPhoneThereNoName => 'מחובר לטלפון שלכם';
+
+  @override
+  String get webPhoneConnecting => 'מחפש את הטלפון שלכם…';
+
+  @override
+  String get webPhoneAway => 'אין קשר עם הטלפון';
+
+  @override
+  String get webPhoneAwayHelp =>
+      'בטלפון, פתחו את ZT Messages, בטלו את הנעילה והפעילו את הגדרות > גרסת הדפדפן. הטלפון צריך להיות מחובר לרשת ולאותו חשבון.';
+
+  @override
+  String get webTryAgain => 'לנסות שוב';
+
+  @override
+  String get webNoTexts => 'אין הודעות';
+
+  @override
+  String get webNoChats => 'אין עדיין צ\'אטים פרטיים. התחילו אחד בטלפון.';
+
+  @override
+  String get webNeedsRead =>
+      'ZT Messages עדיין לא יכולה לקרוא הודעות בטלפון. הגדירו אותה שם כאפליקציית ה-SMS הראשית.';
+
+  @override
+  String get webNoChat => 'הצ\'אט הפרטי כבוי בטלפון.';
+
+  @override
+  String get webPick => 'בחרו שיחה';
+
+  @override
+  String get webWrite => 'כתבו הודעה';
+
+  @override
+  String get webSend => 'שליחה';
+
+  @override
+  String get webNewText => 'הודעה חדשה';
+
+  @override
+  String get webNumber => 'מספר טלפון';
+
+  @override
+  String get webCouldntSend => 'השליחה נכשלה. בדקו את הטלפון.';
+
+  @override
+  String get webNotDefault =>
+      'כדי לשלוח הודעות מכאן, הגדירו את ZT Messages כאפליקציית ה-SMS הראשית בטלפון.';
+
+  @override
+  String get webCouldntLoad => 'לא ניתן לטעון את זה מהטלפון.';
+
+  @override
+  String get webEarlier => 'הודעות קודמות';
+
+  @override
+  String get webShowPicture => 'הצגת התמונה';
+
+  @override
+  String get webOnPhone => 'פתחו אותו בטלפון';
+
+  @override
+  String get webTooBig => 'גדול מדי להצגה כאן. פתחו אותו בטלפון.';
+
+  @override
+  String get webSettings => 'הגדרות';
+
+  @override
+  String get webDeleted => 'הודעה שנמחקה';
+
+  @override
+  String get webNewer => 'להודעה הזאת נדרשת גרסה חדשה יותר של הדף.';
+
+  @override
+  String get webPicture => 'תמונה';
+
+  @override
+  String get webVideo => 'סרטון';
+
+  @override
+  String get webVoice => 'הודעה קולית';
+
+  @override
+  String get webFile => 'קובץ';
+
+  @override
+  String get webNotSent => 'לא נשלחה';
+
+  @override
+  String get webSending => 'שולח…';
+
+  @override
+  String get webWaiting => 'עדיין לא הורדה. פתחו אותה בטלפון.';
+
+  @override
+  String get webBack => 'חזרה';
+
+  @override
+  String get webThroughPhone =>
+      'ההודעות מוצגות ונשלחות דרך הטלפון שלכם, מוצפנות בדרך. שום דבר לא נשמר בדפדפן הזה.';
+
+  @override
   String get chatNewGroup => 'קבוצה חדשה';
 
   @override
