@@ -68,4 +68,20 @@ class MmsOutgoingTest {
         val seconds = VideoShrink.longest(300 * 1024 - 8 * 1024)
         assertTrue(seconds in 20..40)
     }
+
+    @Test
+    fun anAttachedFileNeverTakesTheNameOfTheWordsOrTheLayout() {
+        assertEquals(
+            listOf("file-text.txt", "file-smil.xml", "notes.txt", "file-text_0.txt"),
+            MmsOutgoing.partNames(listOf("text.txt", "smil.xml", "notes.txt", "text_0.txt"))
+        )
+    }
+
+    @Test
+    fun twoFilesNeverCarryTheSameName() {
+        assertEquals(
+            listOf("a.pdf", "1-A.pdf", "2-a.pdf"),
+            MmsOutgoing.partNames(listOf("a.pdf", "A.pdf", "a.pdf"))
+        )
+    }
 }
