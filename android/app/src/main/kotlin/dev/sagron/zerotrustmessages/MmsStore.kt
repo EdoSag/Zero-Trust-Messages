@@ -460,7 +460,10 @@ object MmsStore {
                 val type = (c.getString(1) ?: "").lowercase()
                 when {
                     type == "application/smil" -> {}
-                    type == "text/plain" -> {
+                    // The message's own words: ZT Messages names them
+                    // text.txt (see MmsOutgoing); a text file the user
+                    // attached keeps its own name and stays a file.
+                    type == "text/plain" && isWords(c.getString(4), c.getString(5), c.getString(6)) -> {
                         val text = if (c.isNull(3)) c.getString(2) else readText(context, partId)
                         if (!text.isNullOrBlank()) {
                             if (words.isNotEmpty()) words.append('\n')
@@ -468,9 +471,15 @@ object MmsStore {
                         }
                     }
                     else -> {
-                        val bytes = context.contentResolver
-                            .openInputStream(ContentUris.withAppendedId(PARTS, partId))
-                            ?.use { it.readBytes() } ?: return null
+                        // Text (a web page, a text file) is kept as words
+                        // in the store, not as a file of its own.
+                        val bytes = if (c.isNull(3)) {
+                            (c.getString(2) ?: "").toByteArray(Charsets.UTF_8)
+                        } else {
+                            context.contentResolver
+                                .openInputStream(ContentUris.withAppendedId(PARTS, partId))
+                                ?.use { it.readBytes() } ?: return null
+                        }
                         total += bytes.size
                         // No network takes this much: not a message to send again.
                         if (total > 4L * 1024 * 1024) return null
@@ -484,6 +493,19 @@ object MmsStore {
             }
         }
         return Failed(to, words.toString(), files, subscription)
+    }
+
+    /**
+     * Whether a text part is the message's own words, not an attached
+     * text file: it has no name, or the one every Messages app gives the
+     * words ("text.txt", "text_0.txt", "text000001.txt").
+     */
+    internal fun isWords(name: String?, fileName: String?, location: String?): Boolean {
+        val named = (name?.takeIf { it.isNotBlank() }
+            ?: fileName?.takeIf { it.isNotBlank() }
+            ?: location?.takeIf { it.isNotBlank() }
+            ?: return true).lowercase()
+        return Regex("^text[_0-9]*(\\.txt)?$").matches(named)
     }
 
     /** The bytes of a sound in a message, when not too big to play from memory. */

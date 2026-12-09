@@ -269,7 +269,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "resend" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
                         offMain(result) {
-                            val failed = SmsStore.message(this, id)
+                            // A picture message has its own store; its id
+                            // means nothing to the store of texts.
+                            val failed = if (MmsStore.isMms(id)) null else SmsStore.message(this, id)
                             if (MmsStore.isMms(id)) {
                                 MmsOutgoing.resend(applicationContext, MmsStore.rowId(id))
                             } else if (failed == null || !Roles.isDefaultSmsApp(this)) {

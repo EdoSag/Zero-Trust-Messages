@@ -53,6 +53,16 @@ class MmsOutgoingTest {
     }
 
     @Test
+    fun theWordsOfAMessageAreToldFromAnAttachedTextFile() {
+        assertTrue(MmsStore.isWords(null, null, null))
+        assertTrue(MmsStore.isWords(null, null, "text.txt"))
+        assertTrue(MmsStore.isWords("text_0.txt", null, null))
+        assertTrue(MmsStore.isWords(null, null, "text000001.txt"))
+        assertTrue(!MmsStore.isWords("notes.txt", null, "notes.txt"))
+        assertTrue(!MmsStore.isWords(null, "shopping list.txt", null))
+    }
+
+    @Test
     fun fewSecondsOfVideoFitAPictureMessage() {
         // 300 KB at the lowest quality worth sending: about half a minute.
         val seconds = VideoShrink.longest(300 * 1024 - 8 * 1024)
