@@ -46,6 +46,20 @@ object LocalSettings {
     private const val FILE = "zt_messages_settings"
     private const val DELIVERY_REPORTS = "deliveryReports"
     private const val BACKUP = "backup"
+    private const val WEB_LINK = "webLink"
+
+    /**
+     * The web companion: a browser signed in to the same account may show
+     * and send messages through this phone. Off by default, and a choice
+     * made on each phone.
+     */
+    fun webLink(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(WEB_LINK, false)
+
+    fun setWebLink(context: Context, on: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(WEB_LINK, on).apply()
+    }
 
     /** Ask the network to confirm that each text reached the other phone. Off by default. */
     fun deliveryReports(context: Context): Boolean =

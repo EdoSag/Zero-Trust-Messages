@@ -1585,6 +1585,68 @@ class AppL10nHe extends AppL10n {
   String get chatNoAppOpens => 'אין בטלפון אפליקציה שפותחת את הקובץ הזה.';
 
   @override
+  String get webLink => 'גרסת הדפדפן';
+
+  @override
+  String get webLinkOff => 'כבוי';
+
+  @override
+  String get webLinkOn => 'פועל. פתחו את messages.zerotrust.bz במחשב.';
+
+  @override
+  String webLinkUsed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count לשוניות דפדפן מחוברות עכשיו',
+      one: 'דפדפן מחובר עכשיו',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get webLinkSwitch => 'שימוש ב-ZT Messages בדפדפן';
+
+  @override
+  String get webLinkIntro =>
+      'קריאה ושליחה של הודעות הטקסט והצ\'אטים הפרטיים מהמחשב, בכתובת messages.zerotrust.bz. נכנסים שם עם חשבון Zero-Trust. בלי קוד לסריקה.';
+
+  @override
+  String get webLinkHowTitle => 'איך זה עובד';
+
+  @override
+  String get webLinkHow =>
+      'הדפדפן מבקש, והטלפון הזה עונה. כל מה שעובר ביניהם מוצפן במפתח שיש רק לחשבון שלכם, כך שהשרת מעביר בייטים שהוא לא יכול לקרוא ולא שומר אותם. ההודעות נשארות בטלפון הזה.';
+
+  @override
+  String get webLinkNeedsTitle => 'מה נדרש';
+
+  @override
+  String get webLinkNeeds =>
+      'הטלפון צריך להיות דלוק ומחובר לרשת, ו-ZT Messages פתוחה מנעילה. כל עוד דפדפן מחובר מוצגת התראה והאפליקציה נשארת פתוחה מנעילה. שיחות ספאם, חסומות ופרטיות לא מוצגות בדפדפן אף פעם.';
+
+  @override
+  String get webLinkAddress => 'messages.zerotrust.bz';
+
+  @override
+  String get webLinkCopy => 'העתקת הכתובת';
+
+  @override
+  String get webLinkCopied => 'הכתובת הועתקה.';
+
+  @override
+  String get webLinkNoConnection => 'אין חיבור כרגע. מנסה שוב.';
+
+  @override
+  String get webLinkNeedsAccount => 'נדרש חשבון Zero-Trust.';
+
+  @override
+  String get nativeWebLinkTitle => 'דפדפן משתמש ב-ZT Messages';
+
+  @override
+  String get nativeWebLinkText => 'הוא מציג ושולח הודעות דרך הטלפון הזה.';
+
+  @override
   String get chatNewGroup => 'קבוצה חדשה';
 
   @override

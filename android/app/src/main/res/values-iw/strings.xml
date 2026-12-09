@@ -23,4 +23,7 @@
     <string name="open_app">פתיחה</string>
     <string name="send">שליחה</string>
     <string name="text_message">הודעת טקסט</string>
+    <string name="web_link_channel">גרסת הדפדפן</string>
+    <string name="web_link_title">דפדפן משתמש ב-ZT Messages</string>
+    <string name="web_link_text">הוא מציג ושולח הודעות דרך הטלפון הזה.</string>
 </resources>

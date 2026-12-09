@@ -1263,6 +1263,17 @@ class SmsPlatform {
   /// This phone's name for the list of backups.
   Future<String> phoneName() async => await _call<String>('phoneName') ?? '';
 
+  /// The web companion's switch, kept on this phone only. Off by default.
+  Future<bool> webLink() async => await _call<bool>('webLink') ?? false;
+
+  Future<void> setWebLink(bool on) =>
+      _call<void>('setWebLink', <String, Object?>{'on': on});
+
+  /// Tells Android how many browser tabs are using the phone: while
+  /// there are any, it keeps the app running, with a notification.
+  Future<void> webLinkBrowsers(int count) =>
+      _call<void>('webLinkBrowsers', <String, Object?>{'count': count});
+
   /// The backup choice made on this phone: '' while off (see
   /// `BackupSetting`).
   Future<String> backupSetting() async =>

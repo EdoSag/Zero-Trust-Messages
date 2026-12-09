@@ -27,6 +27,19 @@ class FakeSmsPlatform extends SmsPlatform {
 
   bool isDefault;
   bool canRead;
+
+  /// The web companion's switch, and the browser counts it was told.
+  bool webLinkOn = false;
+  final List<int> webLinkCounts = <int>[];
+
+  @override
+  Future<bool> webLink() async => webLinkOn;
+
+  @override
+  Future<void> setWebLink(bool on) async => webLinkOn = on;
+
+  @override
+  Future<void> webLinkBrowsers(int count) async => webLinkCounts.add(count);
   bool sendWorks;
   List<Conversation> threads;
 
