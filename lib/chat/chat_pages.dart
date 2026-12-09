@@ -546,7 +546,9 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
   Future<void> _actions(ChatMessage m) async {
     final AppL10n l = context.l10n;
     final bool shown = m.known && !m.gone;
-    final bool canChange = _service.canChange(m) && !m.isMedia;
+    final bool canChange = _service.canChange(m);
+    // A picture or voice note can be taken back, but not rewritten.
+    final bool canEdit = canChange && !m.isMedia;
     final String? me = _service.me;
     final String? action = await showModalBottomSheet<String>(
       context: context,
@@ -588,7 +590,7 @@ class _ChatThreadPageState extends ConsumerState<ChatThreadPage> {
                 title: Text(l.copy),
                 onTap: () => Navigator.of(context).pop('copy'),
               ),
-            if (canChange)
+            if (canEdit)
               ListTile(
                 key: const ValueKey<String>('chat-action-edit'),
                 leading: const Icon(Icons.edit_outlined),

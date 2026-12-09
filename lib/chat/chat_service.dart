@@ -1410,6 +1410,17 @@ class ChatService extends Notifier<ChatServiceState> {
     }
     final ChatMessage? had = await history.message(m.peer, m.id, mine: true);
     if (had != null) await history.put(had.withGone());
+    // A picture or voice note taken back: its file leaves the server too
+    // (the monthly clean-up takes it if this doesn't get through).
+    final ChatMedia? media = m.media;
+    if (media != null) {
+      unawaited(
+        ref
+            .read(chatMediaStoreProvider)
+            .delete(<String>[media.name])
+            .catchError((Object _) {}),
+      );
+    }
     _bump();
     return ChatChangeOutcome.done;
   }
@@ -1560,6 +1571,10 @@ class ChatService extends Notifier<ChatServiceState> {
       );
       await _noteUpload(history, media);
     } on ChatMediaException catch (e) {
+      // Deleted ("Delete for me") while it was uploading: it stays deleted.
+      if (await _current(history, message) == null) {
+        return ChatSendOutcome.failed;
+      }
       await history.put(
         message.withStatus(
           ChatStatus.failed,

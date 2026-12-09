@@ -383,6 +383,9 @@ class FakeChatServer {
   /// What the media calls fail with, when set.
   ChatMediaProblem? mediaFailing;
 
+  /// While set and not completed, an upload waits.
+  Completer<void>? mediaHold;
+
   /// The next "taken" is lost on the way: the messages stay.
   bool loseNextTaken = false;
   DateTime now = DateTime.utc(2026, 11, 29, 12);
@@ -697,6 +700,7 @@ class FakeChatMediaStore implements ChatMediaStore {
 
   @override
   Future<void> upload(String name, Uint8List sealed) async {
+    await server.mediaHold?.future;
     _check();
     if (!name.startsWith('$user/')) {
       throw const ChatMediaException(ChatMediaProblem.failed);
