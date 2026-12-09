@@ -79,6 +79,19 @@ Texting (SMS), nothing else yet.
   out with or without words as a picture message; it is saved in
   Android's message store as on its way, then sent or not sent.
   (`MmsOutgoing.kt`.) Only while ZT Messages is the default app.
+- **Sending a video or a file.** The same button offers Video and File.
+  A file goes as it is, so it has to fit what the mobile network takes
+  (usually 300 KB, whatever the network says between 100 KB and 2 MB).
+  A video that is too big is made smaller on the phone first, by the
+  phone's own encoder (`VideoShrink.kt`, AndroidX Media3 Transformer):
+  a smaller picture and fewer bits a second, worked out from its
+  length. About half a minute fits the usual 300 KB, and it looks
+  rough; that is the mobile network's limit, not the app's. Private chat
+  is the place for real videos.
+- **Sending again.** A picture or group message that didn't go out is
+  sent again with a tap, like a text: the same words and files, to the
+  same people, from the same SIM (`MmsOutgoing.resend`). The failed one
+  is removed once the new one is handed to the phone.
 - **Group conversations.** What is written in a group goes to everyone
   in it as one group message (MMS), with or without a picture; they all
   see each other, and their answers come back to the group. A new
@@ -512,8 +525,7 @@ Texting (SMS), nothing else yet.
 
 ## Not yet
 
-- A picture or group message that wasn't sent can't be sent again with
-  a tap yet; videos and other files can't be sent. A group can't be
+- A group can't be
   renamed, and people can't be added to one that exists (a group message
   has no such thing: a different set of people is a different group).
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so

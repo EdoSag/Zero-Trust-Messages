@@ -597,14 +597,28 @@ class ScheduledMessage {
 }
 
 /// A picture the user picked to send, made small enough for the mobile
-/// network on the Android side.
+/// network on the Android side. Also a video or another file picked to
+/// send: that one has a [name], and a [preview] only when it is a video.
 @immutable
 class PickedPicture {
   const PickedPicture({
     required this.token,
     required this.preview,
     this.bytes = 0,
+    this.name = '',
+    this.type = 'image/jpeg',
   });
+
+  /// The file's name, or '' for a picture.
+  final String name;
+
+  /// What kind of file it is ("video/mp4", "application/pdf").
+  final String type;
+
+  bool get isVideo => type.startsWith('video/');
+
+  /// Shown as a picture above the message box, not as a named file.
+  bool get showsAsPicture => name.isEmpty && preview.isNotEmpty;
 
   /// Names the ready copy on the Android side.
   final String token;
@@ -653,6 +667,18 @@ class ChatPicture {
 /// The file the user picked can't be read as a picture.
 class UnreadablePicture implements Exception {
   const UnreadablePicture();
+}
+
+/// The file the user picked is more than a picture message takes.
+class FileTooBig implements Exception {
+  const FileTooBig({required this.limit, this.seconds});
+
+  /// The most a file may weigh, in bytes.
+  final int limit;
+
+  /// For a video: about how many seconds of video fit. Null for other
+  /// files.
+  final int? seconds;
 }
 
 /// What another app asked ZT Messages to write ("Message" in ZT Phone, an
@@ -867,6 +893,35 @@ class SmsPlatform {
       token: token,
       preview: preview,
       bytes: (m['bytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Opens Android's picker for a video ([video]) or any file, and makes
+  /// what was picked ready to send from [sim] as a picture message (MMS).
+  /// A video too big for the mobile network is made smaller on the phone
+  /// first. Null when nothing was picked. Throws [FileTooBig] when it
+  /// can't fit, and [UnreadablePicture] when the file can't be read.
+  Future<PickedPicture?> pickFile({int? sim, bool video = false}) async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickFile',
+      <String, Object?>{'sim': sim ?? -1, 'video': video},
+    );
+    if (m == null) return null;
+    if (m['tooBig'] == true) {
+      throw FileTooBig(
+        limit: (m['limit'] as num?)?.toInt() ?? 0,
+        seconds: (m['seconds'] as num?)?.toInt(),
+      );
+    }
+    final Object? token = m['token'];
+    if (token is! String) throw const UnreadablePicture();
+    final Object? preview = m['preview'];
+    return PickedPicture(
+      token: token,
+      preview: preview is Uint8List ? preview : Uint8List(0),
+      bytes: (m['bytes'] as num?)?.toInt() ?? 0,
+      name: m['name'] as String? ?? '',
+      type: m['type'] as String? ?? 'image/jpeg',
     );
   }
 

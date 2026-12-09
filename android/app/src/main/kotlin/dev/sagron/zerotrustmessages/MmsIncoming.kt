@@ -46,6 +46,25 @@ object MmsFiles {
     /** How the file of a voice message recorded to send starts (a kind of [PICKED]). */
     const val PICKED_VOICE = "pickedvoice"
 
+    /** How the file of a video or another file picked to send starts (a kind of [PICKED]). */
+    const val PICKED_FILE = "pickedfile"
+
+    /** Where a picked file's kind and name are kept, beside it. */
+    fun descriptionOf(context: Context, file: File): File = named(context, file.name + ".about")
+
+    fun describe(context: Context, file: File, type: String, name: String) {
+        descriptionOf(context, file).writeText(type + "\n" + name)
+    }
+
+    /** The kind and name of a picked file, or null when they were lost. */
+    fun described(context: Context, file: File): Pair<String, String>? = try {
+        val lines = descriptionOf(context, file).readText().split("\n")
+        if (lines.size < 2 || lines[0].isBlank() || lines[1].isBlank()) null
+        else Pair(lines[0], lines[1])
+    } catch (_: Exception) {
+        null
+    }
+
     private fun folder(context: Context): File =
         File(context.cacheDir, FOLDER).apply { mkdirs() }
 

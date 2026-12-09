@@ -264,7 +264,7 @@ void main() {
     expect(find.byKey(const ValueKey<String>('message-box')), findsOneWidget);
   });
 
-  testWidgets('a failed picture message is not offered to be sent again', (
+  testWidgets('a failed picture message can be sent again with a tap', (
     WidgetTester tester,
   ) async {
     final FakeSmsPlatform platform = await _open(tester, <SmsMessage>[
@@ -275,11 +275,31 @@ void main() {
         attachments: <MmsAttachment>[_photo],
       ),
     ]);
-    expect(find.text('Not sent'), findsOneWidget);
-    expect(find.textContaining('Tap to try again'), findsNothing);
+    expect(find.text('Not sent. Tap to try again.'), findsOneWidget);
     await tester.tap(find.text('Photo for you'));
     await tester.pumpAndSettle();
-    expect(platform.resent, isEmpty);
+    // A picture message's id is negative.
+    expect(platform.resent, <int>[-3]);
+    expect(find.textContaining("Couldn't send the picture"), findsNothing);
+  });
+
+  testWidgets('a picture message that fails again says so', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = await _open(tester, <SmsMessage>[
+      pictureMessage(
+        3,
+        body: 'Photo for you',
+        box: SmsBox.failed,
+        attachments: <MmsAttachment>[_photo],
+      ),
+    ]);
+    platform.resendWorks = false;
+    await tester.tap(find.text('Photo for you'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(platform.resent, <int>[-3]);
+    expect(find.textContaining("Couldn't send the picture"), findsOneWidget);
   });
 
   testWidgets('a picture message can be starred and deleted by its own id', (

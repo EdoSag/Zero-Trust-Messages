@@ -28,7 +28,9 @@ import java.nio.charset.CodingErrorAction
  * same id, and [isMms] tells the two apart again.
  */
 object MmsStore {
-    private val PARTS: Uri = Uri.parse("content://mms/part")
+    // Made on first use, so the parts of this file that need no Android
+    // (isWords) run in plain JVM tests.
+    private val PARTS: Uri by lazy { Uri.parse("content://mms/part") }
 
     // What kind of message a row is (the `m_type` column).
     private const val TYPE_SENT_BY_ME = 128
@@ -38,6 +40,7 @@ object MmsStore {
 
     // Whose address a row of the address list is.
     private const val ADDRESS_FROM = 137
+    private const val ADDRESS_TO = 151
 
     /** What Android writes instead of the phone's own number. */
     private const val OWN_NUMBER = "insert-address-token"
@@ -396,6 +399,115 @@ object MmsStore {
         ) > 0
     } catch (_: Exception) {
         false
+    }
+
+    /** A file of a message, with what is in it. */
+    class StoredFile(val type: String, val name: String, val bytes: ByteArray)
+
+    /** One of the user's own messages that didn't go out. */
+    class Failed(
+        val to: List<String>,
+        val words: String,
+        val files: List<StoredFile>,
+        val subscription: Int,
+    )
+
+    /**
+     * The message with this id, when it is one the user wrote and that
+     * didn't go out: who it was for, its words and its files. Null for
+     * any other message, or when one of its files can't be read any more.
+     */
+    fun failed(context: Context, rowId: Long): Failed? {
+        val subscription = context.contentResolver.query(
+            ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, rowId),
+            arrayOf(
+                Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_TYPE,
+                Telephony.Mms.SUBSCRIPTION_ID,
+            ),
+            null, null, null
+        )?.use { c ->
+            if (!c.moveToFirst()) return null
+            if (c.getInt(0) != Telephony.Mms.MESSAGE_BOX_FAILED) return null
+            if (c.getInt(1) != TYPE_SENT_BY_ME) return null
+            if (c.isNull(2)) -1 else c.getInt(2)
+        } ?: return null
+        val to = ArrayList<String>()
+        context.contentResolver.query(
+            Uri.parse("content://mms/$rowId/addr"),
+            arrayOf(Telephony.Mms.Addr.ADDRESS),
+            "${Telephony.Mms.Addr.TYPE} = $ADDRESS_TO", null, null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val one = c.getString(0)
+                if (!one.isNullOrBlank() && one != OWN_NUMBER) to.add(one)
+            }
+        }
+        if (to.isEmpty()) return null
+        val words = StringBuilder()
+        val files = ArrayList<StoredFile>()
+        var total = 0L
+        context.contentResolver.query(
+            PARTS,
+            arrayOf(
+                Telephony.Mms.Part._ID, Telephony.Mms.Part.CONTENT_TYPE,
+                Telephony.Mms.Part.TEXT, Telephony.Mms.Part._DATA,
+                Telephony.Mms.Part.NAME, Telephony.Mms.Part.FILENAME,
+                Telephony.Mms.Part.CONTENT_LOCATION,
+            ),
+            "${Telephony.Mms.Part.MSG_ID} = $rowId", null,
+            "${Telephony.Mms.Part.SEQ}, ${Telephony.Mms.Part._ID}"
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val partId = c.getLong(0)
+                val type = (c.getString(1) ?: "").lowercase()
+                when {
+                    type == "application/smil" -> {}
+                    // The message's own words: ZT Messages names them
+                    // text.txt (see MmsOutgoing); a text file the user
+                    // attached keeps its own name and stays a file.
+                    type == "text/plain" && isWords(c.getString(4), c.getString(5), c.getString(6)) -> {
+                        val text = if (c.isNull(3)) c.getString(2) else readText(context, partId)
+                        if (!text.isNullOrBlank()) {
+                            if (words.isNotEmpty()) words.append('\n')
+                            words.append(text.trim())
+                        }
+                    }
+                    else -> {
+                        // Text (a web page, a text file) is kept as words
+                        // in the store, not as a file of its own.
+                        val bytes = if (c.isNull(3)) {
+                            (c.getString(2) ?: "").toByteArray(Charsets.UTF_8)
+                        } else {
+                            context.contentResolver
+                                .openInputStream(ContentUris.withAppendedId(PARTS, partId))
+                                ?.use { it.readBytes() } ?: return null
+                        }
+                        total += bytes.size
+                        // No network takes this much: not a message to send again.
+                        if (total > 4L * 1024 * 1024) return null
+                        val name = c.getString(4)?.takeIf { it.isNotBlank() }
+                            ?: c.getString(5)?.takeIf { it.isNotBlank() }
+                            ?: c.getString(6)?.takeIf { it.isNotBlank() }
+                            ?: ""
+                        files.add(StoredFile(type, name, bytes))
+                    }
+                }
+            }
+        }
+        return Failed(to, words.toString(), files, subscription)
+    }
+
+    /**
+     * Whether a text part is the message's own words, not an attached
+     * text file: it has no name, or the one every Messages app gives the
+     * words ("text.txt", "text_0.txt", "text000001.txt").
+     */
+    internal fun isWords(name: String?, fileName: String?, location: String?): Boolean {
+        val named = (name?.takeIf { it.isNotBlank() }
+            ?: fileName?.takeIf { it.isNotBlank() }
+            ?: location?.takeIf { it.isNotBlank() }
+            ?: return true).lowercase()
+        return Regex("^text[_0-9]*(\\.txt)?$").matches(named)
     }
 
     /** The bytes of a sound in a message, when not too big to play from memory. */

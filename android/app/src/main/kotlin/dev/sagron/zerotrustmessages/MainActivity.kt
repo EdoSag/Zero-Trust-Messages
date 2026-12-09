@@ -33,6 +33,8 @@ class MainActivity : FlutterFragmentActivity() {
     /** The answer owed for a picture being picked, and the SIM it will go out from. */
     private var pendingPicture: MethodChannel.Result? = null
     private var pendingPictureSim = -1
+    private var pendingFile: MethodChannel.Result? = null
+    private var pendingFileSim = -1
     private var pendingChatPicture: MethodChannel.Result? = null
     private var pendingMic: MethodChannel.Result? = null
 
@@ -265,8 +267,12 @@ class MainActivity : FlutterFragmentActivity() {
                     "resend" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
                         offMain(result) {
-                            val failed = SmsStore.message(this, id)
-                            if (failed == null || !Roles.isDefaultSmsApp(this)) {
+                            // A picture message has its own store; its id
+                            // means nothing to the store of texts.
+                            val failed = if (MmsStore.isMms(id)) null else SmsStore.message(this, id)
+                            if (MmsStore.isMms(id)) {
+                                MmsOutgoing.resend(applicationContext, MmsStore.rowId(id))
+                            } else if (failed == null || !Roles.isDefaultSmsApp(this)) {
                                 false
                             } else {
                                 SmsStore.deleteMessage(this, id)
@@ -457,6 +463,11 @@ class MainActivity : FlutterFragmentActivity() {
                     "pickPicture" -> {
                         pickPicture(result, (call.argument<Number>("sim") ?: -1).toInt())
                     }
+                    "pickFile" -> pickFile(
+                        result,
+                        (call.argument<Number>("sim") ?: -1).toInt(),
+                        call.argument<Boolean>("video") == true,
+                    )
                     "discardPicture" -> {
                         MmsOutgoing.discard(this, call.argument<String>("token") ?: "")
                         result.success(null)
@@ -720,6 +731,78 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * Android's picker for a video ([video]) or any file, to send as a
+     * picture message from the SIM [sim]. Answers like [pickPicture],
+     * with the file's `name` and `type` too; or `tooBig` with the most
+     * that fits (`limit`, bytes) and, for a video too long to be made
+     * small enough, how many `seconds` fit.
+     */
+    private fun pickFile(result: MethodChannel.Result, sim: Int, video: Boolean) {
+        pendingFile?.success(null)
+        pendingFile = result
+        pendingFileSim = sim
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(if (video) "video/*" else "*/*")
+        val picker =
+            if (video && Build.VERSION.SDK_INT >= 33) {
+                Intent(MediaStore.ACTION_PICK_IMAGES).setType("video/*")
+            } else {
+                files
+            }
+        @Suppress("DEPRECATION")
+        try {
+            startActivityForResult(picker, REQUEST_FILE)
+        } catch (_: Exception) {
+            try {
+                startActivityForResult(files, REQUEST_FILE)
+            } catch (_: Exception) {
+                pendingFile = null
+                result.success(null)
+            }
+        }
+    }
+
+    /** Makes the picked file ready to send; a video too big as it is gets made smaller first. */
+    private fun prepareFile(waiting: MethodChannel.Result, picked: Uri, sim: Int) {
+        val app = applicationContext
+        val failed = mapOf<String, Any?>("failed" to true)
+        Thread {
+            val ready = try {
+                MmsOutgoing.prepareFile(app, picked, sim) ?: failed
+            } catch (_: Exception) {
+                failed
+            }
+            if (ready["tooBig"] != true || ready["video"] != true) {
+                runOnUiThread { waiting.success(ready) }
+                return@Thread
+            }
+            val limit = (ready["limit"] as? Int) ?: 0
+            runOnUiThread {
+                VideoShrink.shrink(app, picked, limit) { outcome ->
+                    val file = outcome.file
+                    if (file == null) {
+                        waiting.success(
+                            if (outcome.tooLong) {
+                                mapOf(
+                                    "tooBig" to true, "limit" to limit,
+                                    "seconds" to VideoShrink.longest(limit),
+                                )
+                            } else {
+                                failed
+                            }
+                        )
+                    } else {
+                        offMain(waiting) {
+                            MmsOutgoing.prepareShrunk(app, picked, file, sim) ?: failed
+                        }
+                    }
+                }
+            }
+        }.start()
+    }
+
     /** Android's picture picker, for a picture to send in private chat. */
     private fun pickChatPicture(result: MethodChannel.Result) {
         pendingChatPicture?.success(null)
@@ -819,6 +902,12 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        if (requestCode == REQUEST_FILE) {
+            val waiting = pendingFile ?: return
+            pendingFile = null
+            val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (picked == null) waiting.success(null) else prepareFile(waiting, picked, pendingFileSim)
+        }
         if (requestCode == REQUEST_PICTURE) {
             val waiting = pendingPicture ?: return
             pendingPicture = null
@@ -862,5 +951,6 @@ class MainActivity : FlutterFragmentActivity() {
         private const val REQUEST_PICTURE = 4203
         private const val REQUEST_CHAT_PICTURE = 4204
         private const val REQUEST_MIC = 4205
+        private const val REQUEST_FILE = 4206
     }
 }
