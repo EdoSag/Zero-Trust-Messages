@@ -533,6 +533,15 @@ class MainActivity : FlutterFragmentActivity() {
                         offMain(result) { TextBackup.restore(applicationContext, addresses, texts) }
                     }
                     "phoneName" -> result.success(TextBackup.phoneName())
+                    "webLink" -> result.success(LocalSettings.webLink(this))
+                    "setWebLink" -> {
+                        LocalSettings.setWebLink(this, call.argument<Boolean>("on") == true)
+                        result.success(null)
+                    }
+                    "webLinkBrowsers" -> {
+                        WebLinkService.browsers(this, (call.argument<Number>("count") ?: 0).toInt())
+                        result.success(null)
+                    }
                     "backupSetting" -> result.success(LocalSettings.backup(this))
                     "setBackupSetting" -> {
                         LocalSettings.setBackup(this, call.argument<String>("value") ?: "")

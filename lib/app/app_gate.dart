@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zerotrust_messages/web_link/web_link_host.dart';
 import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
@@ -100,6 +101,8 @@ class _AppGateState extends ConsumerState<AppGate> {
         _chatUnlocked();
       }
     });
+    // The web companion, when it is on, listens while unlocked.
+    ref.listen(webLinkHostProvider, (_, _) {});
     return ZtAccountGate(
       emailRedirectTo: EmailLinks.confirmed,
       passwordResetRedirectTo: EmailLinks.passwordReset,

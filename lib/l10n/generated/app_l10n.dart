@@ -2737,6 +2737,108 @@ abstract class AppL10n {
   /// **'No app on this phone opens this file.'**
   String get chatNoAppOpens;
 
+  /// No description provided for @webLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Web companion'**
+  String get webLink;
+
+  /// No description provided for @webLinkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get webLinkOff;
+
+  /// No description provided for @webLinkOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Open messages.zerotrust.bz on your computer.'**
+  String get webLinkOn;
+
+  /// No description provided for @webLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A browser is connected now} other{{count} browser tabs are connected now}}'**
+  String webLinkUsed(int count);
+
+  /// No description provided for @webLinkSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ZT Messages in a browser'**
+  String get webLinkSwitch;
+
+  /// No description provided for @webLinkIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Read and send your texts and private chats from a computer, at messages.zerotrust.bz. Sign in there with your Zero-Trust account. No code to scan.'**
+  String get webLinkIntro;
+
+  /// No description provided for @webLinkHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get webLinkHowTitle;
+
+  /// No description provided for @webLinkHow.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser asks, and this phone answers. Everything between them is encrypted with a key only your account has, so the server passes on bytes it can\'t read and keeps none of them. Your messages stay on this phone.'**
+  String get webLinkHow;
+
+  /// No description provided for @webLinkNeedsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What it needs'**
+  String get webLinkNeedsTitle;
+
+  /// No description provided for @webLinkNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone must be on, online, and ZT Messages unlocked. While a browser is connected, a notification shows and the app stays unlocked. Spam, blocked and private conversations are never shown in the browser.'**
+  String get webLinkNeeds;
+
+  /// No description provided for @webLinkAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'messages.zerotrust.bz'**
+  String get webLinkAddress;
+
+  /// No description provided for @webLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the address'**
+  String get webLinkCopy;
+
+  /// No description provided for @webLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied.'**
+  String get webLinkCopied;
+
+  /// No description provided for @webLinkNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t connect right now. Trying again.'**
+  String get webLinkNoConnection;
+
+  /// No description provided for @webLinkNeedsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a Zero-Trust account.'**
+  String get webLinkNeedsAccount;
+
+  /// No description provided for @nativeWebLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A browser is using ZT Messages'**
+  String get nativeWebLinkTitle;
+
+  /// No description provided for @nativeWebLinkText.
+  ///
+  /// In en, this message translates to:
+  /// **'It shows and sends messages through this phone.'**
+  String get nativeWebLinkText;
+
   /// No description provided for @chatNewGroup.
   ///
   /// In en, this message translates to:

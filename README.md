@@ -479,6 +479,26 @@ Texting (SMS), nothing else yet.
   (it is written, opened, into the app's cache for that, and replaced
   by the next one). A version before 0.27 shows "needs a newer version"
   in its place.
+- **Web companion, the phone's side** (`lib/web_link/`; Settings, "Web
+  companion", off by default, needs an account). A browser signed in to
+  the same account at messages.zerotrust.bz shows and sends texts and
+  private chats **through this phone**: the browser asks, the phone
+  answers, and the messages stay on the phone. Both hold the app's key
+  from the unlocked vault, so there is no code to scan. Every request
+  and answer is JSON sealed with a key made from it (AES-256-GCM,
+  `WebLinkProtocol`) and passed over a Supabase Realtime broadcast
+  channel whose name is also made from that key: the server passes on
+  bytes it can't read, keeps none, and no table or SQL is involved. A
+  request is taken once, and only within two minutes of the phone's
+  clock. Long answers go in parts. The phone answers only while the app
+  is unlocked; each request counts as use, so the app stays unlocked
+  while a browser is connected, and a notification says so
+  (`WebLinkService`, a foreground service that only keeps the app
+  running). Spam, blocked and private conversations are never handed
+  to a browser. Limits: the phone must be on and online; closing the
+  app from the recents list stops it; Android refuses to start the
+  notification when a browser connects while the app is in the
+  background, and may then stop the app after a while.
 - **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
   "New group" under New chat makes a group from people one already
   chats with (up to 32). There is no group key and nothing about the

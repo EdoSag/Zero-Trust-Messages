@@ -1610,6 +1610,69 @@ class AppL10nEn extends AppL10n {
   String get chatNoAppOpens => 'No app on this phone opens this file.';
 
   @override
+  String get webLink => 'Web companion';
+
+  @override
+  String get webLinkOff => 'Off';
+
+  @override
+  String get webLinkOn => 'On. Open messages.zerotrust.bz on your computer.';
+
+  @override
+  String webLinkUsed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count browser tabs are connected now',
+      one: 'A browser is connected now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get webLinkSwitch => 'Use ZT Messages in a browser';
+
+  @override
+  String get webLinkIntro =>
+      'Read and send your texts and private chats from a computer, at messages.zerotrust.bz. Sign in there with your Zero-Trust account. No code to scan.';
+
+  @override
+  String get webLinkHowTitle => 'How it works';
+
+  @override
+  String get webLinkHow =>
+      'The browser asks, and this phone answers. Everything between them is encrypted with a key only your account has, so the server passes on bytes it can\'t read and keeps none of them. Your messages stay on this phone.';
+
+  @override
+  String get webLinkNeedsTitle => 'What it needs';
+
+  @override
+  String get webLinkNeeds =>
+      'This phone must be on, online, and ZT Messages unlocked. While a browser is connected, a notification shows and the app stays unlocked. Spam, blocked and private conversations are never shown in the browser.';
+
+  @override
+  String get webLinkAddress => 'messages.zerotrust.bz';
+
+  @override
+  String get webLinkCopy => 'Copy the address';
+
+  @override
+  String get webLinkCopied => 'Address copied.';
+
+  @override
+  String get webLinkNoConnection => 'Can\'t connect right now. Trying again.';
+
+  @override
+  String get webLinkNeedsAccount => 'Needs a Zero-Trust account.';
+
+  @override
+  String get nativeWebLinkTitle => 'A browser is using ZT Messages';
+
+  @override
+  String get nativeWebLinkText =>
+      'It shows and sends messages through this phone.';
+
+  @override
   String get chatNewGroup => 'New group';
 
   @override

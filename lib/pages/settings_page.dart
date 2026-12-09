@@ -5,6 +5,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
+import 'package:zerotrust_messages/web_link/web_link_settings_page.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
 import 'package:zerotrust_messages/pages/bubbles_tile.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
@@ -323,6 +324,7 @@ class MessagesSettingsPage extends ConsumerWidget {
         ),
         const KindAndCodeTiles(),
         const ChatTile(),
+        const WebLinkTile(),
         SwitchListTile(
           key: const ValueKey<String>('names-while-locked'),
           secondary: const Icon(Icons.badge_outlined),
