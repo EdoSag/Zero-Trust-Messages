@@ -664,6 +664,17 @@ class ChatPicture {
   final int? height;
 }
 
+/// A video or another file picked for private chat.
+class ChatFile {
+  const ChatFile({required this.bytes, required this.name, required this.type});
+
+  final Uint8List bytes;
+  final String name;
+
+  /// What kind of file it is ("video/mp4", "application/pdf").
+  final String type;
+}
+
 /// The file the user picked can't be read as a picture.
 class UnreadablePicture implements Exception {
   const UnreadablePicture();
@@ -895,6 +906,45 @@ class SmsPlatform {
       bytes: (m['bytes'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// Opens Android's picker for a video ([video]) or any file to send in
+  /// private chat. A video too big is made smaller on the phone first.
+  /// Null when nothing was picked. Throws [FileTooBig] when it can't
+  /// fit, and [UnreadablePicture] when the file can't be read.
+  Future<ChatFile?> pickChatFile({bool video = false}) async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickChatFile',
+      <String, Object?>{'video': video},
+    );
+    if (m == null) return null;
+    if (m['tooBig'] == true) {
+      throw FileTooBig(
+        limit: (m['limit'] as num?)?.toInt() ?? 0,
+        seconds: (m['seconds'] as num?)?.toInt(),
+      );
+    }
+    final Object? bytes = m['bytes'];
+    if (bytes is! Uint8List) throw const UnreadablePicture();
+    return ChatFile(
+      bytes: bytes,
+      name: m['name'] as String? ?? '',
+      type: m['type'] as String? ?? 'application/octet-stream',
+    );
+  }
+
+  /// Hands a video or file of a private chat to another app to open.
+  /// False when no app on the phone opens it.
+  Future<bool> openChatFile(
+    Uint8List bytes, {
+    required String name,
+    required String type,
+  }) async =>
+      await _call<bool>('openChatFile', <String, Object?>{
+        'bytes': bytes,
+        'name': name,
+        'type': type,
+      }) ??
+      false;
 
   /// Opens Android's picker for a video ([video]) or any file, and makes
   /// what was picked ready to send from [sim] as a picture message (MMS).

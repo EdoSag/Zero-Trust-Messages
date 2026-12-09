@@ -364,6 +364,30 @@ class FakeSmsPlatform extends SmsPlatform {
   @override
   Future<ChatPicture?> pickChatPicture() async => nextChatPicture;
 
+  /// What [pickChatFile] gives back, or throws when it is an exception.
+  Object? nextChatFile;
+  final List<bool> chatFileRequests = <bool>[];
+  final List<(String, String, int)> openedChatFiles = <(String, String, int)>[];
+  bool chatFileOpens = true;
+
+  @override
+  Future<ChatFile?> pickChatFile({bool video = false}) async {
+    chatFileRequests.add(video);
+    final Object? next = nextChatFile;
+    if (next is Exception) throw next;
+    return next as ChatFile?;
+  }
+
+  @override
+  Future<bool> openChatFile(
+    Uint8List bytes, {
+    required String name,
+    required String type,
+  }) async {
+    openedChatFiles.add((name, type, bytes.length));
+    return chatFileOpens;
+  }
+
   @override
   Future<bool> askMic() async => micAllowed;
 
@@ -1241,9 +1265,7 @@ Widget inApp(
 Future<void> pickPictureKind(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
   await tester.pumpAndSettle();
-  final Finder kind = find.byKey(
-    const ValueKey<String>('attach-kind-picture'),
-  );
+  final Finder kind = find.byKey(const ValueKey<String>('attach-kind-picture'));
   if (kind.evaluate().isEmpty) return;
   await tester.tap(kind);
   await tester.pump();

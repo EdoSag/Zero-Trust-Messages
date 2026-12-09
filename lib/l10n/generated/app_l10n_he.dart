@@ -1565,6 +1565,26 @@ class AppL10nHe extends AppL10n {
   String get chatPictureUnreadable => 'אי אפשר לקרוא את הקובץ כתמונה.';
 
   @override
+  String get chatAttachVideoHint =>
+      'עד 8 MB. סרטון גדול יותר מוקטן קודם בטלפון.';
+
+  @override
+  String get chatAttachFileHint => 'כל קובץ עד 8 MB.';
+
+  @override
+  String chatFileTooBig(String size) {
+    return 'הקובץ גדול מדי לצ\'אט פרטי. נכנס לכל היותר $size.';
+  }
+
+  @override
+  String chatVideoTooLong(int minutes) {
+    return 'הסרטון ארוך מדי לצ\'אט פרטי. נכנסות בערך $minutes דקות.';
+  }
+
+  @override
+  String get chatNoAppOpens => 'אין בטלפון אפליקציה שפותחת את הקובץ הזה.';
+
+  @override
   String get chatNewGroup => 'קבוצה חדשה';
 
   @override
