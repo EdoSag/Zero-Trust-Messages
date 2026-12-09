@@ -36,6 +36,10 @@ class WebLinkClient {
   StreamSubscription<String>? _frames;
   Future<void> _line = Future<void>.value();
 
+  /// The phone this tab talks to, learned from its "hello". With two
+  /// phones on one account only that one answers.
+  String? host;
+
   /// News from the phone: what changed ("sms", "chat").
   Stream<String> get changes => _changes.stream;
 
@@ -71,6 +75,10 @@ class WebLinkClient {
     Map<String, Object?>? args,
     Duration timeout = patience,
   ]) async {
+    if (op != WebLinkOps.hello && host == null) {
+      // Not met yet: the first phone to say hello is the one.
+      await ask(WebLinkOps.hello, null, timeout);
+    }
     final String id = WebLinkProtocol.newId();
     final Completer<Map<String, Object?>> done =
         Completer<Map<String, Object?>>();
@@ -82,7 +90,20 @@ class WebLinkClient {
     } on Object {
       _giveUp(id);
     }
-    return done.future;
+    try {
+      final Map<String, Object?> answer = await done.future;
+      if (op == WebLinkOps.hello && answer['host'] is String) {
+        host = answer['host']! as String;
+      }
+      return answer;
+    } on WebLinkNoAnswer {
+      // Gone, or the app started again under a new name: meet again.
+      host = null;
+      rethrow;
+    } on WebLinkRefused catch (e) {
+      if (e.why == WebLinkErrors.noHost) host = null;
+      rethrow;
+    }
   }
 
   Future<void> _send(String op, String id, Map<String, Object?>? args) async {
@@ -94,6 +115,7 @@ class WebLinkClient {
         'i': id,
         't': _now().millisecondsSinceEpoch,
         'o': op,
+        'h': ?host,
         'a': ?args,
       }, keys.key),
     );

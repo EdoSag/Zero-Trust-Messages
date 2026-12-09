@@ -47,7 +47,28 @@ class PhoneWebLinkBackend implements WebLinkBackend {
   /// The biggest picture or file handed to a browser.
   static const int maxFile = 6 * 1024 * 1024;
 
+  /// The conversation each picture or file handed to a browser is in,
+  /// so one is given only from a conversation a browser may still see.
+  final Map<int, int> _parts = <int, int>{};
+
   SmsPlatform get _sms => ref.read(smsPlatformProvider);
+
+  /// Refuses a conversation a browser never gets: one a rule caught, a
+  /// blocked or private one, or one that isn't there. The list leaves
+  /// them out, and asking for one by its number gets nothing either.
+  Future<List<String>> _shown(int threadId) async {
+    final PrivateState private = ref.read(privateProvider);
+    for (final Conversation c in await _sms.conversations()) {
+      if (c.threadId != threadId) continue;
+      if (c.spam || c.blocked || c.addresses.isEmpty) break;
+      if (c.addresses.length == 1 && private.isPrivate(c.addresses.first)) {
+        break;
+      }
+      return c.addresses;
+    }
+    throw const WebLinkRefused(WebLinkErrors.bad);
+  }
+
   ChatService get _chat => ref.read(chatServiceProvider.notifier);
 
   @override
@@ -80,10 +101,15 @@ class PhoneWebLinkBackend implements WebLinkBackend {
         return _smsSend(args);
       case WebLinkOps.smsRead:
         final int id = _int(args['id']);
+        await _shown(id);
         await _sms.markThreadRead(id);
         return const <String, Object?>{};
       case WebLinkOps.smsPicture:
-        final Uint8List? bytes = await _sms.mmsPicture(_int(args['part']));
+        final int part = _int(args['part']);
+        final int? thread = _parts[part];
+        if (thread == null) throw const WebLinkRefused(WebLinkErrors.bad);
+        await _shown(thread);
+        final Uint8List? bytes = await _sms.mmsPicture(part);
         if (bytes == null) throw const WebLinkRefused(WebLinkErrors.failed);
         if (bytes.length > maxFile) {
           throw const WebLinkRefused(WebLinkErrors.tooBig);
@@ -146,11 +172,7 @@ class PhoneWebLinkBackend implements WebLinkBackend {
   Future<Map<String, Object?>> _smsThread(Map<String, Object?> args) async {
     final int id = _int(args['id']);
     final Object? before = args['before'];
-    final List<String> to = await _sms.addressesOf(id);
-    final PrivateState private = ref.read(privateProvider);
-    if (to.length == 1 && private.isPrivate(to.first)) {
-      throw const WebLinkRefused(WebLinkErrors.bad);
-    }
+    final List<String> to = await _shown(id);
     final NameBook names = ref.read(nameBookProvider);
     final List<SmsMessage> messages = await _sms.messages(
       id,
@@ -161,6 +183,12 @@ class PhoneWebLinkBackend implements WebLinkBackend {
       group: to.length > 1,
     );
     messages.sort((SmsMessage a, SmsMessage b) => a.date.compareTo(b.date));
+    if (_parts.length > 5000) _parts.clear();
+    for (final SmsMessage m in messages) {
+      for (final MmsAttachment a in m.attachments) {
+        _parts[a.partId] = id;
+      }
+    }
     return <String, Object?>{
       'to': to,
       'names': <String?>[for (final String a in to) names.nameOf(a)],

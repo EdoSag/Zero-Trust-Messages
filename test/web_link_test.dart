@@ -146,6 +146,7 @@ void main() {
     addTearDown(phone.dispose);
     await phone.start();
     final WebLinkClient browser = await _browser(hub);
+    await browser.ask(WebLinkOps.hello);
     final String big = 'x' * 130000;
     phone.backend.answers[WebLinkOps.smsPicture] = <String, Object?>{
       'data': big,
@@ -193,25 +194,78 @@ void main() {
     addTearDown(phone.dispose);
     await phone.start();
     final WebLinkClient browser = await _browser(hub);
+    await browser.ask(WebLinkOps.hello);
+    final int first = hub.sent.length;
     await browser.ask(WebLinkOps.smsSend, <String, Object?>{
       'to': <String>['+972501234567'],
       'text': 'once',
     });
-    final String recorded = hub.sent.first;
-    expect(phone.backend.asked.length, 1);
+    final String recorded = hub.sent[first];
+    int sends() => phone.backend.asked
+        .where(((String, Map<String, Object?>) a) => a.$1 == WebLinkOps.smsSend)
+        .length;
+    expect(sends(), 1);
 
     // Someone who saw the frame go by sends it again.
     final WebLinkChannel eavesdropper = hub.channel(browser.keys.topic);
     await eavesdropper.open();
     await eavesdropper.send(recorded);
     await pumpEventQueue();
-    expect(phone.backend.asked.length, 1);
+    expect(sends(), 1);
+
+    // The app locks and unlocks: the link comes back under the same
+    // key, and still remembers what it took.
+    final Uint8List key = phone.key!;
+    phone.key = null;
+    phone.container.invalidate(webLinkAppKeyProvider);
+    await pumpEventQueue();
+    phone.key = key;
+    phone.container.invalidate(webLinkAppKeyProvider);
+    await pumpEventQueue();
+    expect(phone.state.running, isTrue);
+    await eavesdropper.send(recorded);
+    await pumpEventQueue();
+    expect(sends(), 1);
 
     // And again much later, when the phone no longer remembers it.
     phone.now = phone.now.add(const Duration(minutes: 10));
     await eavesdropper.send(recorded);
     await pumpEventQueue();
-    expect(phone.backend.asked.length, 1);
+    expect(sends(), 1);
+  });
+
+  test('with two phones on the account, only one sends', () async {
+    final MemoryWebLinkHub hub = MemoryWebLinkHub();
+    final _Phone one = _Phone(hub);
+    final _Phone two = _Phone(hub);
+    addTearDown(one.dispose);
+    addTearDown(two.dispose);
+    await one.start();
+    await two.start();
+    final WebLinkClient browser = await _browser(hub);
+    // No hello first: the browser meets a phone by itself.
+    await browser.ask(WebLinkOps.smsSend, <String, Object?>{
+      'to': <String>['+972501234567'],
+      'text': 'once',
+    });
+    await pumpEventQueue();
+    int sends(_Phone p) => p.backend.asked
+        .where(((String, Map<String, Object?>) a) => a.$1 == WebLinkOps.smsSend)
+        .length;
+    expect(sends(one) + sends(two), 1);
+    expect(browser.host, isNotNull);
+
+    // Asked with no phone named, neither does it.
+    final WebLinkClient bare = await _browser(hub);
+    bare.host = 'nobody';
+    await expectLater(
+      bare.ask(WebLinkOps.smsSend, <String, Object?>{
+        'to': <String>['+972501234567'],
+        'text': 'twice',
+      }, const Duration(milliseconds: 50)),
+      throwsA(isA<WebLinkNoAnswer>()),
+    );
+    expect(sends(one) + sends(two), 1);
   });
 
   test("another account's browser gets no answer", () async {
