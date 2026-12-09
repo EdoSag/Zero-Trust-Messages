@@ -33,6 +33,10 @@ class MainActivity : FlutterFragmentActivity() {
     /** The answer owed for a picture being picked, and the SIM it will go out from. */
     private var pendingPicture: MethodChannel.Result? = null
     private var pendingPictureSim = -1
+    private var pendingFile: MethodChannel.Result? = null
+    private var pendingFileSim = -1
+    private var pendingChatPicture: MethodChannel.Result? = null
+    private var pendingMic: MethodChannel.Result? = null
 
     /** A number and text another app asked to write to, until the unlocked app takes them. */
     private var pendingCompose: Map<String, String>? = null
@@ -105,6 +109,20 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return true
         }
+        if (intent.action == ACTION_OPEN_CHATS) {
+            // A private chat message: its notification names nobody, so
+            // the private chats open.
+            pendingThread = mapOf("threadId" to -1L, "address" to "", "chat" to true)
+            return true
+        }
+        if (intent.action == ACTION_CHAT_NUMBER) {
+            // "Message securely" in ZT Contacts: private chat with this
+            // number (looked up, or the chat found before).
+            val number = intent.getStringExtra(EXTRA_NUMBER)?.trim()?.take(40)
+            if (number.isNullOrEmpty()) return false
+            pendingThread = mapOf("threadId" to -1L, "address" to number, "chatNumber" to true)
+            return true
+        }
         if (intent.action == ACTION_OPEN_PRIVATE) {
             // The notification of a private conversation says nothing of
             // who wrote: the app opens the private conversations.
@@ -144,6 +162,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ChatWake.appOpen = true
         observe()
         // One-time codes whose day has passed, if the user asked for
         // them to be deleted. The list hears of it by itself.
@@ -163,6 +182,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onStop() {
+        ChatWake.appOpen = false
         // Off screen: a text for the conversation that was open notifies again.
         MessageNotifications.visibleThread = null
         MessageNotifications.privateVisible = false
@@ -247,8 +267,12 @@ class MainActivity : FlutterFragmentActivity() {
                     "resend" -> {
                         val id = (call.argument<Number>("id") ?: 0).toLong()
                         offMain(result) {
-                            val failed = SmsStore.message(this, id)
-                            if (failed == null || !Roles.isDefaultSmsApp(this)) {
+                            // A picture message has its own store; its id
+                            // means nothing to the store of texts.
+                            val failed = if (MmsStore.isMms(id)) null else SmsStore.message(this, id)
+                            if (MmsStore.isMms(id)) {
+                                MmsOutgoing.resend(applicationContext, MmsStore.rowId(id))
+                            } else if (failed == null || !Roles.isDefaultSmsApp(this)) {
                                 false
                             } else {
                                 SmsStore.deleteMessage(this, id)
@@ -273,6 +297,7 @@ class MainActivity : FlutterFragmentActivity() {
                         offMain(result) {
                             if (Roles.isDefaultSmsApp(this)) {
                                 MessageNotifications.cancel(this, threadId)
+                                Bubbles.forget(this, threadId)
                                 SmsStore.deleteThread(this, threadId)
                             } else {
                                 false
@@ -374,9 +399,75 @@ class MainActivity : FlutterFragmentActivity() {
                                 MmsIncoming.download(applicationContext, MmsStore.rowId(id), auto = false)
                         }
                     }
+                    "pickChatPicture" -> pickChatPicture(result)
+                    "micAllowed" -> result.success(has(Manifest.permission.RECORD_AUDIO))
+                    "askMic" -> {
+                        if (has(Manifest.permission.RECORD_AUDIO)) {
+                            result.success(true)
+                        } else {
+                            pendingMic?.success(false)
+                            pendingMic = result
+                            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+                        }
+                    }
+                    "voiceStart" -> result.success(
+                        has(Manifest.permission.RECORD_AUDIO) && VoiceNotes.start(applicationContext)
+                    )
+                    "voiceStop" -> offMain(result) { VoiceNotes.stop() }
+                    "voiceCancel" -> {
+                        VoiceNotes.cancel()
+                        result.success(null)
+                    }
+                    "voicePlay" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        result.success(if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes))
+                    }
+                    "bubbles" -> result.success(
+                        mapOf("on" to Bubbles.isOn(this), "allowed" to Bubbles.allowed(this))
+                    )
+                    "setBubbles" -> {
+                        Bubbles.set(applicationContext, call.argument<Boolean>("on") == true)
+                        result.success(null)
+                    }
+                    "openBubbleSettings" -> result.success(Bubbles.openSettings(this))
+                    "quickReplies" -> result.success(
+                        mapOf(
+                            "list" to QuickReplies.get(applicationContext),
+                            "custom" to QuickReplies.custom(applicationContext),
+                        )
+                    )
+                    "setQuickReplies" -> {
+                        QuickReplies.set(applicationContext, call.argument<List<String>>("list"))
+                        result.success(null)
+                    }
+                    "voiceStartMms" -> {
+                        val sim = (call.argument<Number>("sim") ?: -1).toInt()
+                        result.success(
+                            has(Manifest.permission.RECORD_AUDIO) &&
+                                Roles.isDefaultSmsApp(this) &&
+                                VoiceNotes.start(applicationContext, MmsOutgoing.voiceLimit(this, sim))
+                        )
+                    }
+                    "voiceStopMms" -> offMain(result) { VoiceNotes.stopForMms(applicationContext) }
+                    "playMmsSound" -> {
+                        val part = (call.argument<Number>("part") ?: 0).toLong()
+                        offMain(result) {
+                            val bytes = MmsStore.sound(applicationContext, part)
+                            if (bytes == null) -1 else VoiceNotes.play(applicationContext, bytes)
+                        }
+                    }
+                    "voiceStopPlaying" -> {
+                        VoiceNotes.stopPlaying()
+                        result.success(null)
+                    }
                     "pickPicture" -> {
                         pickPicture(result, (call.argument<Number>("sim") ?: -1).toInt())
                     }
+                    "pickFile" -> pickFile(
+                        result,
+                        (call.argument<Number>("sim") ?: -1).toInt(),
+                        call.argument<Boolean>("video") == true,
+                    )
                     "discardPicture" -> {
                         MmsOutgoing.discard(this, call.argument<String>("token") ?: "")
                         result.success(null)
@@ -444,6 +535,16 @@ class MainActivity : FlutterFragmentActivity() {
                         val keys = call.argument<List<String>>("keys") ?: emptyList()
                         offMain(result) {
                             PrivateTexts.setNumbers(applicationContext, owner, keys)
+                            // A conversation made private keeps no shortcut with its name.
+                            Bubbles.forgetPrivate(applicationContext)
+                            true
+                        }
+                    }
+                    "adoptPrivate" -> {
+                        val from = call.argument<String>("from") ?: ""
+                        val to = call.argument<String>("to") ?: ""
+                        offMain(result) {
+                            PrivateTexts.adopt(applicationContext, from, to)
                             true
                         }
                     }
@@ -465,6 +566,46 @@ class MainActivity : FlutterFragmentActivity() {
                     "deletePrivateTexts" -> {
                         val ids = (call.argument<List<Number>>("ids") ?: emptyList()).map { it.toLong() }
                         offMain(result) { PrivateTexts.delete(applicationContext, ids) }
+                    }
+                    "wakeStart" -> {
+                        ChatWake.start(
+                            applicationContext,
+                            call.argument<String>("url") ?: "",
+                            call.argument<String>("key") ?: "",
+                            call.argument<String>("secret") ?: "",
+                        )
+                        result.success(null)
+                    }
+                    "wakeStop" -> {
+                        ChatWake.stop(applicationContext, call.argument<Boolean>("userOff") ?: false)
+                        result.success(null)
+                    }
+                    "wakeState" -> result.success(ChatWake.state(applicationContext))
+                    "wakeUploaded" -> {
+                        ChatWake.uploaded(applicationContext, call.argument<String>("endpoint"))
+                        result.success(null)
+                    }
+                    "wakeSeen" -> {
+                        ChatWake.seen(applicationContext)
+                        result.success(null)
+                    }
+                    "pushDistributors" -> result.success(ChatWake.distributors(applicationContext))
+                    "pushDistributor" -> result.success(ChatWake.distributor(applicationContext))
+                    "pushRegister" -> {
+                        ChatWake.register(applicationContext, call.argument<String>("distributor") ?: "")
+                        result.success(null)
+                    }
+                    "pushUnregister" -> {
+                        ChatWake.unregister(applicationContext)
+                        result.success(null)
+                    }
+                    "notifyChat" -> {
+                        MessageNotifications.showChat(this)
+                        result.success(null)
+                    }
+                    "cancelChatNotification" -> {
+                        MessageNotifications.cancelChat(this)
+                        result.success(null)
                     }
                     "setPrivateVisible" -> {
                         val on = call.argument<Boolean>("on") ?: false
@@ -590,6 +731,101 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * Android's picker for a video ([video]) or any file, to send as a
+     * picture message from the SIM [sim]. Answers like [pickPicture],
+     * with the file's `name` and `type` too; or `tooBig` with the most
+     * that fits (`limit`, bytes) and, for a video too long to be made
+     * small enough, how many `seconds` fit.
+     */
+    private fun pickFile(result: MethodChannel.Result, sim: Int, video: Boolean) {
+        pendingFile?.success(null)
+        pendingFile = result
+        pendingFileSim = sim
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(if (video) "video/*" else "*/*")
+        val picker =
+            if (video && Build.VERSION.SDK_INT >= 33) {
+                Intent(MediaStore.ACTION_PICK_IMAGES).setType("video/*")
+            } else {
+                files
+            }
+        @Suppress("DEPRECATION")
+        try {
+            startActivityForResult(picker, REQUEST_FILE)
+        } catch (_: Exception) {
+            try {
+                startActivityForResult(files, REQUEST_FILE)
+            } catch (_: Exception) {
+                pendingFile = null
+                result.success(null)
+            }
+        }
+    }
+
+    /** Makes the picked file ready to send; a video too big as it is gets made smaller first. */
+    private fun prepareFile(waiting: MethodChannel.Result, picked: Uri, sim: Int) {
+        val app = applicationContext
+        val failed = mapOf<String, Any?>("failed" to true)
+        Thread {
+            val ready = try {
+                MmsOutgoing.prepareFile(app, picked, sim) ?: failed
+            } catch (_: Exception) {
+                failed
+            }
+            if (ready["tooBig"] != true || ready["video"] != true) {
+                runOnUiThread { waiting.success(ready) }
+                return@Thread
+            }
+            val limit = (ready["limit"] as? Int) ?: 0
+            runOnUiThread {
+                VideoShrink.shrink(app, picked, limit) { outcome ->
+                    val file = outcome.file
+                    if (file == null) {
+                        waiting.success(
+                            if (outcome.tooLong) {
+                                mapOf(
+                                    "tooBig" to true, "limit" to limit,
+                                    "seconds" to VideoShrink.longest(limit),
+                                )
+                            } else {
+                                failed
+                            }
+                        )
+                    } else {
+                        offMain(waiting) {
+                            MmsOutgoing.prepareShrunk(app, picked, file, sim) ?: failed
+                        }
+                    }
+                }
+            }
+        }.start()
+    }
+
+    /** Android's picture picker, for a picture to send in private chat. */
+    private fun pickChatPicture(result: MethodChannel.Result) {
+        pendingChatPicture?.success(null)
+        pendingChatPicture = result
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/*")
+        val picker =
+            if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+            else files
+        @Suppress("DEPRECATION")
+        try {
+            startActivityForResult(picker, REQUEST_CHAT_PICTURE)
+        } catch (_: Exception) {
+            try {
+                startActivityForResult(files, REQUEST_CHAT_PICTURE)
+            } catch (_: Exception) {
+                pendingChatPicture = null
+                result.success(null)
+            }
+        }
+    }
+
     private val smsPermissions = arrayOf(
         Manifest.permission.READ_SMS,
         Manifest.permission.SEND_SMS,
@@ -653,6 +889,25 @@ class MainActivity : FlutterFragmentActivity() {
             pendingRole = null
             observe()
         }
+        if (requestCode == REQUEST_CHAT_PICTURE) {
+            val waiting = pendingChatPicture ?: return
+            pendingChatPicture = null
+            val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (picked == null) {
+                waiting.success(null)
+            } else {
+                offMain(waiting) {
+                    MmsOutgoing.prepareForChat(applicationContext, picked)
+                        ?: mapOf<String, Any?>("failed" to true)
+                }
+            }
+        }
+        if (requestCode == REQUEST_FILE) {
+            val waiting = pendingFile ?: return
+            pendingFile = null
+            val picked = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (picked == null) waiting.success(null) else prepareFile(waiting, picked, pendingFileSim)
+        }
         if (requestCode == REQUEST_PICTURE) {
             val waiting = pendingPicture ?: return
             pendingPicture = null
@@ -673,6 +928,10 @@ class MainActivity : FlutterFragmentActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MIC) {
+            pendingMic?.success(has(Manifest.permission.RECORD_AUDIO))
+            pendingMic = null
+        }
         if (requestCode == REQUEST_PERMISSIONS) {
             pendingPermissions?.success(has(Manifest.permission.READ_SMS))
             pendingPermissions = null
@@ -683,8 +942,15 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         const val ACTION_OPEN_THREAD = "dev.sagron.zerotrustmessages.OPEN_THREAD"
         const val ACTION_OPEN_PRIVATE = "dev.sagron.zerotrustmessages.OPEN_PRIVATE"
+        const val ACTION_OPEN_CHATS = "dev.sagron.zerotrustmessages.OPEN_CHATS"
+        /** From ZT Contacts: private chat with [EXTRA_NUMBER]. */
+        const val ACTION_CHAT_NUMBER = "dev.sagron.zerotrustmessages.CHAT_NUMBER"
+        const val EXTRA_NUMBER = "number"
         private const val REQUEST_ROLE = 4201
         private const val REQUEST_PERMISSIONS = 4202
         private const val REQUEST_PICTURE = 4203
+        private const val REQUEST_CHAT_PICTURE = 4204
+        private const val REQUEST_MIC = 4205
+        private const val REQUEST_FILE = 4206
     }
 }

@@ -7,8 +7,10 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.provider.Telephony
 import android.telephony.SmsManager
 import dev.sagron.zerotrustmessages.mms.pdu.CharacterSets
@@ -24,9 +26,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Sending a picture message (MMS): a picture, with or without words, to
- * one number. The picture is first made small enough for the mobile
- * network, then the message is saved in Android's message store as "on
+ * Sending a picture message (MMS): a picture, a video or another file,
+ * with or without words. A picture is first made small enough for the
+ * mobile network, then the message is saved in Android's message store as "on
  * its way" and handed to Android's phone service, which sends it over the
  * mobile network. The answer comes to [MmsSentReceiver].
  */
@@ -90,7 +92,7 @@ object MmsOutgoing {
      * the picture at the size that fits, and the JPEG. Null when it would
      * have to get too small to be worth sending; [whole] is let go of then.
      */
-    private fun fit(whole: Bitmap, limit: Int): Pair<Bitmap, ByteArray>? {
+    internal fun fit(whole: Bitmap, limit: Int): Pair<Bitmap, ByteArray>? {
         var bitmap = whole
         var fitted = squeeze(bitmap, limit)
         while (fitted == null) {
@@ -119,9 +121,36 @@ object MmsOutgoing {
         return null
     }
 
+    /**
+     * The picture the user picked, for private chat: at most 2048 pixels
+     * on its longest side and 2.5 MB, as JPEG bytes with its size. Null
+     * when it can't be read as a picture.
+     */
+    fun prepareForChat(context: Context, picked: Uri): Map<String, Any?>? {
+        return try {
+            val whole = MmsStore.bitmap(context, picked, 2048) ?: return null
+            val (bitmap, bytes) = fit(whole, 2_500_000) ?: return null
+            val size = mapOf<String, Any?>(
+                "bytes" to bytes, "width" to bitmap.width, "height" to bitmap.height
+            )
+            bitmap.recycle()
+            size
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
+    /** How big a voice message for MMS from [sim] may be. */
+    fun voiceLimit(context: Context, sim: Int): Int = maxBytes(context, sim) - ROOM_FOR_REST
+
     /** Removes a picture made ready by [prepare] that won't be sent. */
     fun discard(context: Context, token: String) {
-        if (token.startsWith(MmsFiles.PICKED)) MmsFiles.named(context, token).delete()
+        if (!token.startsWith(MmsFiles.PICKED)) return
+        val file = MmsFiles.named(context, token)
+        MmsFiles.descriptionOf(context, file).delete()
+        file.delete()
     }
 
     /**
@@ -151,22 +180,30 @@ object MmsOutgoing {
         if (people.isEmpty()) return false
         val to = people.values.toList()
         val numbers = to.map { number(it) }
-        val picture = if (token.isNullOrEmpty()) {
+        val picked = if (token.isNullOrEmpty()) {
             null
         } else {
             if (!token.startsWith(MmsFiles.PICKED)) return false
             MmsFiles.named(context, token).takeIf { it.isFile } ?: return false
         }
-        if (picture == null && body.isBlank()) return false
+        // A voice message, a file (a video too), or a picture.
+        val voice = picked?.takeIf { it.name.startsWith(MmsFiles.PICKED_VOICE) }
+        val other = picked?.takeIf { it.name.startsWith(MmsFiles.PICKED_FILE) }
+        val picture = picked?.takeIf { voice == null && other == null }
+        if (picked == null && body.isBlank()) return false
         val subscription =
             if (Sims.isActive(context, sim)) sim else SmsManager.getDefaultSmsSubscriptionId()
-        var rowId: Long? = null
-        var file: File? = null
         return try {
             val threadId = SmsStore.threadIdFor(context, to) ?: return false
             val words = body.trim()
             val image = picture?.readBytes()
-            var request = request(numbers, words, image)
+            val files = ArrayList<Attachment>()
+            if (voice != null) files.add(Attachment("audio/amr", "voice.amr", voice.readBytes()))
+            if (other != null) {
+                val (type, name) = MmsFiles.described(context, other) ?: return false
+                files.add(Attachment(type, name, other.readBytes()))
+            }
+            var request = request(numbers, words, files + listOfNotNull(image?.let(::jpeg)))
             var bytes = PduComposer(context, request).make() ?: return false
             // The picture was made to fit the SIM chosen when it was
             // picked. Another SIM since, or a long text with it, and the
@@ -174,7 +211,7 @@ object MmsOutgoing {
             // picture is fitted again, into the room the rest leaves.
             val limit = maxBytes(context, subscription)
             if (bytes.size > limit) {
-                // Words alone that are too much can't be made smaller.
+                // Words alone, a file or a voice message can't be made smaller.
                 if (picture == null || image == null) return false
                 val room = limit - (bytes.size - image.size)
                 val whole = if (room > 0) {
@@ -184,10 +221,73 @@ object MmsOutgoing {
                 }
                 val (bitmap, smaller) = whole?.let { fit(it, room) } ?: return false
                 bitmap.recycle()
-                request = request(numbers, words, smaller)
+                request = request(numbers, words, files + jpeg(smaller))
                 bytes = PduComposer(context, request).make() ?: return false
                 if (bytes.size > limit) return false
             }
+            if (!hand(context, request, bytes, to, threadId, subscription)) return false
+            if (picked != null) {
+                MmsFiles.descriptionOf(context, picked).delete()
+                picked.delete()
+            }
+            true
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        }
+    }
+
+    /**
+     * Sends again a picture or group message that didn't go out: the same
+     * words and files, to the same people, from the SIM it was first sent
+     * from. The message that failed is removed once the new one is handed
+     * to the phone. False when it can't be sent again (it isn't one of
+     * the user's own failed messages, or the phone didn't take it); the
+     * failed message stays then.
+     */
+    fun resend(context: Context, rowId: Long): Boolean {
+        if (!Roles.isDefaultSmsApp(context)) return false
+        return try {
+            val failed = MmsStore.failed(context, rowId) ?: return false
+            val to = failed.to.filter { number(it).isNotEmpty() }
+            if (to.isEmpty() || to.size != failed.to.size) return false
+            if (failed.words.isBlank() && failed.files.isEmpty()) return false
+            val subscription = if (Sims.isActive(context, failed.subscription)) {
+                failed.subscription
+            } else {
+                SmsManager.getDefaultSmsSubscriptionId()
+            }
+            val threadId = SmsStore.threadIdFor(context, to) ?: return false
+            val files = failed.files.map { Attachment(it.type, safeName(it.name, it.type), it.bytes) }
+            val request = request(to.map { number(it) }, failed.words.trim(), files)
+            val bytes = PduComposer(context, request).make() ?: return false
+            if (bytes.size > maxBytes(context, subscription)) return false
+            if (!hand(context, request, bytes, to, threadId, subscription)) return false
+            MmsStore.delete(context, rowId)
+            true
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        }
+    }
+
+    /**
+     * Saves the message as "on its way" and hands it to Android's phone
+     * service. False, with nothing left behind, when that didn't work.
+     */
+    private fun hand(
+        context: Context,
+        request: SendReq,
+        bytes: ByteArray,
+        to: List<String>,
+        threadId: Long,
+        subscription: Int,
+    ): Boolean {
+        var rowId: Long? = null
+        var file: File? = null
+        return try {
             val saved = MmsSaver.saveSending(
                 context, request, to, threadId, subscription, bytes.size.toLong()
             ) ?: return false
@@ -211,13 +311,180 @@ object MmsOutgoing {
             SmsSender.manager(context, subscription).sendMultimediaMessage(
                 context, MmsFiles.link(context, pdu), null, null, answer
             )
-            picture?.delete()
             true
         } catch (_: Exception) {
             rowId?.let { MmsStore.delete(context, it) }
             file?.delete()
             false
         }
+    }
+
+    /**
+     * Copies the file the user picked, to send from the SIM [sim]. A
+     * picture is made small enough like any picked picture. Anything else
+     * goes as it is, so it has to fit what the network takes: when it
+     * doesn't, the answer says `tooBig` and the most that fits (`limit`),
+     * and for a video also `video`, since a video can be made smaller
+     * (see [VideoShrink]). Null when the file can't be read.
+     */
+    fun prepareFile(context: Context, picked: Uri, sim: Int): Map<String, Any?>? {
+        return try {
+            val type = typeOf(context, picked)
+            if (type.startsWith("image/") && type != "image/gif") {
+                return prepare(context, picked, sim)
+            }
+            val limit = maxBytes(context, sim) - ROOM_FOR_REST
+            val name = safeName(nameOf(context, picked), type)
+            val bytes = readUpTo(context, picked, limit)
+                ?: return mapOf(
+                    "tooBig" to true, "limit" to limit, "video" to type.startsWith("video/")
+                )
+            if (bytes.isEmpty()) return null
+            keep(context, bytes, type, name, preview = previewOf(context, picked, type))
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
+    /** Keeps a video made smaller by [VideoShrink] ready to send, when it fits [sim]'s network. */
+    fun prepareShrunk(context: Context, picked: Uri, shrunk: File, sim: Int): Map<String, Any?>? {
+        return try {
+            val limit = maxBytes(context, sim) - ROOM_FOR_REST
+            if (shrunk.length() <= 0L || shrunk.length() > limit) return null
+            val name = safeName(nameOf(context, picked).substringBeforeLast('.') + ".mp4", "video/mp4")
+            keep(
+                context, shrunk.readBytes(), "video/mp4", name,
+                preview = previewOf(context, picked, "video/mp4")
+            )
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        } finally {
+            shrunk.delete()
+        }
+    }
+
+    /** The most a file sent from [sim] may weigh. */
+    fun fileLimit(context: Context, sim: Int): Int = maxBytes(context, sim) - ROOM_FOR_REST
+
+    private fun keep(
+        context: Context,
+        bytes: ByteArray,
+        type: String,
+        name: String,
+        preview: ByteArray?,
+    ): Map<String, Any?> {
+        MmsFiles.sweep(context)
+        val file = MmsFiles.fresh(context, MmsFiles.PICKED_FILE)
+        file.writeBytes(bytes)
+        MmsFiles.describe(context, file, type, name)
+        return mapOf(
+            "token" to file.name, "preview" to (preview ?: ByteArray(0)),
+            "bytes" to bytes.size, "name" to name, "type" to type,
+        )
+    }
+
+    /** The whole file, or null when it is more than [limit] bytes. */
+    private fun readUpTo(context: Context, picked: Uri, limit: Int): ByteArray? {
+        val input = context.contentResolver.openInputStream(picked) ?: return ByteArray(0)
+        input.use {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = it.read(buffer)
+                if (read < 0) break
+                out.write(buffer, 0, read)
+                if (out.size() > limit) return null
+            }
+            return out.toByteArray()
+        }
+    }
+
+    private fun typeOf(context: Context, picked: Uri): String = try {
+        context.contentResolver.getType(picked)?.lowercase()?.substringBefore(';')?.trim()
+    } catch (_: Exception) {
+        null
+    } ?: "application/octet-stream"
+
+    private fun nameOf(context: Context, picked: Uri): String = try {
+        context.contentResolver.query(
+            picked, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (_: Exception) {
+        null
+    } ?: ""
+
+    /** The first picture of a video, small, as JPEG. Null for anything else. */
+    private fun previewOf(context: Context, picked: Uri, type: String): ByteArray? {
+        if (!type.startsWith("video/")) return null
+        val reader = MediaMetadataRetriever()
+        return try {
+            reader.setDataSource(context, picked)
+            val frame = reader.frameAtTime ?: return null
+            val longest = maxOf(frame.width, frame.height)
+            val small = if (longest > PREVIEW_SIDE) {
+                Bitmap.createScaledBitmap(
+                    frame,
+                    maxOf(1, frame.width * PREVIEW_SIDE / longest),
+                    maxOf(1, frame.height * PREVIEW_SIDE / longest),
+                    true
+                )
+            } else {
+                frame
+            }
+            val out = ByteArrayOutputStream()
+            small.compress(Bitmap.CompressFormat.JPEG, 80, out)
+            if (small != frame) small.recycle()
+            frame.recycle()
+            out.toByteArray()
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        } finally {
+            try { reader.release() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * A file name every network and phone takes: plain letters, digits,
+     * dots, dashes and underscores, at most 40 of them, with an ending
+     * that fits [type] when the name has none.
+     */
+    internal fun safeName(name: String, type: String): String {
+        fun plain(text: String): String = text.map { c ->
+            if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '.' || c == '-' || c == '_') c else '_'
+        }.joinToString("")
+        val trimmed = name.trim()
+        val dot = trimmed.lastIndexOf('.')
+        var stem = plain(if (dot > 0) trimmed.substring(0, dot) else trimmed).trim('.', '_')
+        var ending = plain(if (dot > 0) trimmed.substring(dot + 1) else "").replace("_", "").replace(".", "")
+        if (ending.isEmpty() || ending.length > 5) {
+            ending = when {
+                type == "video/mp4" -> "mp4"
+                type == "video/3gpp" -> "3gp"
+                type == "image/gif" -> "gif"
+                type == "image/jpeg" -> "jpg"
+                type == "image/png" -> "png"
+                type == "audio/amr" -> "amr"
+                type == "application/pdf" -> "pdf"
+                type == "text/x-vcard" || type == "text/vcard" -> "vcf"
+                type == "text/plain" -> "txt"
+                else -> "bin"
+            }
+        }
+        if (stem.replace("_", "").isEmpty()) {
+            stem = when {
+                type.startsWith("video/") -> "video"
+                type.startsWith("image/") -> "image"
+                type.startsWith("audio/") -> "sound"
+                else -> "file"
+            }
+        }
+        return stem.take(40 - ending.length - 1) + "." + ending
     }
 
     /** Android's answer to [send]: the message went out, or it didn't. */
@@ -260,27 +527,58 @@ object MmsOutgoing {
         return told.coerceIn(100 * 1024, 2 * 1024 * 1024)
     }
 
+    /** A file that goes with a message. */
+    class Attachment(val type: String, val name: String, val bytes: ByteArray)
+
+    private fun jpeg(bytes: ByteArray) = Attachment("image/jpeg", "image.jpg", bytes)
+
+    /**
+     * The names the files carry inside one message. No two are the same,
+     * and none is a name the message's own parts use: the layout sheet's,
+     * or one a Messages app gives the words ("text.txt"), which would
+     * make an attached text file read as the words when sent again.
+     */
+    internal fun partNames(files: List<String>): List<String> {
+        val names = ArrayList<String>()
+        for ((index, given) in files.withIndex()) {
+            var name = given
+            if (name.equals("smil.xml", ignoreCase = true) || MmsStore.isWords(name, null, null)) {
+                name = "file-$name"
+            }
+            if (names.any { it.equals(name, ignoreCase = true) }) name = "$index-$name"
+            names.add(name)
+        }
+        return names
+    }
+
     /**
      * The message in the form the mobile network takes: a layout sheet,
-     * the picture when there is one, the words. Everyone in [numbers] is
+     * the files when there are any, the words. Everyone in [numbers] is
      * named in it, which is what makes it a group message.
      */
-    private fun request(numbers: List<String>, words: String, picture: ByteArray?): SendReq {
+    private fun request(
+        numbers: List<String>,
+        words: String,
+        files: List<Attachment>,
+    ): SendReq {
         val body = PduBody()
+        val names = partNames(files.map { it.name })
         val layout = PduPart()
         layout.setContentType("application/smil".toByteArray())
         layout.setContentId("<smil>".toByteArray())
         layout.setContentLocation("smil.xml".toByteArray())
-        layout.setData(smil(picture != null, words.isNotEmpty()).toByteArray())
+        layout.setData(
+            smil(files.mapIndexed { i, f -> Pair(f.type, names[i]) }, words.isNotEmpty()).toByteArray()
+        )
         body.addPart(layout)
-        if (picture != null) {
-            val image = PduPart()
-            image.setContentType("image/jpeg".toByteArray())
-            image.setContentId("<image>".toByteArray())
-            image.setContentLocation("image.jpg".toByteArray())
-            image.setName("image.jpg".toByteArray())
-            image.setData(picture)
-            body.addPart(image)
+        for ((index, file) in files.withIndex()) {
+            val part = PduPart()
+            part.setContentType(file.type.toByteArray())
+            part.setContentId("<${names[index].substringBeforeLast('.')}>".toByteArray())
+            part.setContentLocation(names[index].toByteArray())
+            part.setName(names[index].toByteArray())
+            part.setData(file.bytes)
+            body.addPart(part)
         }
         if (words.isNotEmpty()) {
             val text = PduPart()
@@ -303,12 +601,20 @@ object MmsOutgoing {
         return request
     }
 
-    private fun smil(withPicture: Boolean, withWords: Boolean): String =
+    /** The layout sheet: each file ([files]: its kind and name) and the words. */
+    internal fun smil(files: List<Pair<String, String>>, withWords: Boolean): String =
         "<smil><head><layout><root-layout/>" +
             "<region id=\"Image\" fit=\"meet\" top=\"0\" left=\"0\" height=\"80%\" width=\"100%\"/>" +
             "<region id=\"Text\" top=\"80%\" left=\"0\" height=\"20%\" width=\"100%\"/>" +
             "</layout></head><body><par dur=\"5000ms\">" +
-            (if (withPicture) "<img src=\"image.jpg\" region=\"Image\"/>" else "") +
+            files.joinToString("") { (type, name) ->
+                when {
+                    type.startsWith("image/") -> "<img src=\"$name\" region=\"Image\"/>"
+                    type.startsWith("video/") -> "<video src=\"$name\" region=\"Image\"/>"
+                    type.startsWith("audio/") -> "<audio src=\"$name\"/>"
+                    else -> "<ref src=\"$name\"/>"
+                }
+            } +
             (if (withWords) "<text src=\"text.txt\" region=\"Text\"/>" else "") +
             "</par></body></smil>"
 }

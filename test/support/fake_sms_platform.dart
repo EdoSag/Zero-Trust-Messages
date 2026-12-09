@@ -1,3 +1,4 @@
+import 'package:flutter_test/flutter_test.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -58,6 +59,7 @@ class FakeSmsPlatform extends SmsPlatform {
 
   final List<(String, String)> sent = <(String, String)>[];
   final List<int> resent = <int>[];
+  bool resendWorks = true;
 
   /// Every read of a conversation's texts: (offset, limit).
   final List<(int, int)> reads = <(int, int)>[];
@@ -187,12 +189,17 @@ class FakeSmsPlatform extends SmsPlatform {
     List<String> addresses,
     String body, {
     PickedPicture? picture,
+    PickedVoice? voice,
     int? sim,
   }) async {
     if (addresses.length == 1 && picture != null) {
       return sendPicture(addresses.first, body, picture, sim: sim);
     }
-    sentToGroups.add((List<String>.of(addresses), body, picture?.token));
+    sentToGroups.add((
+      List<String>.of(addresses),
+      body,
+      voice?.token ?? picture?.token,
+    ));
     sentFrom.add(sim);
     if (!sendWorks) return false;
     final int threadId = (await threadIdFor(addresses))!;
@@ -327,12 +334,142 @@ class FakeSmsPlatform extends SmsPlatform {
   final List<(String, String, String)> sentPictures =
       <(String, String, String)>[];
 
+  /// The quick replies (null: the usual ones).
+  List<String>? quickReplyList;
+
+  @override
+  Future<({List<String> list, bool custom})> quickReplies() async => (
+    list: quickReplyList ?? <String>['On my way', 'Thanks!'],
+    custom: quickReplyList != null,
+  );
+
+  @override
+  Future<void> setQuickReplies(List<String>? list) async =>
+      quickReplyList = list;
+
+  /// What the private chat picture picker gives next.
+  ChatPicture? nextChatPicture;
+
+  /// Whether the microphone may be used, and the voice note recording
+  /// gives when stopped.
+  bool micAllowed = true;
+  ({Uint8List bytes, int millis})? nextVoice;
+  bool recording = false;
+  int voiceCancels = 0;
+
+  /// Voice notes played, and how long playing says they are (-1: can't).
+  final List<Uint8List> played = <Uint8List>[];
+  int playMillis = 1500;
+
+  @override
+  Future<ChatPicture?> pickChatPicture() async => nextChatPicture;
+
+  @override
+  Future<bool> askMic() async => micAllowed;
+
+  @override
+  Future<bool> voiceStart() async {
+    if (!micAllowed) return false;
+    recording = true;
+    return true;
+  }
+
+  @override
+  Future<({Uint8List bytes, int millis})?> voiceStop() async {
+    recording = false;
+    return nextVoice;
+  }
+
+  @override
+  Future<void> voiceCancel() async {
+    recording = false;
+    voiceCancels++;
+  }
+
+  @override
+  Future<int> voicePlay(Uint8List bytes) async {
+    played.add(bytes);
+    return playMillis;
+  }
+
+  @override
+  Future<void> voiceStopPlaying() async {
+    stops++;
+  }
+
+  int stops = 0;
+
+  BubbleSettings bubbleSettings = const BubbleSettings(allowed: 'all');
+  int bubbleSettingsOpened = 0;
+
+  @override
+  Future<BubbleSettings> bubbles() async => bubbleSettings;
+
+  @override
+  Future<void> setBubbles(bool on) async =>
+      bubbleSettings = BubbleSettings(on: on, allowed: bubbleSettings.allowed);
+
+  @override
+  Future<bool> openBubbleSettings() async {
+    bubbleSettingsOpened++;
+    return true;
+  }
+
+  /// The voice message recording for MMS gives when stopped.
+  PickedVoice? nextMmsVoice = const PickedVoice(
+    token: 'voice-1',
+    millis: 4000,
+    bytes: 6400,
+  );
+  final List<int?> mmsVoiceFrom = <int?>[];
+  final List<String> discardedVoices = <String>[];
+
+  /// Sounds of picture messages played.
+  final List<int> playedParts = <int>[];
+
+  @override
+  Future<bool> voiceStartMms({int? sim}) async {
+    if (!micAllowed) return false;
+    mmsVoiceFrom.add(sim);
+    recording = true;
+    return true;
+  }
+
+  @override
+  Future<PickedVoice?> voiceStopMms() async {
+    recording = false;
+    return nextMmsVoice;
+  }
+
+  @override
+  Future<void> discardVoice(PickedVoice voice) async {
+    discardedVoices.add(voice.token);
+  }
+
+  @override
+  Future<int> playMmsSound(MmsAttachment file) async {
+    playedParts.add(file.partId);
+    return playMillis;
+  }
+
   @override
   Future<PickedPicture?> pickPicture({int? sim}) async {
     pickRequests++;
     pickedFor.add(sim);
     if (pictureUnreadable) throw const UnreadablePicture();
     return nextPicture;
+  }
+
+  /// What [pickFile] gives back, or throws when it is an exception.
+  Object? nextFile;
+  final List<bool> fileRequests = <bool>[];
+
+  @override
+  Future<PickedPicture?> pickFile({int? sim, bool video = false}) async {
+    fileRequests.add(video);
+    final Object? next = nextFile;
+    if (next is Exception) throw next;
+    return next as PickedPicture?;
   }
 
   @override
@@ -807,6 +944,18 @@ class FakeSmsPlatform extends SmsPlatform {
   }
 
   @override
+  Future<void> adoptPrivate(String from, String to) async {
+    final List<String>? moved = privateLists.remove(from);
+    if (moved != null) {
+      privateLists[to] = <String>{...?privateLists[to], ...moved}.toList()
+        ..sort();
+    }
+    for (var i = 0; i < journal.length; i++) {
+      if (journal[i].$1 == from) journal[i] = (to, journal[i].$2);
+    }
+  }
+
+  @override
   Future<List<PrivateEntry>> privateJournal(String owner) async =>
       <PrivateEntry>[
         for (final (String, PrivateEntry) line in journal)
@@ -922,7 +1071,7 @@ class FakeSmsPlatform extends SmsPlatform {
   @override
   Future<bool> resend(int messageId) async {
     resent.add(messageId);
-    return true;
+    return resendWorks;
   }
 
   @override
@@ -1087,3 +1236,15 @@ Widget inApp(
     home: child,
   ),
 );
+
+/// Presses the attach button and picks "Picture" on the sheet it opens.
+Future<void> pickPictureKind(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+  await tester.pumpAndSettle();
+  final Finder kind = find.byKey(
+    const ValueKey<String>('attach-kind-picture'),
+  );
+  if (kind.evaluate().isEmpty) return;
+  await tester.tap(kind);
+  await tester.pump();
+}

@@ -79,6 +79,19 @@ Texting (SMS), nothing else yet.
   out with or without words as a picture message; it is saved in
   Android's message store as on its way, then sent or not sent.
   (`MmsOutgoing.kt`.) Only while ZT Messages is the default app.
+- **Sending a video or a file.** The same button offers Video and File.
+  A file goes as it is, so it has to fit what the mobile network takes
+  (usually 300 KB, whatever the network says between 100 KB and 2 MB).
+  A video that is too big is made smaller on the phone first, by the
+  phone's own encoder (`VideoShrink.kt`, AndroidX Media3 Transformer):
+  a smaller picture and fewer bits a second, worked out from its
+  length. About half a minute fits the usual 300 KB, and it looks
+  rough; that is the mobile network's limit, not the app's. Private chat
+  is the place for real videos.
+- **Sending again.** A picture or group message that didn't go out is
+  sent again with a tap, like a text: the same words and files, to the
+  same people, from the same SIM (`MmsOutgoing.resend`). The failed one
+  is removed once the new one is handed to the phone.
 - **Group conversations.** What is written in a group goes to everyone
   in it as one group message (MMS), with or without a picture; they all
   see each other, and their answers come back to the group. A new
@@ -377,12 +390,142 @@ Texting (SMS), nothing else yet.
   `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`,
   `TWILIO_VERIFY_SERVICE_SID` and `CHAT_NUMBER_PEPPER` (a long random
   string, never changed). Until then both screens say it isn't set up.
+- **Find my ZT Contacts** (opt-in, off by default; `ChatService.matchContacts`,
+  `lib/chat/chat_contacts_page.dart`). With it on, the numbers in ZT
+  Contacts are looked up the same way as "Find by phone number" (SHA-256
+  sent, the server adds its secret), in batches of 50 and at most 150 a
+  day, leaving room in the server's 200 for typed lookups. A number is
+  looked up again after a week. What was found is kept in the
+  account's `chat-contact-matches` item, so the account's phones share
+  the day's lookups. "Your contacts on private chat" under New chat
+  lists them; a tap starts the chat with the contact's name.
+- **"Message securely" from ZT Contacts**: ZT Contacts sends the intent
+  `dev.sagron.zerotrustmessages.CHAT_NUMBER` with the extra `number`.
+  The app opens "Find by phone number" with the number filled in and
+  looks it up at once (no lookup when Find my ZT Contacts already found
+  it), then opens the chat. Nothing is sent without the user.
+- **Receipts, typing, reactions, replies, editing and deleting** in
+  private chats (`lib/chat/chat_content.dart`, `chat_service.dart`).
+  Each is a small sealed note, marked as "not a message", so a version
+  that doesn't know a kind drops it instead of showing it. A message
+  shows one tick when the relay took it, two when it reached one of the
+  person's phones, and two in colour once they read it. Holding a
+  message reacts to it, answers it, copies it, or (one's own, for 24
+  hours) changes it or deletes it for everyone; "Delete for me" takes it
+  off one's own phones only. A note can only touch its own conversation,
+  and an edit or a deletion only its sender's own messages. Read
+  receipts and "typing" can each be turned off in the private chat
+  settings, for the whole account; whoever turns one off doesn't see
+  the other side's either. "Typing" isn't kept anywhere and is ignored
+  when it arrives late.
+- **Comparing keys** (`lib/chat/chat_safety_number.dart`,
+  `chat_compare_page.dart`): the shield at the top of a private chat
+  shows 60 digits made from both account keys (each half hashed 5,200
+  times with SHA-512, as Signal does), the same on both phones, and a QR
+  code holding both keys. Scanning the other phone's code, or reading
+  the digits out and tapping "They match", marks the key as checked.
+  The key compared is the one the server has now, so comparing also
+  settles a changed key.
+- **Starting over** when a message can never be opened (the two phones'
+  conversation broke, for example after a phone was set up again): the
+  phone forgets its conversation with the sender's phone and sends a
+  small note in a new one, which replaces the broken one there. Both
+  conversations get a line saying what happened, so the sender can send
+  again what didn't arrive. At most once in 10 minutes per phone.
+- **Notifications for private chat**: while the app runs (on the screen
+  or in the background), a message that arrived notifies once per batch,
+  unless its conversation is on the screen. Like a private
+  conversation's, the notification names nobody and shows nothing of
+  the message; tapping it opens the private chats. Reactions, receipts
+  and "typing" never notify.
+- **Waking a closed app without Google** (`lib/chat/chat_wake.dart`,
+  `ChatWake.kt`, `supabase/migrations/20261206090000_chat_wake.sql`):
+  once private chat runs, the phone makes a random secret and the
+  server keeps only its SHA-256. About every 15 minutes (an inexact
+  alarm, set again after a restart) the phone asks `zt_chat_waiting`
+  with the secret, without a signed-in session, and gets yes or no;
+  "yes" shows the notification that names nobody, once until the app
+  is opened. With a UnifiedPush distributor app (ntfy and others), the
+  phone hands its push address to the server, which sends an empty
+  push through pg_net when something is put on the relay for the phone
+  (at most one every 10 seconds), so the notification shows at once.
+  A new push address the distributor gives while the app is closed is
+  handed over at once with the secret (`zt_chat_set_push`). Receipts,
+  "typing", reactions, changes and copies for one's own phones go
+  "quiet": they wait on the relay like messages but wake nothing (the
+  server sees that flag, which it could mostly tell from the size).
+  Both can be turned off in the private chat settings; the row goes
+  with the phone's chat keys.
+- **Pictures and voice notes in private chat** (`lib/chat/chat_media.dart`,
+  `chat_media_views.dart`, `VoiceNotes.kt`,
+  `supabase/migrations/20261207090000_chat_media.sql`). The picture
+  button picks a picture (made at most 2048 pixels and 2.5 MB, as JPEG);
+  the microphone records a voice note (AAC, up to 15 minutes) and sends
+  it, or throws it away. The file is encrypted on the phone with its own
+  random key (Core's attachment cipher) and put in the bucket
+  `zt-chat-media` under the sender's folder; the message carries where
+  it is and its key, sealed like any other. The server lets only the
+  sender and the people it was sent to read it, holds at most 300 MB
+  per sender and 10 MB per file, and the sender's phones delete it after
+  30 days (the server drops the reading rights after 35). Each phone
+  keeps its encrypted copy, so a picture downloads once. Pictures and
+  voice notes can be answered, reacted to and deleted, not changed.
+- **Group chats** (`lib/chat/chat_group.dart`, `chat_group_pages.dart`):
+  "New group" under New chat makes a group from people one already
+  chats with (up to 32). There is no group key and nothing about the
+  group on the server: each message is sealed for each person on its
+  own, carrying the group's id, so the relay can't tell it from a
+  one-to-one message. Who is in the group and its name travel in small
+  notes between its people; each phone keeps its own view. A change is
+  taken only from someone in the group and only when newer than the
+  last; anyone may rename the group or add people, only its maker takes
+  people out, and anyone may leave. Someone not in the group can't
+  write in it, and in a group a message from someone else is kept under
+  their own name, so nobody can write over another's. Groups have no
+  read receipts or "typing". Pictures and voice notes in a group can be
+  read by everyone in it.
+- **More than one phone**: each phone of an account has its own keys,
+  and everything sent (one to one or in a group) is also sent to the
+  account's other phones, which keep the same items.
+- **Reactions by text** (`lib/util/sms_reactions.dart`): when an iPhone
+  or Google Messages reacts to a text without RCS, it sends words like
+  `Liked “See you at 8”` or `Reacted 😮 to “…”`. The conversation shows
+  that as a reaction under the message it names (the newest earlier one
+  with those words, or the start of them), and not as a text; one that
+  names nothing there stays a text. Holding a text offers reactions,
+  sent as the same words (the iPhone ones for 👍 ❤️ 😂 ‼️ ❓ 👎), which
+  iPhones show as reactions. Only the English wording is understood. The
+  texts themselves stay in Android's store as they came.
+- **Quick replies** (`QuickReplies.kt`, `lib/pages/quick_replies_page.dart`):
+  short answers the user keeps ready, offered one tap each under a
+  text's notification (also while the app is locked) and from a button
+  in the box to write, where they go into the box rather than straight
+  out. Kept in the app's own preferences on the phone (not in the
+  account), up to 10; until changed, five usual ones in the app's
+  language. No suggestions are made from what people write.
+- **Voice messages by MMS** (`VoiceNotes.kt`, `MmsOutgoing.kt`): the
+  microphone next to the box records a voice message (AMR, the format
+  phones play from a picture message), cut off at the size the network
+  takes (about 3 minutes at the usual 300 KB), and sends it as a picture
+  message at once; only the default Messages app can. A sound in a
+  picture message plays in its bubble with a tap; one the phone can't
+  play opens in another app.
+- **Bubbles** (`Bubbles.kt`, `BubbleActivity.kt`; Android 11 and later,
+  off until turned on in Settings): a text's notification also gets a
+  bubble that floats over other apps, showing the conversation's newest
+  40 messages and a box to answer, as the notification does (Reply).
+  The bubble is plain Android views, not a second copy of the app, so
+  private chat and the backup never run twice; "Open" goes to the full
+  conversation behind the app's lock. Android needs a conversation
+  shortcut for a bubble, which lists the person among the app's
+  shortcuts: turning bubbles off removes them all, and a conversation
+  made private or deleted loses its own. Private conversations never
+  bubble (their notifications name nobody).
 - **English and Hebrew**, with right-to-left layout.
 
 ## Not yet
 
-- A picture or group message that wasn't sent can't be sent again with
-  a tap yet; videos and other files can't be sent. A group can't be
+- A group can't be
   renamed, and people can't be added to one that exists (a group message
   has no such thing: a different set of people is a different group).
 - **RCS** ("chat features"). Android gives RCS only to Google Messages, so
@@ -397,16 +540,13 @@ Texting (SMS), nothing else yet.
   the app's pages by the tests.
 - A one-time code made of letters ("SAVE20") isn't found, and the kind
   of a conversation follows its newest text only.
-- **Private chat** starts from an invite or a number; matching ZT
-  Contacts comes next. Then waking a closed app
-  when a message waits (without Google's push service), notifications for
-  private messages, comparing keys with a person, receipts, typing,
-  reactions, replies, editing and deleting.
+- **Private chat** sends no videos or other files, and a group can't
+  hand its maker's role to someone else. A picture or voice note older than 30 days is gone from the
+  server: a phone that didn't open it before then can't.
 - A phone set up again under the same number that also drew the same
   registration number (about 1 in 16,000) isn't noticed by the relay:
-  until the sender looks the person up again (within the hour), its
-  messages to that phone can't be opened there. A later step adds a
-  "couldn't open, start over" note that closes this.
+  the first message to it after that can't be opened there, and the two
+  phones start over (see above), so it has to be sent again.
 - The chat keys' Android storage (`SqliteChatKeyBox`, the Keystore) and
   Signal's library inside the built app haven't run on a phone yet. The
   keys themselves are tested with the real library on the build machine.

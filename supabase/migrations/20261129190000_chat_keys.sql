@@ -145,6 +145,12 @@ create policy zt_chat_prekeys_own_delete on public.zt_chat_prekeys
 revoke all on public.zt_chat_accounts, public.zt_chat_devices,
   public.zt_chat_prekeys, public.zt_chat_fetches from anon;
 revoke all on public.zt_chat_fetches from authenticated;
+-- Named one by one: since the core's 20261203100000_default_privileges
+-- migration a new table in public is handed to nobody, so on a fresh
+-- database these would be closed to the accounts that own the rows.
+grant select, insert, delete on public.zt_chat_accounts to authenticated;
+grant select, insert, update, delete on public.zt_chat_devices to authenticated;
+grant select, insert, delete on public.zt_chat_prekeys to authenticated;
 -- An account's identity never changes (it comes from the account key), and
 -- a one-time key is made once: neither can be edited, only removed.
 revoke update, truncate, references, trigger on public.zt_chat_accounts from authenticated;

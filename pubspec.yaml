@@ -1,7 +1,7 @@
 name: zerotrust_messages
 description: "Zero-Trust Messages: private texting for Android, with names from your encrypted ZT Contacts."
 publish_to: none
-version: 0.16.1+21
+version: 0.26.0+34
 
 environment:
   sdk: ^3.9.0
@@ -24,7 +24,7 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: v1.0.1
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   intl: any
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
@@ -48,7 +48,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: 8ee3446f51d66e91ce76cbf4ee786aa8dd8b7c08
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

@@ -104,6 +104,42 @@ object PrivateTexts {
         }
     }
 
+    /**
+     * Data kept without an account ([from], "local") moved into account
+     * [to]: the numbers [from] marked private and the texts held for it
+     * become [to]'s, so the account takes them in and keeps them private.
+     */
+    fun adopt(context: Context, from: String, to: String) {
+        if (from.isEmpty() || to.isEmpty() || from == to) return
+        synchronized(lock) {
+            val all = allLists(context)
+            val moved = all[from]
+            if (moved != null) {
+                val keys = ((all[to] ?: emptySet()) + moved).sorted()
+                prefs(context, FILE).edit()
+                    .putString(NUMBERS + to, LocalSealer.seal(JSONArray(keys).toString()))
+                    .remove(NUMBERS + from)
+                    .commit()
+                lists = null
+            }
+            val file = prefs(context, JOURNAL)
+            val edit = file.edit()
+            var changed = false
+            for ((key, value) in file.all) {
+                if (key.toLongOrNull() == null || value !is String) continue
+                val json = try {
+                    LocalSealer.open(value)?.let { JSONObject(it) }
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                if (json.optString("o") != from) continue
+                edit.putString(key, LocalSealer.seal(json.put("o", to).toString()))
+                changed = true
+            }
+            if (changed) edit.commit()
+        }
+    }
+
     /** The account that marked [address] private, or null: it isn't. */
     fun ownerOf(context: Context, address: String): String? {
         val key = PhoneNumbers.lookupKey(address)

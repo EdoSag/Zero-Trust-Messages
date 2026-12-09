@@ -114,7 +114,8 @@ void main() {
       await tablet.fetch();
       final ChatMessage copy = (await tablet.history.messages(_bob)).single;
       expect(copy.mine, isTrue);
-      expect(copy.status, ChatStatus.sent);
+      // Sent, or already delivered (Bob's phone took it at once).
+      expect(copy.status.went, isTrue);
       expect(copy.body, 'from the phone');
 
       chatTestNow = chatTestNow.add(const Duration(minutes: 1));

@@ -7,7 +7,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 
+import 'chat_contacts_page.dart';
 import 'chat_find_pages.dart';
+import 'chat_group_pages.dart';
 import 'chat_history.dart';
 import 'chat_invite.dart';
 import 'chat_pages.dart';
@@ -26,6 +28,7 @@ Future<void> showNewChatSheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (BuildContext sheet) {
         final AppL10n l = sheet.l10n;
         void open(Widget page) {
@@ -36,8 +39,8 @@ Future<void> showNewChatSheet(BuildContext context) =>
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ListView(
+            shrinkWrap: true,
             children: <Widget>[
               ListTile(
                 key: const ValueKey<String>('chat-my-invite'),
@@ -52,6 +55,20 @@ Future<void> showNewChatSheet(BuildContext context) =>
                 title: Text(l.chatUseInvite),
                 subtitle: Text(l.chatUseInviteHint),
                 onTap: () => open(const ChatUseInvitePage()),
+              ),
+              ListTile(
+                key: const ValueKey<String>('chat-from-contacts'),
+                leading: const Icon(Icons.contacts_outlined),
+                title: Text(l.chatContactsTitle),
+                subtitle: Text(l.chatContactsHint),
+                onTap: () => open(const ChatContactsPage()),
+              ),
+              ListTile(
+                key: const ValueKey<String>('chat-new-group'),
+                leading: const Icon(Icons.group_add_outlined),
+                title: Text(l.chatNewGroup),
+                subtitle: Text(l.chatNewGroupHint),
+                onTap: () => open(const ChatNewGroupPage()),
               ),
               ListTile(
                 key: const ValueKey<String>('chat-find-by-number'),
@@ -255,7 +272,9 @@ class _ChatUseInvitePageState extends ConsumerState<ChatUseInvitePage> {
 
   Future<void> _scan() async {
     final String? text = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const _ScanPage()),
+      MaterialPageRoute<String>(
+        builder: (_) => const ChatScanPage(accept: ChatInviteLink.isInvite),
+      ),
     );
     if (text != null && mounted) {
       setState(() {
@@ -365,20 +384,26 @@ class _ChatUseInvitePageState extends ConsumerState<ChatUseInvitePage> {
   }
 }
 
-class _ScanPage extends StatefulWidget {
-  const _ScanPage();
+/// The camera, until it sees a code [accept] takes: that code comes back.
+class ChatScanPage extends StatefulWidget {
+  const ChatScanPage({super.key, required this.accept, this.title});
+
+  final bool Function(String code) accept;
+
+  /// What the page says at the top; "Scan QR code" when not given.
+  final String? title;
 
   @override
-  State<_ScanPage> createState() => _ScanPageState();
+  State<ChatScanPage> createState() => _ChatScanPageState();
 }
 
-class _ScanPageState extends State<_ScanPage> {
+class _ChatScanPageState extends State<ChatScanPage> {
   final GlobalKey _key = GlobalKey(debugLabel: 'chat-qr');
   bool _done = false;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.chatScanQr)),
+    appBar: AppBar(title: Text(widget.title ?? context.l10n.chatScanQr)),
     body: QRView(
       key: _key,
       overlay: QrScannerOverlayShape(
@@ -391,7 +416,7 @@ class _ScanPageState extends State<_ScanPage> {
       onQRViewCreated: (QRViewController controller) {
         controller.scannedDataStream.listen((Barcode b) {
           final String? code = b.code;
-          if (_done || code == null || !ChatInviteLink.isInvite(code)) return;
+          if (_done || code == null || !widget.accept(code)) return;
           _done = true;
           controller.pauseCamera();
           if (context.mounted) Navigator.of(context).pop(code);

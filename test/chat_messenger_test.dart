@@ -19,7 +19,16 @@ const String _carol = '00000000-0000-0000-0000-0000000ca201';
 
 /// One phone, with its keys, the list, the relay and the messenger.
 class _Phone {
-  _Phone(this.app, this.platform, this.directory, this.relay, this.messenger);
+  _Phone(
+    this.app,
+    this.platform,
+    this.directory,
+    this.relay,
+    this.messenger,
+    this.trust,
+  );
+
+  final MemoryChatTrust trust;
 
   final ProviderContainer app;
   final FakeChatPlatform platform;
@@ -80,6 +89,7 @@ Future<_Phone> _phone(
     ],
   );
   addTearDown(app.dispose);
+  final MemoryChatTrust trust = MemoryChatTrust();
   final _Phone phone = _Phone(
     app,
     platform,
@@ -89,9 +99,10 @@ Future<_Phone> _phone(
       platform: platform,
       directory: directory,
       relay: relay,
-      trust: MemoryChatTrust(),
+      trust: trust,
       now: () => _clock,
     ),
+    trust,
   );
   if (on) {
     await phone.chat.turnOn();
@@ -326,6 +337,13 @@ void main() {
       expect(got.single.identityChanged, isTrue);
       // Alice's old phone is off the list: nothing reaches it.
       expect(await alice.read(), isEmpty);
+
+      // Bob compares keys with the new one and accepts it: once the
+      // messenger forgets the keys it held, writing works again.
+      await bob.trust.remember(_alice, server.accounts[_alice]!);
+      bob.messenger.forget(_alice);
+      await bob.send(_alice, 'two');
+      expect(await other.read(), <String>['two']);
     });
   });
 

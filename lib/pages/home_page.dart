@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/chat/chat_invite_links.dart';
 import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
@@ -158,6 +159,13 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (!mounted) return;
       final String? link = ChatInviteLinks.claim();
       if (link == null) return;
+      if (ref.read(ztLocalVaultOpenProvider)) {
+        // Private chat goes through the account.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ZtL10n.of(context).errNeedsAccount)),
+        );
+        return;
+      }
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ChatUseInvitePage(initialLink: link),

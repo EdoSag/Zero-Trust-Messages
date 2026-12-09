@@ -463,6 +463,42 @@ abstract class AppL10n {
   /// **'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.'**
   String get deliveryReportsBody;
 
+  /// No description provided for @bubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get bubbles;
+
+  /// No description provided for @bubblesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a new text as a floating bubble you can open over other apps, and answer there. Android also lists the people you text among ZT Messages\' shortcuts.'**
+  String get bubblesBody;
+
+  /// No description provided for @bubblesBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Android doesn\'t let ZT Messages show bubbles yet.'**
+  String get bubblesBlocked;
+
+  /// No description provided for @bubblesSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Android shows bubbles only for the conversations you pick.'**
+  String get bubblesSelected;
+
+  /// No description provided for @bubblesAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get bubblesAllow;
+
+  /// No description provided for @bubbleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get bubbleOpen;
+
   /// No description provided for @more.
   ///
   /// In en, this message translates to:
@@ -634,7 +670,7 @@ abstract class AppL10n {
   /// No description provided for @attachPicture.
   ///
   /// In en, this message translates to:
-  /// **'Attach a picture'**
+  /// **'Attach a picture, video or file'**
   String get attachPicture;
 
   /// No description provided for @removePicture.
@@ -649,6 +685,60 @@ abstract class AppL10n {
   /// **'This file can\'t be read as a picture.'**
   String get pictureUnreadable;
 
+  /// No description provided for @attachVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get attachVideo;
+
+  /// No description provided for @attachVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Made smaller on your phone so it fits a picture message. Only short clips fit.'**
+  String get attachVideoHint;
+
+  /// No description provided for @attachFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get attachFile;
+
+  /// No description provided for @attachFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only small files fit a picture message.'**
+  String get attachFileHint;
+
+  /// No description provided for @fileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be read.'**
+  String get fileUnreadable;
+
+  /// No description provided for @fileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big for a picture message. At most {size} fits.'**
+  String fileTooBig(String size);
+
+  /// No description provided for @videoTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This video couldn\'t be made small enough. At most {size} fits.'**
+  String videoTooBig(String size);
+
+  /// No description provided for @videoTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is too long for a picture message. About {seconds} seconds fit.'**
+  String videoTooLong(int seconds);
+
+  /// No description provided for @makingVideoSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the video smaller…'**
+  String get makingVideoSmaller;
+
   /// No description provided for @pictureNeedsDefault.
   ///
   /// In en, this message translates to:
@@ -660,6 +750,36 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Couldn\'t send the picture. Check that mobile data is on, then try again.'**
   String get couldntSendPicture;
+
+  /// No description provided for @voiceNeedsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'To send a voice message, make ZT Messages your default Messages app.'**
+  String get voiceNeedsDefault;
+
+  /// No description provided for @couldntSendVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the voice message. Check that mobile data is on, then try again.'**
+  String get couldntSendVoice;
+
+  /// No description provided for @recordVoiceMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice message'**
+  String get recordVoiceMessage;
+
+  /// No description provided for @playSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get playSound;
+
+  /// No description provided for @stopSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopSound;
 
   /// No description provided for @download.
   ///
@@ -2152,7 +2272,7 @@ abstract class AppL10n {
   /// No description provided for @chatFindNumberIntro.
   ///
   /// In en, this message translates to:
-  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.'**
+  /// **'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day, together with Find my ZT Contacts.'**
   String get chatFindNumberIntro;
 
   /// No description provided for @chatFindNumberGo.
@@ -2202,6 +2322,606 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the server. Check the connection and try again.'**
   String get chatFindFailed;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatReply;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get chatEdit;
+
+  /// No description provided for @chatEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
+  String get chatEditing;
+
+  /// No description provided for @chatEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'edited'**
+  String get chatEdited;
+
+  /// No description provided for @chatDeleteForEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for everyone'**
+  String get chatDeleteForEveryone;
+
+  /// No description provided for @chatDeleteForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for me'**
+  String get chatDeleteForMe;
+
+  /// No description provided for @chatDeleteEveryoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for everyone?'**
+  String get chatDeleteEveryoneTitle;
+
+  /// No description provided for @chatDeleteEveryoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from their phones too. They\'ll see that a message was deleted.'**
+  String get chatDeleteEveryoneBody;
+
+  /// No description provided for @chatDeleteMeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for you?'**
+  String get chatDeleteMeTitle;
+
+  /// No description provided for @chatDeleteMeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes from your phones only. They keep their copy.'**
+  String get chatDeleteMeBody;
+
+  /// No description provided for @chatDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get chatDeleted;
+
+  /// No description provided for @chatTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTyping;
+
+  /// No description provided for @chatReplyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String chatReplyingTo(String name);
+
+  /// No description provided for @chatYouName.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get chatYouName;
+
+  /// No description provided for @chatChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send that. Check the connection and try again.'**
+  String get chatChangeFailed;
+
+  /// No description provided for @chatTickSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatTickSent;
+
+  /// No description provided for @chatTickDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get chatTickDelivered;
+
+  /// No description provided for @chatTickRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatTickRead;
+
+  /// No description provided for @chatReadReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'Read receipts'**
+  String get chatReadReceipts;
+
+  /// No description provided for @chatReadReceiptsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people see when you read their messages. When it\'s off, you don\'t see when they read yours either.'**
+  String get chatReadReceiptsBody;
+
+  /// No description provided for @chatTypingSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing indicator'**
+  String get chatTypingSetting;
+
+  /// No description provided for @chatTypingSettingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.'**
+  String get chatTypingSettingBody;
+
+  /// No description provided for @chatCompareKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare keys'**
+  String get chatCompareKeys;
+
+  /// No description provided for @chatCompareIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare these numbers with {name}, in person or on a call you trust, or scan the code on their phone. If they match, your messages go only to them.'**
+  String chatCompareIntro(String name);
+
+  /// No description provided for @chatCompareScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan their code'**
+  String get chatCompareScan;
+
+  /// No description provided for @chatCompareMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys match. This chat is marked as checked.'**
+  String get chatCompareMatch;
+
+  /// No description provided for @chatCompareNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'These keys don\'t match. Don\'t trust this chat until you\'ve talked to them.'**
+  String get chatCompareNoMatch;
+
+  /// No description provided for @chatCompareMarkChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'They match: mark as checked'**
+  String get chatCompareMarkChecked;
+
+  /// No description provided for @chatCompareChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'You checked this key.'**
+  String get chatCompareChecked;
+
+  /// No description provided for @chatCompareNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no key to compare yet. Try again when you\'re online.'**
+  String get chatCompareNoKey;
+
+  /// No description provided for @chatMarkCheckedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as checked?'**
+  String get chatMarkCheckedTitle;
+
+  /// No description provided for @chatMarkCheckedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only do this if all 60 digits are the same on both phones.'**
+  String get chatMarkCheckedBody;
+
+  /// No description provided for @chatNoteBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'A message from {name} couldn\'t be opened on this phone. Their phone was asked to start over: ask them to send it again.'**
+  String chatNoteBroken(String name);
+
+  /// No description provided for @chatNoteReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.'**
+  String chatNoteReset(String name);
+
+  /// No description provided for @chatWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for messages while closed'**
+  String get chatWake;
+
+  /// No description provided for @chatWakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'About every 15 minutes, this phone asks the server whether a private message waits for it, with a secret that can\'t read anything. The notification names nobody.'**
+  String get chatWakeBody;
+
+  /// No description provided for @chatPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant, with UnifiedPush'**
+  String get chatPush;
+
+  /// No description provided for @chatPushNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a UnifiedPush app, such as ntfy, to get private messages at once. Google\'s push service is never used.'**
+  String get chatPushNone;
+
+  /// No description provided for @chatPushUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Using {name}. The server sends it an empty push when a message waits.'**
+  String chatPushUsing(String name);
+
+  /// No description provided for @chatPushPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose your UnifiedPush app.'**
+  String get chatPushPick;
+
+  /// No description provided for @chatPushOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t use one'**
+  String get chatPushOff;
+
+  /// No description provided for @chatFindContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my ZT Contacts'**
+  String get chatFindContacts;
+
+  /// No description provided for @chatFindContactsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check which numbers in ZT Contacts belong to people on private chat who let others find them by number. Numbers go to the server hashed. It keeps no list of them, but it could work a number out from its hash. Up to 150 numbers a day.'**
+  String get chatFindContactsBody;
+
+  /// No description provided for @chatContactsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your contacts on private chat'**
+  String get chatContactsTitle;
+
+  /// No description provided for @chatContactsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'People in ZT Contacts you can write to here'**
+  String get chatContactsHint;
+
+  /// No description provided for @chatContactsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Find my ZT Contacts is off. Turn it on to see which of your contacts you can write to in private chat.'**
+  String get chatContactsOff;
+
+  /// No description provided for @chatContactsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get chatContactsTurnOn;
+
+  /// No description provided for @chatContactsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your contacts can be found yet. Their numbers are checked again after a week.'**
+  String get chatContactsNone;
+
+  /// No description provided for @chatContactsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more number will be checked in the next days.} other{{count} more numbers will be checked in the next days.}}'**
+  String chatContactsLeft(int count);
+
+  /// No description provided for @chatProblemMediaNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures and voice notes aren\'t set up on the server yet.'**
+  String get chatProblemMediaNotSetUp;
+
+  /// No description provided for @chatProblemMediaFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sent pictures and voice notes are full (300 MB). They go after 30 days.'**
+  String get chatProblemMediaFull;
+
+  /// No description provided for @chatPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get chatPicture;
+
+  /// No description provided for @chatVoiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice note'**
+  String get chatVoiceNote;
+
+  /// No description provided for @chatSendPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a picture'**
+  String get chatSendPicture;
+
+  /// No description provided for @chatRecordVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice note'**
+  String get chatRecordVoice;
+
+  /// No description provided for @chatRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get chatRecording;
+
+  /// No description provided for @chatSendVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Send voice note'**
+  String get chatSendVoice;
+
+  /// No description provided for @chatCancelVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Throw away'**
+  String get chatCancelVoice;
+
+  /// No description provided for @chatMicNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the microphone to record voice notes.'**
+  String get chatMicNeeded;
+
+  /// No description provided for @chatMediaGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is no longer on the server (files stay 30 days).'**
+  String get chatMediaGone;
+
+  /// No description provided for @chatMediaFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this file. Tap to try again.'**
+  String get chatMediaFailed;
+
+  /// No description provided for @chatPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get chatPlay;
+
+  /// No description provided for @chatStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get chatStop;
+
+  /// No description provided for @chatPictureUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'That file can\'t be read as a picture.'**
+  String get chatPictureUnreadable;
+
+  /// No description provided for @chatNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get chatNewGroup;
+
+  /// No description provided for @chatNewGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Several people from your private chats'**
+  String get chatNewGroupHint;
+
+  /// No description provided for @chatGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get chatGroupName;
+
+  /// No description provided for @chatGroupPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is in it'**
+  String get chatGroupPick;
+
+  /// No description provided for @chatGroupNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a private chat with someone first: a group is made from people you already chat with.'**
+  String get chatGroupNoPeople;
+
+  /// No description provided for @chatGroupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make group'**
+  String get chatGroupCreate;
+
+  /// No description provided for @chatGroupCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The group couldn\'t be made. Check the connection and try again.'**
+  String get chatGroupCreateFailed;
+
+  /// No description provided for @chatGroupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get chatGroupInfo;
+
+  /// No description provided for @chatGroupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get chatGroupPeople;
+
+  /// No description provided for @chatGroupAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people'**
+  String get chatGroupAdd;
+
+  /// No description provided for @chatGroupRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out of the group'**
+  String get chatGroupRemove;
+
+  /// No description provided for @chatGroupLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get chatGroupLeave;
+
+  /// No description provided for @chatGroupLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this group?'**
+  String get chatGroupLeaveTitle;
+
+  /// No description provided for @chatGroupLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t get its messages any more. What was said stays on your phones.'**
+  String get chatGroupLeaveBody;
+
+  /// No description provided for @chatGroupRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get chatGroupRenameTitle;
+
+  /// No description provided for @chatGroupMaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Made the group'**
+  String get chatGroupMaker;
+
+  /// No description provided for @chatGroupYouLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re no longer in this group.'**
+  String get chatGroupYouLeft;
+
+  /// No description provided for @chatGroupHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Each message is encrypted separately for each person in the group. The server doesn\'t know the group exists.'**
+  String get chatGroupHowItWorks;
+
+  /// No description provided for @chatGroupMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made the group \"{name}\"'**
+  String chatGroupMade(String who, String name);
+
+  /// No description provided for @chatGroupAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added {people}'**
+  String chatGroupAdded(String who, String people);
+
+  /// No description provided for @chatGroupRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took out {people}'**
+  String chatGroupRemoved(String who, String people);
+
+  /// No description provided for @chatGroupLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} left'**
+  String chatGroupLeft(String who);
+
+  /// No description provided for @chatGroupRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} named the group \"{name}\"'**
+  String chatGroupRenamed(String who, String name);
+
+  /// No description provided for @chatGroupChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The group changed'**
+  String get chatGroupChanged;
+
+  /// No description provided for @chatFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {text}'**
+  String chatFrom(String name, String text);
+
+  /// No description provided for @smsReactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent as a text, which iPhones and most phones show as a reaction.'**
+  String get smsReactHint;
+
+  /// No description provided for @quickReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
+  String get quickReplies;
+
+  /// No description provided for @quickRepliesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Short answers offered under a text\'s notification and next to the box to write.'**
+  String get quickRepliesBody;
+
+  /// No description provided for @quickRepliesDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'On my way\nCan\'t talk now, I\'ll call you later\nThanks!\nOK, sounds good\nRunning late, sorry'**
+  String get quickRepliesDefault;
+
+  /// No description provided for @quickReplyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get quickReplyAdd;
+
+  /// No description provided for @quickReplyNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New quick reply'**
+  String get quickReplyNew;
+
+  /// No description provided for @quickRepliesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the usual ones'**
+  String get quickRepliesReset;
+
+  /// No description provided for @quickRepliesFull.
+  ///
+  /// In en, this message translates to:
+  /// **'There can be 10 quick replies. Remove one to add another.'**
+  String get quickRepliesFull;
+
+  /// No description provided for @quickRepliesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick replies.'**
+  String get quickRepliesNone;
+
+  /// No description provided for @quickReplyPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick reply'**
+  String get quickReplyPick;
+
+  /// No description provided for @quickRepliesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change quick replies'**
+  String get quickRepliesEdit;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

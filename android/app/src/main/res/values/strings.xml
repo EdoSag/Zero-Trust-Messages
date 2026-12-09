@@ -21,4 +21,8 @@
     <string name="copy_code">Copy %s</string>
     <string name="code_copied">Code copied</string>
     <string name="private_open">Open ZT Messages to see it.</string>
+    <string name="quick_replies">On my way\nCan\'t talk now, I\'ll call you later\nThanks!\nOK, sounds good\nRunning late, sorry</string>
+    <string name="open_app">Open</string>
+    <string name="send">Send</string>
+    <string name="text_message">Text message</string>
 </resources>

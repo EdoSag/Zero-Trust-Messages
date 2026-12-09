@@ -597,14 +597,28 @@ class ScheduledMessage {
 }
 
 /// A picture the user picked to send, made small enough for the mobile
-/// network on the Android side.
+/// network on the Android side. Also a video or another file picked to
+/// send: that one has a [name], and a [preview] only when it is a video.
 @immutable
 class PickedPicture {
   const PickedPicture({
     required this.token,
     required this.preview,
     this.bytes = 0,
+    this.name = '',
+    this.type = 'image/jpeg',
   });
+
+  /// The file's name, or '' for a picture.
+  final String name;
+
+  /// What kind of file it is ("video/mp4", "application/pdf").
+  final String type;
+
+  bool get isVideo => type.startsWith('video/');
+
+  /// Shown as a picture above the message box, not as a named file.
+  bool get showsAsPicture => name.isEmpty && preview.isNotEmpty;
 
   /// Names the ready copy on the Android side.
   final String token;
@@ -616,9 +630,55 @@ class PickedPicture {
   final int bytes;
 }
 
+/// A voice message recorded to send as a picture message (MMS), kept
+/// ready on the Android side.
+@immutable
+class PickedVoice {
+  const PickedVoice({required this.token, this.millis = 0, this.bytes = 0});
+
+  /// Names the recording on the Android side.
+  final String token;
+  final int millis;
+  final int bytes;
+}
+
+/// Conversation bubbles: whether they are on in ZT Messages, and what
+/// Android lets it bubble ("all", "selected", "none", or "unsupported"
+/// before Android 11).
+@immutable
+class BubbleSettings {
+  const BubbleSettings({this.on = false, this.allowed = 'unsupported'});
+
+  final bool on;
+  final String allowed;
+
+  bool get supported => allowed != 'unsupported';
+}
+
+/// A picture picked for private chat.
+class ChatPicture {
+  const ChatPicture({required this.bytes, this.width, this.height});
+
+  final Uint8List bytes;
+  final int? width;
+  final int? height;
+}
+
 /// The file the user picked can't be read as a picture.
 class UnreadablePicture implements Exception {
   const UnreadablePicture();
+}
+
+/// The file the user picked is more than a picture message takes.
+class FileTooBig implements Exception {
+  const FileTooBig({required this.limit, this.seconds});
+
+  /// The most a file may weigh, in bytes.
+  final int limit;
+
+  /// For a video: about how many seconds of video fit. Null for other
+  /// files.
+  final int? seconds;
 }
 
 /// What another app asked ZT Messages to write ("Message" in ZT Phone, an
@@ -637,11 +697,20 @@ class ThreadRequest {
     required this.threadId,
     required this.address,
     this.private = false,
+    this.chat = false,
+    this.chatNumber = false,
   });
+
+  /// From ZT Contacts' "Message securely": private chat with [address].
+  final bool chatNumber;
 
   /// From the notification of a private conversation, which names
   /// nobody: the private conversations open.
   final bool private;
+
+  /// From the notification of a private chat message: the private chats
+  /// open.
+  final bool chat;
 
   /// Null when the notification wasn't about one conversation.
   final int? threadId;
@@ -827,6 +896,150 @@ class SmsPlatform {
     );
   }
 
+  /// Opens Android's picker for a video ([video]) or any file, and makes
+  /// what was picked ready to send from [sim] as a picture message (MMS).
+  /// A video too big for the mobile network is made smaller on the phone
+  /// first. Null when nothing was picked. Throws [FileTooBig] when it
+  /// can't fit, and [UnreadablePicture] when the file can't be read.
+  Future<PickedPicture?> pickFile({int? sim, bool video = false}) async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickFile',
+      <String, Object?>{'sim': sim ?? -1, 'video': video},
+    );
+    if (m == null) return null;
+    if (m['tooBig'] == true) {
+      throw FileTooBig(
+        limit: (m['limit'] as num?)?.toInt() ?? 0,
+        seconds: (m['seconds'] as num?)?.toInt(),
+      );
+    }
+    final Object? token = m['token'];
+    if (token is! String) throw const UnreadablePicture();
+    final Object? preview = m['preview'];
+    return PickedPicture(
+      token: token,
+      preview: preview is Uint8List ? preview : Uint8List(0),
+      bytes: (m['bytes'] as num?)?.toInt() ?? 0,
+      name: m['name'] as String? ?? '',
+      type: m['type'] as String? ?? 'image/jpeg',
+    );
+  }
+
+  /// Opens Android's picture picker for a picture to send in private chat:
+  /// at most 2048 pixels on its longest side, as JPEG. Null when nothing
+  /// was picked. Throws [UnreadablePicture] when it can't be read.
+  Future<ChatPicture?> pickChatPicture() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'pickChatPicture',
+    );
+    if (m == null) return null;
+    final Object? bytes = m['bytes'];
+    if (bytes is! Uint8List) throw const UnreadablePicture();
+    return ChatPicture(
+      bytes: bytes,
+      width: (m['width'] as num?)?.toInt(),
+      height: (m['height'] as num?)?.toInt(),
+    );
+  }
+
+  /// Asks for the microphone, for voice notes. True when it may be used.
+  Future<bool> askMic() async => await _call<bool>('askMic') ?? false;
+
+  /// Starts recording a voice note. False when the microphone can't be used.
+  Future<bool> voiceStart() async => await _call<bool>('voiceStart') ?? false;
+
+  /// Stops recording: the voice note (AAC in MPEG-4) and its length, or
+  /// null when nothing was recorded.
+  Future<({Uint8List bytes, int millis})?> voiceStop() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'voiceStop',
+    );
+    final Object? bytes = m?['bytes'];
+    if (bytes is! Uint8List) return null;
+    return (bytes: bytes, millis: (m?['millis'] as num?)?.toInt() ?? 0);
+  }
+
+  /// Stops recording and throws it away.
+  Future<void> voiceCancel() => _call<void>('voiceCancel');
+
+  /// Plays a voice note: its length in milliseconds, or -1 when it can't.
+  Future<int> voicePlay(Uint8List bytes) async =>
+      await _call<int>('voicePlay', <String, Object?>{'bytes': bytes}) ?? -1;
+
+  Future<void> voiceStopPlaying() => _call<void>('voiceStopPlaying');
+
+  /// The user's quick replies, and whether they changed the usual ones.
+  Future<({List<String> list, bool custom})> quickReplies() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'quickReplies',
+    );
+    return (
+      list: <String>[
+        for (final Object? r in (m?['list'] as List<Object?>?) ?? <Object?>[])
+          if (r is String && r.trim().isNotEmpty) r,
+      ],
+      custom: m?['custom'] == true,
+    );
+  }
+
+  /// Keeps [list] as the quick replies; null goes back to the usual ones.
+  Future<void> setQuickReplies(List<String>? list) =>
+      _call<void>('setQuickReplies', <String, Object?>{'list': list});
+
+  /// Starts recording a voice message to send by MMS from [sim]: AMR, as
+  /// long as the network takes (about 3 minutes). False when the
+  /// microphone can't be used, or ZT Messages isn't the default app.
+  Future<bool> voiceStartMms({int? sim}) async =>
+      await _call<bool>('voiceStartMms', <String, Object?>{'sim': sim ?? -1}) ??
+      false;
+
+  /// Stops it and keeps it ready to send. Null when nothing was recorded.
+  Future<PickedVoice?> voiceStopMms() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'voiceStopMms',
+    );
+    final Object? token = m?['token'];
+    if (token is! String) return null;
+    return PickedVoice(
+      token: token,
+      millis: (m?['millis'] as num?)?.toInt() ?? 0,
+      bytes: (m?['bytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Removes a recorded voice message that won't be sent.
+  Future<void> discardVoice(PickedVoice voice) =>
+      _call<void>('discardPicture', <String, Object?>{'token': voice.token});
+
+  /// Plays a sound of a picture message: its length in milliseconds, or
+  /// -1 when it can't be played.
+  Future<int> playMmsSound(MmsAttachment file) async =>
+      await _call<int>('playMmsSound', <String, Object?>{
+        'part': file.partId,
+      }) ??
+      -1;
+
+  /// Whether bubbles are on, and what Android allows.
+  Future<BubbleSettings> bubbles() async {
+    final Map<Object?, Object?>? m = await _call<Map<Object?, Object?>>(
+      'bubbles',
+    );
+    final Object? allowed = m?['allowed'];
+    return BubbleSettings(
+      on: m?['on'] == true,
+      allowed: allowed is String ? allowed : 'unsupported',
+    );
+  }
+
+  /// Turns bubbles on or off. Off also takes the conversation shortcuts
+  /// away.
+  Future<void> setBubbles(bool on) =>
+      _call<void>('setBubbles', <String, Object?>{'on': on});
+
+  /// Opens Android's bubble settings for ZT Messages.
+  Future<bool> openBubbleSettings() async =>
+      await _call<bool>('openBubbleSettings') ?? false;
+
   /// Removes a picked picture that won't be sent.
   Future<void> discardPicture(PickedPicture picture) =>
       _call<void>('discardPicture', <String, Object?>{'token': picture.token});
@@ -851,12 +1064,13 @@ class SmsPlatform {
     List<String> addresses,
     String body, {
     PickedPicture? picture,
+    PickedVoice? voice,
     int? sim,
   }) async =>
       await _call<bool>('sendPictureMessage', <String, Object?>{
         'addresses': addresses,
         'body': body,
-        'token': picture?.token,
+        'token': voice?.token ?? picture?.token,
         'sim': sim ?? -1,
       }) ??
       false;
@@ -1022,6 +1236,12 @@ class SmsPlatform {
         'keys': keys,
       });
 
+  /// Data kept without an account ([from]) moved into account [to]: the
+  /// numbers [from] marked private on this phone, and the texts held for
+  /// it, become [to]'s.
+  Future<void> adoptPrivate(String from, String to) =>
+      _call<void>('adoptPrivate', <String, Object?>{'from': from, 'to': to});
+
   /// The private texts the phone holds for [owner] until they are moved
   /// into the account's items, oldest first. At most 500 a call.
   Future<List<PrivateEntry>> privateJournal(String owner) async {
@@ -1066,6 +1286,53 @@ class SmsPlatform {
 
   /// While the private conversations are on screen, a new private text
   /// needs no notification.
+  /// Starts the checks for private chat while the app is closed.
+  Future<void> wakeStart({
+    required String url,
+    required String key,
+    required String secret,
+  }) => _call<void>('wakeStart', <String, Object?>{
+    'url': url,
+    'key': key,
+    'secret': secret,
+  });
+
+  /// Stops them; [userOff]: the user turned them off.
+  Future<void> wakeStop({required bool userOff}) =>
+      _call<void>('wakeStop', <String, Object?>{'userOff': userOff});
+
+  /// The app was opened: the next waiting message notifies again.
+  Future<void> wakeSeen() => _call<void>('wakeSeen');
+
+  /// The phone's side of waking (see [ChatWakeState]).
+  Future<Map<Object?, Object?>?> wakeState() =>
+      _call<Map<Object?, Object?>>('wakeState');
+
+  Future<void> wakeUploaded(String? endpoint) =>
+      _call<void>('wakeUploaded', <String, Object?>{'endpoint': endpoint});
+
+  /// UnifiedPush distributor apps on the phone.
+  Future<List<String>> pushDistributors() async =>
+      (await _call<List<Object?>>('pushDistributors') ?? const <Object?>[])
+          .whereType<String>()
+          .toList();
+
+  Future<String?> pushDistributor() => _call<String>('pushDistributor');
+
+  Future<void> pushRegister(String distributor) => _call<void>(
+    'pushRegister',
+    <String, Object?>{'distributor': distributor},
+  );
+
+  Future<void> pushUnregister() => _call<void>('pushUnregister');
+
+  /// A private chat message arrived: a notification that names nobody.
+  Future<void> notifyChat() => _call<void>('notifyChat');
+
+  /// The private chats were opened: their notification comes down.
+  Future<void> cancelChatNotification() =>
+      _call<void>('cancelChatNotification');
+
   Future<void> setPrivateVisible(bool on) =>
       _call<void>('setPrivateVisible', <String, Object?>{'on': on});
 
@@ -1268,6 +1535,8 @@ class SmsPlatform {
       threadId: id < 0 ? null : id,
       address: (m['address'] as String?) ?? '',
       private: m['private'] == true,
+      chat: m['chat'] == true,
+      chatNumber: m['chatNumber'] == true,
     );
   }
 }

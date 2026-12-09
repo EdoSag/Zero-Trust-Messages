@@ -122,6 +122,7 @@ class ChatMessenger {
     required ChatRelay relay,
     required ChatTrust trust,
     DateTime Function()? now,
+    this.onBroken,
   }) : _platform = platform,
        _directory = directory,
        _relay = relay,
@@ -133,6 +134,16 @@ class ChatMessenger {
   final ChatRelay _relay;
   final ChatTrust _trust;
   final DateTime Function() _now;
+
+  /// Told when a message from a signed phone of [user] can never be
+  /// opened because the two phones' conversation broke (this phone was
+  /// set up again, or theirs lost its place): [startOver] mends it.
+  final Future<void> Function(String user, int device)? onBroken;
+
+  /// Forgets the conversation with one phone of [user]: the next message
+  /// to it starts a new one.
+  Future<void> startOver(String user, int device) =>
+      _guard(() => _platform.dropSession(user, device));
 
   /// Someone's phones are looked up again after this long.
   static const Duration fresh = Duration(hours: 1);
@@ -159,6 +170,10 @@ class ChatMessenger {
     return keys;
   }
 
+  /// Drops what this knows about [user]'s phones: the next send fetches
+  /// them again (their key was just checked anew, say).
+  void forget(String user) => _peers.remove(user);
+
   static bool _same(ZtPublicIdentity a, ZtPublicIdentity b) =>
       jsonEncode(a.toJson()) == jsonEncode(b.toJson());
 
@@ -174,8 +189,13 @@ class ChatMessenger {
   }
 
   /// Sends [plain] to every phone of [to]. Writing to oneself reaches
-  /// one's own other phones (and is fine when there are none).
-  Future<ChatSendResult> send(String to, Uint8List plain) async {
+  /// one's own other phones (and is fine when there are none). A [quiet]
+  /// one doesn't wake their closed app (see [ChatOutgoing.quiet]).
+  Future<ChatSendResult> send(
+    String to,
+    Uint8List plain, {
+    bool quiet = false,
+  }) async {
     final String? me = _relay.userId;
     final ChatDevice? mine = await _guard(_platform.device);
     if (me == null || mine == null || mine.account != me) {
@@ -220,6 +240,7 @@ class ChatMessenger {
             ChatOutgoing(
               deviceId: d.deviceId,
               registrationId: d.registrationId,
+              quiet: quiet,
               body: await _platform.encrypt(
                 to,
                 d.deviceId,
@@ -385,9 +406,15 @@ class ChatMessenger {
             // Perhaps the phone was set up again: look again, once.
             continue;
           case ChatSessionProblem.duplicate:
+            return null;
           case ChatSessionProblem.unknownKey:
           case ChatSessionProblem.invalid:
           case ChatSessionProblem.noSession:
+            try {
+              await onBroken?.call(message.fromUser, message.fromDevice);
+            } on Object {
+              // The message is lost either way; the next one tries again.
+            }
             return null;
           case ChatSessionProblem.noKeys:
           case ChatSessionProblem.failed:

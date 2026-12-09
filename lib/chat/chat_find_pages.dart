@@ -243,7 +243,11 @@ class _ChatFindMePageState extends ConsumerState<ChatFindMePage> {
 /// "Find by phone number": looks someone up among people who let others
 /// find them, and starts the chat.
 class ChatFindNumberPage extends ConsumerStatefulWidget {
-  const ChatFindNumberPage({super.key});
+  const ChatFindNumberPage({super.key, this.number});
+
+  /// A number another app (ZT Contacts' "Message securely") handed over:
+  /// it is filled in and looked up at once.
+  final String? number;
 
   @override
   ConsumerState<ChatFindNumberPage> createState() => _ChatFindNumberPageState();
@@ -254,6 +258,18 @@ class _ChatFindNumberPageState extends ConsumerState<ChatFindNumberPage> {
   bool _busy = false;
   String? _error;
   bool _notFound = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final String? given = widget.number;
+    if (given != null && given.trim().isNotEmpty) {
+      _number.text = given.trim();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _find();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -274,12 +290,13 @@ class _ChatFindNumberPageState extends ConsumerState<ChatFindNumberPage> {
     }
     setState(() => _busy = true);
     try {
-      final ChatPeer? peer = await ref
-          .read(chatServiceProvider.notifier)
-          .findByNumber(
-            number,
-            name: ref.read(nameBookProvider).nameOf(number),
-          );
+      final ChatService service = ref.read(chatServiceProvider.notifier);
+      final String? name = ref.read(nameBookProvider).nameOf(number);
+      // Found before through ZT Contacts: no lookup needed.
+      final String? known = await service.knownNumber(number);
+      final ChatPeer? peer = known != null
+          ? await service.meet(known, name: name)
+          : await service.findByNumber(number, name: name);
       if (!mounted) return;
       if (peer == null) {
         setState(() => _notFound = true);

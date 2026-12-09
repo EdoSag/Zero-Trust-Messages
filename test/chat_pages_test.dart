@@ -1,14 +1,25 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:zerotrust_messages/chat/chat_contacts_page.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
 import 'package:zerotrust_messages/chat/chat_finder.dart';
+import 'package:zerotrust_messages/chat/chat_group_pages.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_invite_pages.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_content.dart';
+import 'package:zerotrust_messages/chat/chat_media_views.dart';
 import 'package:zerotrust_messages/chat/chat_pages.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
+import 'package:zerotrust_messages/chat/chat_settings_page.dart';
+import 'package:zerotrust_messages/contacts/contact.dart';
+import 'package:zerotrust_messages/l10n/generated/app_l10n.dart';
+import 'package:zerotrust_messages/sms/sms.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -36,6 +47,8 @@ Future<_World> _world(
   Widget home = const Scaffold(body: PrivateChatsRow()),
   bool aliceOn = true,
   Locale locale = const Locale('en'),
+  List<Contact> contacts = const <Contact>[],
+  FakeSmsPlatform? sms,
 }) async {
   chatTestNow = DateTime.utc(2026, 11, 30, 9);
   final FakeChatServer server = FakeChatServer();
@@ -63,8 +76,9 @@ Future<_World> _world(
   await tester.pumpWidget(
     inApp(
       home,
-      platform: FakeSmsPlatform(),
+      platform: sms ?? FakeSmsPlatform(),
       locale: locale,
+      contacts: contacts,
       overrides: alice.overrides,
     ),
   );
@@ -122,6 +136,9 @@ void main() {
       () => w.service.history!.conversations(),
     ))!;
     expect(list.single.unread, 0);
+    // Receipts still on their way.
+    await _settle(tester, () => w.bob.fetch());
+    await _settle(tester, () => w.service.fetch());
   });
 
   testWidgets('writing sends a private message; a failed one says why and '
@@ -146,7 +163,7 @@ void main() {
     final ChatMessage sent = (await tester.runAsync(
       () => w.service.history!.messages(_bob),
     ))!.single;
-    expect(sent.status, ChatStatus.sent);
+    expect(sent.status.went, isTrue);
     // Mine are in the accent colour.
     final Material bubble = tester.widget<Material>(
       find
@@ -191,7 +208,236 @@ void main() {
     final List<ChatMessage> mine = (await tester.runAsync(
       () => w.service.history!.messages(_bob),
     ))!;
-    expect(mine.last.status, ChatStatus.sent);
+    expect(mine.last.status.went, isTrue);
+    await _settle(tester, () => w.bob.fetch());
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('a picture and a voice note go from the composer, show in '
+      'the conversation, and the other side gets them', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform sms = FakeSmsPlatform()
+      ..nextChatPicture = ChatPicture(bytes: _png, width: 1, height: 1)
+      ..nextVoice = (
+        bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+        millis: 2400,
+      );
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('attach-picture')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(find.byKey(const ValueKey<String>('chat-picture')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-picture')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('chat-picture-page')),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // A voice note: record, then send.
+    chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-voice-recorder')),
+      findsOneWidget,
+    );
+    expect(sms.recording, isTrue);
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-send')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(find.byKey(const ValueKey<String>('message-box')), findsOneWidget);
+    expect(find.text('0:02'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-play')));
+    await _settle(tester, () => pumpEventQueue());
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.played.single, <int>[1, 2, 3, 4]);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byIcon(Icons.stop), findsNothing);
+
+    final List<ChatMessage> mine = (await tester.runAsync(
+      () => w.service.history!.messages(_bob),
+    ))!;
+    expect(mine.map((ChatMessage m) => m.kind), <String>[
+      ChatContent.pictureKind,
+      ChatContent.voiceKind,
+    ]);
+    expect(mine.every((ChatMessage m) => m.status.went), isTrue);
+
+    await _settle(tester, () => w.bob.fetch());
+    final List<ChatMessage> got = (await tester.runAsync(
+      () => w.bob.history.messages(_alice),
+    ))!;
+    expect(got.map((ChatMessage m) => m.kind), <String>[
+      ChatContent.pictureKind,
+      ChatContent.voiceKind,
+    ]);
+    expect(await tester.runAsync(() => w.bob.service.mediaOf(got.first)), _png);
+    expect(
+      chatMessageText(lookupAppL10n(const Locale('en')), got.last),
+      '🎤 Voice note (0:02)',
+    );
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('without the microphone a voice note says why; throwing one '
+      'away sends nothing', (WidgetTester tester) async {
+    final FakeSmsPlatform sms = FakeSmsPlatform()..micAllowed = false;
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+      sms: sms,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(
+      find.text('Allow the microphone to record voice notes.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-voice-recorder')),
+      findsNothing,
+    );
+
+    sms.micAllowed = true;
+    ScaffoldMessenger.of(
+      tester.element(find.byType(ChatThreadPage)),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-record-voice')));
+    await _settle(tester, () => pumpEventQueue());
+    await tester.tap(find.byKey(const ValueKey<String>('chat-voice-cancel')));
+    await _settle(tester, () => pumpEventQueue());
+    expect(sms.voiceCancels, 1);
+    expect(
+      await tester.runAsync(() => w.service.history!.messages(_bob)),
+      isEmpty,
+    );
+  });
+
+  testWidgets('New group: a name and people from the chats make a group, '
+      'which opens and sends to each of them', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const ChatNewGroupPage());
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-no-people')),
+      findsOneWidget,
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'hi');
+      await w.service.fetch();
+    });
+    await _settle(tester, () async {});
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-pick-$_bob')),
+      findsOneWidget,
+    );
+    final Finder create = find.byKey(
+      const ValueKey<String>('chat-group-create'),
+    );
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-group-name')),
+      'Weekend',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-group-pick-$_bob')),
+    );
+    await tester.pump();
+    await tester.tap(create);
+    for (
+      int i = 0;
+      i < 5 && find.byType(ChatThreadPage).evaluate().isEmpty;
+      i++
+    ) {
+      await _settle(tester, () async => pumpEventQueue());
+    }
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('Weekend'), findsOneWidget);
+    expect(find.textContaining('2 people'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('chat-compare')), findsNothing);
+    expect(find.textContaining('You made the group'), findsOneWidget);
+    chatTestNow = chatTestNow.add(const Duration(minutes: 1));
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'hello group',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('hello group'), findsOneWidget);
+    await _settle(tester, () => w.bob.fetch());
+    final List<ChatConversation> bobs = (await tester.runAsync(
+      () => w.bob.history.conversations(),
+    ))!;
+    final ChatConversation group = bobs.firstWhere(
+      (ChatConversation c) => c.group != null,
+    );
+    expect(group.name, 'Weekend');
+    expect(group.newest.body, 'hello group');
+    expect(group.newest.from, _alice);
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-group-info')));
+    await _settle(tester, () async {});
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-member-$_bob')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-remove-$_bob')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('chat-group-leave')),
+      findsOneWidget,
+    );
+    await _settle(tester, () => w.service.fetch());
+  });
+
+  testWidgets('in a group, a message shows who wrote it', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      inApp(
+        Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              peer: 'group-0123456789abcdef0123456789abcdef',
+              id: '0123456789abcdef0123456789abcdef',
+              mine: false,
+              from: _bob,
+              at: DateTime.utc(2026, 12, 7),
+              order: DateTime.utc(2026, 12, 7),
+              status: ChatStatus.received,
+              body: 'see you',
+            ),
+            sender: 'Bob',
+          ),
+        ),
+        platform: FakeSmsPlatform(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('chat-sender')), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Bob')).dy,
+      lessThan(tester.getTopLeft(find.text('see you')).dy),
+    );
   });
 
   testWidgets('without private chat running, nothing can be written', (
@@ -533,4 +779,235 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('holding a message reacts, answers, changes and deletes it; '
+      'typing shows at the top', (WidgetTester tester) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'lunch?');
+      await w.service.fetch();
+    });
+    expect(find.text('lunch?'), findsOneWidget);
+
+    // A reaction.
+    await tester.longPress(find.text('lunch?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-react-👍')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-reaction-👍')),
+      findsOneWidget,
+    );
+    await _settle(tester, () => w.bob.fetch());
+    final ChatMessage his = (await tester.runAsync(
+      () => w.bob.history.messages(_alice),
+    ))!.single;
+    expect(his.reactions, <String, String>{_alice: '👍'});
+
+    // An answer.
+    await tester.longPress(find.text('lunch?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-action-reply')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Replying to'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'sure, at 1',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.textContaining('Replying to'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('chat-quote')), findsOneWidget);
+
+    // A change.
+    await tester.longPress(find.text('sure, at 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-action-edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing message'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('message-box')),
+      'sure, at 2',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('sure, at 2'), findsOneWidget);
+    expect(find.textContaining('edited'), findsOneWidget);
+
+    // Deleted for everyone.
+    await tester.longPress(find.text('sure, at 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-action-delete-all')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('chat-delete-sure')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(find.text('sure, at 2'), findsNothing);
+    expect(find.text('This message was deleted'), findsOneWidget);
+
+    // Bob writes.
+    w.app.read(chatTypingProvider.notifier).saw(_bob);
+    await tester.pump();
+    expect(find.byKey(const ValueKey<String>('chat-typing')), findsOneWidget);
+    await tester.pump(ChatTyping.shows + const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey<String>('chat-typing')), findsNothing);
+  });
+
+  testWidgets('read receipts and typing can be turned off for the account', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(tester, home: const ChatSettingsPage());
+    await _settle(tester, () async {});
+    final Finder receipts = find.byKey(
+      const ValueKey<String>('chat-read-receipts'),
+    );
+    await tester.scrollUntilVisible(receipts, 100);
+    expect(tester.widget<SwitchListTile>(receipts).value, isTrue);
+    await tester.tap(receipts);
+    await _settle(tester, () async => pumpEventQueue());
+    final Finder typing = find.byKey(
+      const ValueKey<String>('chat-typing-setting'),
+    );
+    await tester.scrollUntilVisible(typing, 100);
+    await tester.tap(typing);
+    await _settle(tester, () async => pumpEventQueue());
+    final ChatSettings saved = (await tester.runAsync(
+      () => w.service.history!.settings(),
+    ))!;
+    expect(saved.readReceipts, isFalse);
+    expect(saved.typing, isFalse);
+    expect(tester.widget<SwitchListTile>(receipts).value, isFalse);
+
+    // Find my ZT Contacts is off unless turned on.
+    final Finder contacts = find.byKey(
+      const ValueKey<String>('chat-find-contacts'),
+    );
+    await tester.scrollUntilVisible(contacts, 100);
+    expect(tester.widget<SwitchListTile>(contacts).value, isFalse);
+    await tester.tap(contacts);
+    await _settle(tester, () async => pumpEventQueue());
+    final ChatSettings after = (await tester.runAsync(
+      () => w.service.history!.settings(),
+    ))!;
+    expect(after.findContacts, isTrue);
+  });
+
+  testWidgets('Find my ZT Contacts: off until turned on, then lists the '
+      'contacts on private chat and opens their chat', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatContactsPage(),
+      contacts: const <Contact>[
+        Contact(id: 'c1', name: 'Bob B', phones: <String>['0521112222']),
+        Contact(id: 'c2', name: 'Dana', phones: <String>['0549998888']),
+      ],
+    );
+    w.server.numbers['+972521112222'] = _bob;
+    await _settle(tester, () async {});
+    expect(w.alice.finder.lookups, isEmpty);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-contacts-turn-on')),
+    );
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-contact-$_bob')),
+      findsOneWidget,
+    );
+    expect(find.text('Bob B'), findsOneWidget);
+    expect(find.text('Dana'), findsNothing);
+    expect(w.alice.finder.lookups.single, hasLength(2));
+
+    await tester.tap(find.byKey(const ValueKey<String>('chat-contact-$_bob')));
+    for (
+      int i = 0;
+      i < 5 && find.byType(ChatThreadPage).evaluate().isEmpty;
+      i++
+    ) {
+      await _settle(tester, () async => pumpEventQueue());
+    }
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+    final ChatPeer? peer = await tester.runAsync<ChatPeer?>(
+      () => w.service.history!.peer(_bob),
+    );
+    expect(peer?.name, 'Bob B');
+  });
+
+  testWidgets('"Message securely" from ZT Contacts looks the number up '
+      'at once', (WidgetTester tester) async {
+    final _World w = await _world(tester, home: const Scaffold());
+    w.server.numbers['+972521112222'] = _bob;
+    Navigator.of(tester.element(find.byType(Scaffold))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ChatFindNumberPage(number: '052-111-2222'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(w.alice.finder.lookups.single, <String>['+972521112222']);
+    expect(find.byType(ChatThreadPage), findsOneWidget);
+  });
+
+  testWidgets('compare keys shows 60 digits and marks the key as checked', (
+    WidgetTester tester,
+  ) async {
+    final _World w = await _world(
+      tester,
+      home: const ChatThreadPage(peer: _bob, name: 'Bob'),
+    );
+    await _settle(tester, () async {
+      await w.bob.service.send(_alice, 'hello');
+      await w.service.fetch();
+    });
+    await tester.tap(find.byKey(const ValueKey<String>('chat-compare')));
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    final Finder groups = find.descendant(
+      of: find.byKey(const ValueKey<String>('chat-safety-number')),
+      matching: find.byType(Text),
+    );
+    expect(groups, findsNWidgets(12));
+    expect(
+      find.byKey(const ValueKey<String>('chat-compare-checked')),
+      findsNothing,
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('chat-mark-checked')),
+      100,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-mark-checked')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chat-mark-checked-sure')),
+    );
+    await _settle(tester, () async => pumpEventQueue());
+    await _settle(tester, () async => pumpEventQueue());
+    expect(
+      find.byKey(const ValueKey<String>('chat-compare-checked')),
+      findsOneWidget,
+    );
+    expect(
+      (await tester.runAsync(() => w.service.history!.peer(_bob)))!.verified,
+      isTrue,
+    );
+  });
 }
+
+/// A 1x1 PNG.
+final Uint8List _png = base64.decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);

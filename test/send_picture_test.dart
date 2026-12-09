@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zerotrust_messages/pages/thread_page.dart';
@@ -60,7 +62,7 @@ void main() {
     // Nothing to send yet.
     expect(_canPress(tester, _send), isFalse);
 
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     expect(platform.pickRequests, 1);
 
@@ -86,7 +88,7 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.enterText(_box, 'Look at this');
     await tester.pump();
@@ -112,7 +114,7 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.tap(_send);
     await tester.pumpAndSettle();
@@ -126,7 +128,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     expect(platform.pickRequests, 1);
     expect(_attached, findsNothing);
@@ -139,7 +141,7 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.pictureUnreadable = true;
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(_attached, findsNothing);
@@ -156,7 +158,7 @@ void main() {
       'closed and the reason is given', (WidgetTester tester) async {
     final FakeSmsPlatform platform = await _open(tester, isDefault: false);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(platform.pickRequests, 0);
@@ -175,7 +177,7 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.tap(_remove);
     await tester.pumpAndSettle();
@@ -189,10 +191,10 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     platform.nextPicture = _picked('picked-2.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     expect(_attached, findsOneWidget);
     expect(platform.discarded, <String>['picked-1.pdu']);
@@ -207,7 +209,7 @@ void main() {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
     platform.sendWorks = false;
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.enterText(_box, 'Look at this');
     await tester.pump();
@@ -231,7 +233,7 @@ void main() {
   ) async {
     final FakeSmsPlatform platform = await _open(tester);
     platform.nextPicture = _picked('picked-1.pdu');
-    await tester.tap(_attach);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.pumpWidget(inApp(const SizedBox.shrink(), platform: platform));
     await tester.pumpAndSettle();
@@ -250,11 +252,87 @@ void main() {
     final Rect box = tester.getRect(_box);
     expect(attach.left, greaterThanOrEqualTo(box.right));
     expect(attach.right, lessThanOrEqualTo(800));
-    expect(find.byTooltip('צירוף תמונה'), findsOneWidget);
-    await tester.tap(_attach);
+    expect(find.byTooltip('צירוף תמונה, סרטון או קובץ'), findsOneWidget);
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     expect(find.byTooltip('הסרת התמונה'), findsOneWidget);
     // The picture starts from the right side too.
     expect(tester.getRect(_attached).center.dx, greaterThan(400));
+  });
+
+  testWidgets('a video is picked from the sheet and goes out with the words', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = await _open(tester);
+    platform.nextFile = PickedPicture(
+      token: 'pickedfile-1.pdu',
+      preview: Uint8List(0),
+      bytes: 250 * 1024,
+      name: 'beach.mp4',
+      type: 'video/mp4',
+    );
+    await tester.tap(_attach);
+    await tester.pumpAndSettle();
+    expect(find.text('Picture'), findsOneWidget);
+    expect(find.text('File'), findsOneWidget);
+    await tester.tap(find.text('Video'));
+    await tester.pumpAndSettle();
+    expect(platform.fileRequests, <bool>[true]);
+    expect(find.byKey(const ValueKey<String>('attached-file')), findsOneWidget);
+    expect(find.text('beach.mp4'), findsOneWidget);
+    expect(find.text('250 KB'), findsOneWidget);
+    // The file sits above the box, inside the screen.
+    final Rect file = tester.getRect(
+      find.byKey(const ValueKey<String>('attached-file')),
+    );
+    expect(file.bottom, lessThanOrEqualTo(tester.getRect(_box).top));
+    expect(file.left, greaterThanOrEqualTo(0));
+    expect(file.right, lessThanOrEqualTo(800));
+
+    await tester.enterText(_box, 'Look at this');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('send')));
+    await tester.pumpAndSettle();
+    expect(platform.sentPictures.single.$2, 'Look at this');
+    expect(platform.sentPictures.single.$3, 'pickedfile-1.pdu');
+    expect(find.byKey(const ValueKey<String>('attached-file')), findsNothing);
+  });
+
+  testWidgets('a file too big for a picture message says how much fits', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = await _open(tester);
+    platform.nextFile = const FileTooBig(limit: 300 * 1024);
+    await tester.tap(_attach);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('File'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(platform.fileRequests, <bool>[false]);
+    expect(
+      find.text(
+        'This file is too big for a picture message. At most 300 KB fits.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('attached-file')), findsNothing);
+  });
+
+  testWidgets('a video too long says how many seconds fit', (
+    WidgetTester tester,
+  ) async {
+    final FakeSmsPlatform platform = await _open(tester);
+    platform.nextFile = const FileTooBig(limit: 300 * 1024, seconds: 26);
+    await tester.tap(_attach);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Video'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(
+      find.text(
+        'This video is too long for a picture message. About 26 seconds fit.',
+      ),
+      findsOneWidget,
+    );
   });
 }

@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.LocusIdCompat
 
 /**
  * The notifications for texts: one per conversation, with Reply and Mark
@@ -24,6 +25,7 @@ object MessageNotifications {
     private const val MMS_ID = 7001
     private const val PRIVATE_ID = 7002
     private const val PRIVATE_NOT_SENT_ID = 7003
+    private const val CHAT_ID = 7004
     const val ACTION_REPLY = "dev.sagron.zerotrustmessages.REPLY"
     const val ACTION_MARK_READ = "dev.sagron.zerotrustmessages.MARK_READ"
     const val ACTION_COPY_CODE = "dev.sagron.zerotrustmessages.COPY_CODE"
@@ -150,6 +152,11 @@ object MessageNotifications {
             if (address.any { it.isDigit() } && address.none { it.isLetter() }) {
                 val input = RemoteInput.Builder(KEY_REPLY)
                     .setLabel(NativeStrings.get(context, "nativeReply", R.string.reply))
+                    // The user's own short answers, one tap each.
+                    .setChoices(
+                        QuickReplies.get(context).take(QuickReplies.IN_NOTIFICATION)
+                            .toTypedArray<CharSequence>()
+                    )
                     .build()
                 builder.addAction(
                     NotificationCompat.Action.Builder(
@@ -171,6 +178,14 @@ object MessageNotifications {
                     .setShowsUserInterface(false)
                     .build()
             )
+            // Bubbles, when turned on: a conversation shortcut and a bubble.
+            val bubble = Bubbles.prepare(context, threadId, address, who)
+            if (bubble != null) {
+                val shortcut = Bubbles.shortcutId(threadId)
+                builder.setShortcutId(shortcut)
+                    .setLocusId(LocusIdCompat(shortcut))
+                    .setBubbleMetadata(NotificationCompat.BubbleMetadata.fromPlatform(bubble))
+            }
         }
         notify(context, id, builder.build())
     }
@@ -290,6 +305,45 @@ object MessageNotifications {
                 .setContentIntent(openPrivateIntent(context, PRIVATE_NOT_SENT_ID))
                 .build()
         )
+    }
+
+    /**
+     * A private chat message arrived (from another ZT user). Like a
+     * private conversation's, the notification names nobody and shows
+     * nothing of the message: it opens the private chats.
+     */
+    fun showChat(context: Context) {
+        createChannels(context)
+        notify(
+            context, CHAT_ID,
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setContentTitle(
+                    NativeStrings.get(context, "nativePrivateMessage", R.string.private_message)
+                )
+                .setContentText(
+                    NativeStrings.get(context, "nativePrivateOpen", R.string.private_open)
+                )
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context, CHAT_ID,
+                        Intent(context, MainActivity::class.java)
+                            .setAction(MainActivity.ACTION_OPEN_CHATS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+                .build()
+        )
+    }
+
+    /** The private chats were opened: their notification comes down. */
+    fun cancelChat(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(CHAT_ID)
     }
 
     /** The private conversations were opened: their notifications come down. */

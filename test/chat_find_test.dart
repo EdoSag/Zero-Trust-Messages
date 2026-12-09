@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
+import 'package:zerotrust_messages/chat/chat_service.dart';
+import 'package:zerotrust_messages/contacts/contact.dart';
 
 import 'support/chat_phone.dart';
 import 'support/fake_chat.dart';
@@ -150,5 +152,119 @@ void main() {
         expect(server.numbers, isEmpty);
       },
     );
+  });
+
+  group('Find my ZT Contacts', () {
+    late FakeChatServer server;
+    late ChatPhone alice;
+
+    setUp(() async {
+      chatTestNow = DateTime.utc(2026, 12, 6, 9);
+      server = FakeChatServer();
+      final Map<String, FakeSyncBackend> vaults = <String, FakeSyncBackend>{};
+      alice = await chatPhone(server, vaults, _alice, name: 'a', seed: 1);
+      final ChatPhone bob = await chatPhone(
+        server,
+        vaults,
+        _bob,
+        name: 'b',
+        seed: 2,
+        firstDeviceId: 3,
+      );
+      await bob.on();
+      await alice.on();
+      server.numbers['+972521112222'] = _bob;
+      server.numbers['+972500000000'] = _alice;
+    });
+
+    const List<Contact> book = <Contact>[
+      Contact(id: 'c1', name: 'Bob', phones: <String>['052-111-2222']),
+      Contact(id: 'c2', name: 'Me', phones: <String>['0500000000']),
+      Contact(id: 'c3', name: 'Dana', phones: <String>['0549998888', 'Mom']),
+    ];
+
+    test('looks nothing up unless it is turned on', () async {
+      final ChatContactsFound got = await alice.service.matchContacts(book);
+      expect(got.found, isEmpty);
+      expect(alice.parts.finder.lookups, isEmpty);
+    });
+
+    test('finds contacts on private chat, not oneself, and looks a number '
+        'up again only after a week', () async {
+      await alice.service.saveSettings(const ChatSettings(findContacts: true));
+      ChatContactsFound got = await alice.service.matchContacts(book);
+      expect(got.found, <String, String>{'+972521112222': _bob});
+      expect(got.left, 0);
+      expect(alice.parts.finder.lookups.single, hasLength(3));
+      expect(await alice.service.knownNumber('+972521112222'), _bob);
+      expect(await alice.service.knownNumber('+972549998888'), isNull);
+
+      // The next day: nothing is looked up again, the answer is kept.
+      chatTestNow = chatTestNow.add(const Duration(days: 1));
+      got = await alice.service.matchContacts(book);
+      expect(got.found, <String, String>{'+972521112222': _bob});
+      expect(alice.parts.finder.lookups, hasLength(1));
+
+      // A week on, Dana joined: she is found.
+      server.numbers['+972549998888'] = '00000000-0000-0000-0000-00000000da4a';
+      chatTestNow = chatTestNow.add(const Duration(days: 7));
+      got = await alice.service.matchContacts(book);
+      expect(
+        got.found.keys,
+        containsAll(<String>['+972521112222', '+972549998888']),
+      );
+      expect(alice.parts.finder.lookups, hasLength(2));
+    });
+
+    test('looks up at most 150 numbers a day, in batches of 50', () async {
+      await alice.service.saveSettings(const ChatSettings(findContacts: true));
+      final List<Contact> many = <Contact>[
+        for (int i = 0; i < 200; i++)
+          Contact(
+            id: 'm$i',
+            name: 'Person $i',
+            phones: <String>['05${(30000000 + i).toString()}'],
+          ),
+      ];
+      ChatContactsFound got = await alice.service.matchContacts(many);
+      expect(
+        <int>[
+          for (final List<String> l in alice.parts.finder.lookups) l.length,
+        ],
+        <int>[50, 50, 50],
+      );
+      expect(got.left, 50);
+
+      // Later the same day: the day's share is used up.
+      got = await alice.service.matchContacts(many);
+      expect(alice.parts.finder.lookups, hasLength(3));
+      expect(got.left, 50);
+
+      // The next day, the rest.
+      chatTestNow = chatTestNow.add(const Duration(days: 1));
+      got = await alice.service.matchContacts(many);
+      expect(alice.parts.finder.lookups, hasLength(4));
+      expect(alice.parts.finder.lookups.last, hasLength(50));
+      expect(got.left, 0);
+    });
+
+    test('a lookup the server refuses leaves the numbers for later', () async {
+      await alice.service.saveSettings(const ChatSettings(findContacts: true));
+      alice.parts.finder.failing = ChatFindProblem.tooMany;
+      ChatContactsFound got = await alice.service.matchContacts(book);
+      expect(got.found, isEmpty);
+      expect(got.left, 3);
+      alice.parts.finder.failing = null;
+      got = await alice.service.matchContacts(book);
+      expect(got.found, <String, String>{'+972521112222': _bob});
+    });
+
+    test('meeting someone found keeps the contact\'s name, unless they have '
+        'one here', () async {
+      final ChatPeer? peer = await alice.service.meet(_bob, name: 'Bob B');
+      expect(peer?.name, 'Bob B');
+      expect((await alice.service.meet(_bob, name: 'Other'))?.name, 'Bob B');
+      expect(await alice.service.meet(_alice, name: 'Me'), isNull);
+    });
   });
 }

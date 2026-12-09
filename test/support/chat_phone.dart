@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +8,7 @@ import 'package:zerotrust_messages/chat/chat_directory.dart';
 import 'package:zerotrust_messages/chat/chat_finder.dart';
 import 'package:zerotrust_messages/chat/chat_history.dart';
 import 'package:zerotrust_messages/chat/chat_keys_controller.dart';
+import 'package:zerotrust_messages/chat/chat_media.dart';
 import 'package:zerotrust_messages/chat/chat_platform.dart';
 import 'package:zerotrust_messages/chat/chat_relay.dart';
 import 'package:zerotrust_messages/chat/chat_service.dart';
@@ -45,6 +45,7 @@ class ChatPhoneParts {
     this.engine,
     this.identity,
     this.finder,
+    this.mediaStore,
   );
 
   static Future<ChatPhoneParts> make(
@@ -75,6 +76,7 @@ class ChatPhoneParts {
       ),
       await ZtIdentity.fromDek(List<int>.filled(32, seed)),
       FakeChatFinder(server, user),
+      FakeChatMediaStore(server, user),
     );
   }
 
@@ -87,6 +89,19 @@ class ChatPhoneParts {
   final ItemSyncEngine engine;
   final ZtIdentity identity;
   final FakeChatFinder finder;
+  final FakeChatMediaStore mediaStore;
+
+  /// This phone's encrypted copies of pictures and voice notes.
+  final InMemoryAttachmentCache mediaCache = InMemoryAttachmentCache();
+
+  /// How many times a private message notification was shown.
+  final ValueNotifier<int> notified = ValueNotifier<int>(0);
+
+  /// How often the notification was taken down.
+  int unnotified = 0;
+
+  /// Whether the app counts as on the screen.
+  bool onScreen = false;
 
   List<Override> get overrides => <Override>[
     chatFinderProvider.overrideWithValue(finder),
@@ -98,6 +113,11 @@ class ChatPhoneParts {
     ),
     chatClockProvider.overrideWithValue(() => chatTestNow),
     chatSyncDelayProvider.overrideWithValue(Duration.zero),
+    chatNotifyProvider.overrideWithValue(() async => notified.value++),
+    chatUnnotifyProvider.overrideWithValue(() async => unnotified++),
+    chatOnScreenProvider.overrideWithValue(() => onScreen),
+    chatMediaStoreProvider.overrideWithValue(mediaStore),
+    chatMediaCacheProvider.overrideWith((Ref ref) async => mediaCache),
     backupVaultProvider.overrideWith(
       (Ref ref) async => (
         store: store,

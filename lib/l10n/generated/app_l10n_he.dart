@@ -231,6 +231,26 @@ class AppL10nHe extends AppL10n {
       'מבקש מהרשת לאשר שכל הודעה ששלחת הגיעה לטלפון השני. פועל כש-ZT Messages היא אפליקציית ברירת המחדל. חלק מהמפעילים לא תומכים בזה.';
 
   @override
+  String get bubbles => 'בועות';
+
+  @override
+  String get bubblesBody =>
+      'הודעה חדשה מופיעה כבועה צפה שאפשר לפתוח מעל אפליקציות אחרות ולענות בה. אנדרואיד גם מציג את האנשים שאיתם מתכתבים בקיצורי הדרך של ZT Messages.';
+
+  @override
+  String get bubblesBlocked =>
+      'אנדרואיד עדיין לא מאפשר ל-ZT Messages להציג בועות.';
+
+  @override
+  String get bubblesSelected => 'אנדרואיד מציג בועות רק לשיחות שבוחרים.';
+
+  @override
+  String get bubblesAllow => 'אישור';
+
+  @override
+  String get bubbleOpen => 'פתיחה';
+
+  @override
   String get more => 'עוד';
 
   @override
@@ -317,7 +337,7 @@ class AppL10nHe extends AppL10n {
   String get notDownloaded => 'הודעת תמונה ממתינה להורדה.';
 
   @override
-  String get attachPicture => 'צירוף תמונה';
+  String get attachPicture => 'צירוף תמונה, סרטון או קובץ';
 
   @override
   String get removePicture => 'הסרת התמונה';
@@ -326,12 +346,63 @@ class AppL10nHe extends AppL10n {
   String get pictureUnreadable => 'אי אפשר לקרוא את הקובץ הזה כתמונה.';
 
   @override
+  String get attachVideo => 'סרטון';
+
+  @override
+  String get attachVideoHint =>
+      'מוקטן בטלפון כדי שייכנס להודעת תמונה. רק קטעים קצרים נכנסים.';
+
+  @override
+  String get attachFile => 'קובץ';
+
+  @override
+  String get attachFileHint => 'רק קבצים קטנים נכנסים להודעת תמונה.';
+
+  @override
+  String get fileUnreadable => 'אי אפשר לקרוא את הקובץ הזה.';
+
+  @override
+  String fileTooBig(String size) {
+    return 'הקובץ גדול מדי להודעת תמונה. נכנס לכל היותר $size.';
+  }
+
+  @override
+  String videoTooBig(String size) {
+    return 'לא ניתן היה להקטין את הסרטון מספיק. נכנס לכל היותר $size.';
+  }
+
+  @override
+  String videoTooLong(int seconds) {
+    return 'הסרטון ארוך מדי להודעת תמונה. נכנסות בערך $seconds שניות.';
+  }
+
+  @override
+  String get makingVideoSmaller => 'מקטין את הסרטון…';
+
+  @override
   String get pictureNeedsDefault =>
       'כדי לשלוח תמונה צריך להגדיר את ZT Messages כאפליקציית ההודעות המוגדרת.';
 
   @override
   String get couldntSendPicture =>
       'לא ניתן היה לשלוח את התמונה. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
+
+  @override
+  String get voiceNeedsDefault =>
+      'כדי לשלוח הודעה קולית צריך להגדיר את ZT Messages כאפליקציית ההודעות המוגדרת.';
+
+  @override
+  String get couldntSendVoice =>
+      'לא ניתן היה לשלוח את ההודעה הקולית. כדאי לבדוק שהנתונים הסלולריים פועלים ולנסות שוב.';
+
+  @override
+  String get recordVoiceMessage => 'הקלטת הודעה קולית';
+
+  @override
+  String get playSound => 'הפעלה';
+
+  @override
+  String get stopSound => 'עצירה';
 
   @override
   String get download => 'הורדה';
@@ -1242,7 +1313,7 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatFindNumberIntro =>
-      'הקלידו את המספר. תמצאו אותם רק אם הפעילו \"לאפשר למצוא אותי לפי המספר\"; אם לא, שלחו להם את ההזמנה שלכם. עד 200 חיפושים ביום.';
+      'הקלידו את המספר. תמצאו אותם רק אם הפעילו \"לאפשר למצוא אותי לפי המספר\"; אם לא, שלחו להם את ההזמנה שלכם. עד 200 חיפושים ביום, יחד עם \"מציאת אנשי הקשר שלי ב־ZT\".';
 
   @override
   String get chatFindNumberGo => 'חיפוש';
@@ -1269,4 +1340,355 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get chatFindFailed => 'לא הצלחנו להגיע לשרת. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatReply => 'השב';
+
+  @override
+  String get chatEdit => 'עריכה';
+
+  @override
+  String get chatEditing => 'עריכת הודעה';
+
+  @override
+  String get chatEdited => 'נערכה';
+
+  @override
+  String get chatDeleteForEveryone => 'מחיקה אצל כולם';
+
+  @override
+  String get chatDeleteForMe => 'מחיקה אצלי';
+
+  @override
+  String get chatDeleteEveryoneTitle => 'למחוק אצל כולם?';
+
+  @override
+  String get chatDeleteEveryoneBody =>
+      'ההודעה תימחק גם מהטלפונים שלהם. הם יראו שהודעה נמחקה.';
+
+  @override
+  String get chatDeleteMeTitle => 'למחוק אצלך?';
+
+  @override
+  String get chatDeleteMeBody =>
+      'ההודעה תימחק רק מהטלפונים שלך. אצלם היא נשארת.';
+
+  @override
+  String get chatDeleted => 'ההודעה נמחקה';
+
+  @override
+  String get chatTyping => 'מקלידים…';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'תשובה ל־$name';
+  }
+
+  @override
+  String get chatYouName => 'את/ה';
+
+  @override
+  String get chatChangeFailed => 'לא הצלחנו לשלוח. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatTickSent => 'נשלחה';
+
+  @override
+  String get chatTickDelivered => 'נמסרה';
+
+  @override
+  String get chatTickRead => 'נקראה';
+
+  @override
+  String get chatReadReceipts => 'אישורי קריאה';
+
+  @override
+  String get chatReadReceiptsBody =>
+      'אנשים יראו מתי קראתם את ההודעות שלהם. כשזה כבוי, גם אתם לא תראו מתי הם קראו את שלכם.';
+
+  @override
+  String get chatTypingSetting => 'חיווי הקלדה';
+
+  @override
+  String get chatTypingSettingBody =>
+      'אנשים יראו מתי אתם כותבים להם. כשזה כבוי, גם אתם לא תראו מתי הם כותבים.';
+
+  @override
+  String get chatCompareKeys => 'השוואת מפתחות';
+
+  @override
+  String chatCompareIntro(String name) {
+    return 'השוו את המספרים האלה עם $name, פנים אל פנים או בשיחה שאתם סומכים עליה, או סרקו את הקוד בטלפון שלהם. אם הם תואמים, ההודעות שלכם מגיעות רק אליהם.';
+  }
+
+  @override
+  String get chatCompareScan => 'סריקת הקוד שלהם';
+
+  @override
+  String get chatCompareMatch => 'המפתחות תואמים. השיחה סומנה כנבדקה.';
+
+  @override
+  String get chatCompareNoMatch =>
+      'המפתחות לא תואמים. אל תסמכו על השיחה הזו עד שתדברו איתם.';
+
+  @override
+  String get chatCompareMarkChecked => 'הם תואמים: סימון כנבדק';
+
+  @override
+  String get chatCompareChecked => 'בדקתם את המפתח הזה.';
+
+  @override
+  String get chatCompareNoKey => 'עדיין אין מפתח להשוואה. נסו שוב כשיש חיבור.';
+
+  @override
+  String get chatMarkCheckedTitle => 'לסמן כנבדק?';
+
+  @override
+  String get chatMarkCheckedBody =>
+      'עשו זאת רק אם כל 60 הספרות זהות בשני הטלפונים.';
+
+  @override
+  String chatNoteBroken(String name) {
+    return 'לא הצלחנו לפתוח בטלפון הזה הודעה מ־$name. הטלפון שלהם התבקש להתחיל מחדש: בקשו שישלחו אותה שוב.';
+  }
+
+  @override
+  String chatNoteReset(String name) {
+    return 'הטלפון של $name לא הצליח לפתוח הודעה ממך. עכשיו זה עובד שוב: שלחו שוב את מה שלא הגיע.';
+  }
+
+  @override
+  String get chatWake => 'בדיקת הודעות כשהאפליקציה סגורה';
+
+  @override
+  String get chatWakeBody =>
+      'בערך כל 15 דקות הטלפון שואל את השרת אם מחכה לו הודעה פרטית, עם סוד שלא יכול לקרוא שום דבר. ההתראה לא מציינת אף אחד.';
+
+  @override
+  String get chatPush => 'מיידי, עם UnifiedPush';
+
+  @override
+  String get chatPushNone =>
+      'התקינו אפליקציית UnifiedPush, למשל ntfy, כדי לקבל הודעות פרטיות מיד. שירות הדחיפה של Google לא משמש אף פעם.';
+
+  @override
+  String chatPushUsing(String name) {
+    return 'בשימוש: $name. השרת שולח לה דחיפה ריקה כשמחכה הודעה.';
+  }
+
+  @override
+  String get chatPushPick => 'הקישו כדי לבחור את אפליקציית ה־UnifiedPush שלכם.';
+
+  @override
+  String get chatPushOff => 'בלי';
+
+  @override
+  String get chatFindContacts => 'מציאת אנשי הקשר שלי ב־ZT';
+
+  @override
+  String get chatFindContactsBody =>
+      'בדיקה אילו מספרים ב־ZT Contacts שייכים לאנשים בצ\'אט פרטי שמאפשרים למצוא אותם לפי המספר. המספרים נשלחים לשרת מגובבים. השרת לא שומר רשימה שלהם, אבל יכול לגלות מספר מהגיבוב שלו. עד 150 מספרים ביום.';
+
+  @override
+  String get chatContactsTitle => 'אנשי הקשר שלכם בצ\'אט פרטי';
+
+  @override
+  String get chatContactsHint => 'אנשים מ־ZT Contacts שאפשר לכתוב להם כאן';
+
+  @override
+  String get chatContactsOff =>
+      '\"מציאת אנשי הקשר שלי ב־ZT\" כבוי. הפעילו אותו כדי לראות לאילו מאנשי הקשר שלכם אפשר לכתוב בצ\'אט פרטי.';
+
+  @override
+  String get chatContactsTurnOn => 'הפעלה';
+
+  @override
+  String get chatContactsNone =>
+      'עדיין אי אפשר למצוא אף אחד מאנשי הקשר שלכם. המספרים שלהם נבדקים שוב אחרי שבוע.';
+
+  @override
+  String chatContactsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'עוד $count מספרים ייבדקו בימים הקרובים.',
+      one: 'עוד מספר אחד ייבדק בימים הקרובים.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatProblemMediaNotSetUp =>
+      'תמונות והודעות קוליות עדיין לא הוגדרו בשרת.';
+
+  @override
+  String get chatProblemMediaFull =>
+      'מקום התמונות וההודעות הקוליות ששלחתם מלא (300MB). הן נמחקות אחרי 30 יום.';
+
+  @override
+  String get chatPicture => 'תמונה';
+
+  @override
+  String get chatVoiceNote => 'הודעה קולית';
+
+  @override
+  String get chatSendPicture => 'שליחת תמונה';
+
+  @override
+  String get chatRecordVoice => 'הקלטת הודעה קולית';
+
+  @override
+  String get chatRecording => 'מקליט';
+
+  @override
+  String get chatSendVoice => 'שליחת ההודעה הקולית';
+
+  @override
+  String get chatCancelVoice => 'מחיקה';
+
+  @override
+  String get chatMicNeeded => 'אפשרו גישה למיקרופון כדי להקליט הודעות קוליות.';
+
+  @override
+  String get chatMediaGone => 'הקובץ כבר לא בשרת (קבצים נשמרים 30 יום).';
+
+  @override
+  String get chatMediaFailed => 'לא ניתן לפתוח את הקובץ. הקישו כדי לנסות שוב.';
+
+  @override
+  String get chatPlay => 'ניגון';
+
+  @override
+  String get chatStop => 'עצירה';
+
+  @override
+  String get chatPictureUnreadable => 'אי אפשר לקרוא את הקובץ כתמונה.';
+
+  @override
+  String get chatNewGroup => 'קבוצה חדשה';
+
+  @override
+  String get chatNewGroupHint => 'כמה אנשים מהצ\'אטים הפרטיים';
+
+  @override
+  String get chatGroupName => 'שם הקבוצה';
+
+  @override
+  String get chatGroupPick => 'מי בקבוצה';
+
+  @override
+  String get chatGroupNoPeople =>
+      'קודם צריך לפתוח צ\'אט פרטי עם מישהו: קבוצה נבנית מאנשים שכבר מדברים איתם.';
+
+  @override
+  String get chatGroupCreate => 'יצירת קבוצה';
+
+  @override
+  String get chatGroupCreateFailed =>
+      'לא ניתן ליצור את הקבוצה. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get chatGroupInfo => 'קבוצה';
+
+  @override
+  String get chatGroupPeople => 'אנשים';
+
+  @override
+  String get chatGroupAdd => 'הוספת אנשים';
+
+  @override
+  String get chatGroupRemove => 'הוצאה מהקבוצה';
+
+  @override
+  String get chatGroupLeave => 'יציאה מהקבוצה';
+
+  @override
+  String get chatGroupLeaveTitle => 'לצאת מהקבוצה?';
+
+  @override
+  String get chatGroupLeaveBody =>
+      'ההודעות שלה לא יגיעו יותר. מה שנאמר נשאר בטלפונים שלך.';
+
+  @override
+  String get chatGroupRenameTitle => 'שם הקבוצה';
+
+  @override
+  String get chatGroupMaker => 'יצר/ה את הקבוצה';
+
+  @override
+  String get chatGroupYouLeft => 'כבר לא בקבוצה הזו.';
+
+  @override
+  String get chatGroupHowItWorks =>
+      'כל הודעה מוצפנת בנפרד לכל אחד בקבוצה. השרת לא יודע שהקבוצה קיימת.';
+
+  @override
+  String chatGroupMade(String who, String name) {
+    return 'יצירת הקבוצה \"$name\": $who';
+  }
+
+  @override
+  String chatGroupAdded(String who, String people) {
+    return 'הוספה לקבוצה: $people (על ידי $who)';
+  }
+
+  @override
+  String chatGroupRemoved(String who, String people) {
+    return 'הוצאה מהקבוצה: $people (על ידי $who)';
+  }
+
+  @override
+  String chatGroupLeft(String who) {
+    return 'עזיבת הקבוצה: $who';
+  }
+
+  @override
+  String chatGroupRenamed(String who, String name) {
+    return 'שם הקבוצה שונה ל\"$name\" (על ידי $who)';
+  }
+
+  @override
+  String get chatGroupChanged => 'הקבוצה השתנתה';
+
+  @override
+  String chatFrom(String name, String text) {
+    return '$name: $text';
+  }
+
+  @override
+  String get smsReactHint =>
+      'נשלח כהודעת טקסט, שאייפונים ורוב הטלפונים מציגים כתגובה.';
+
+  @override
+  String get quickReplies => 'תשובות מהירות';
+
+  @override
+  String get quickRepliesBody =>
+      'תשובות קצרות שמוצעות בהתראה על הודעה וליד תיבת הכתיבה.';
+
+  @override
+  String get quickRepliesDefault =>
+      'בדרך\nלא יכול/ה לדבר עכשיו, אחזור אליך\nתודה!\nבסדר, מתאים\nמתעכב/ת, סליחה';
+
+  @override
+  String get quickReplyAdd => 'הוספה';
+
+  @override
+  String get quickReplyNew => 'תשובה מהירה חדשה';
+
+  @override
+  String get quickRepliesReset => 'חזרה לתשובות הרגילות';
+
+  @override
+  String get quickRepliesFull =>
+      'אפשר עד 10 תשובות מהירות. הסירו אחת כדי להוסיף.';
+
+  @override
+  String get quickRepliesNone => 'אין תשובות מהירות.';
+
+  @override
+  String get quickReplyPick => 'תשובה מהירה';
+
+  @override
+  String get quickRepliesEdit => 'עריכת התשובות המהירות';
 }

@@ -6,9 +6,11 @@ import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
 import 'package:zerotrust_messages/contacts/vault_contacts.dart';
+import 'package:zerotrust_messages/pages/bubbles_tile.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/backup_page.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
+import 'package:zerotrust_messages/pages/quick_replies_page.dart';
 import 'package:zerotrust_messages/pages/spam_pages.dart';
 import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
@@ -297,6 +299,16 @@ class MessagesSettingsPage extends ConsumerWidget {
           onChanged: (bool on) =>
               ref.read(deliveryReportsProvider.notifier).set(on),
         ),
+        ListTile(
+          key: const ValueKey<String>('quick-replies-row'),
+          leading: const Icon(Icons.quickreply_outlined),
+          title: Text(context.l10n.quickReplies),
+          subtitle: Text(context.l10n.quickRepliesBody),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const QuickRepliesPage()),
+          ),
+        ),
+        const BubblesTile(),
         const OwnNumberTiles(),
         const ExactSchedulingTile(),
         const BackupTile(),

@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zerotrust_messages/chat/chat_media_views.dart';
 import 'package:zerotrust_messages/contacts/names.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
 import 'package:zerotrust_messages/pages/home_page.dart';
 import 'package:zerotrust_messages/pages/private_pages.dart';
+import 'package:zerotrust_messages/pages/quick_replies_page.dart';
 import 'package:zerotrust_messages/pages/scheduled_pages.dart';
 import 'package:zerotrust_messages/pages/settings_page.dart';
 import 'package:zerotrust_messages/pages/spam_pages.dart';
@@ -17,6 +19,7 @@ import 'package:zerotrust_messages/sms/sms.dart';
 import 'package:zerotrust_messages/util/codes.dart';
 import 'package:zerotrust_messages/util/links.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
+import 'package:zerotrust_messages/util/sms_reactions.dart';
 import 'package:zerotrust_messages/util/when.dart';
 import 'package:zerotrust_messages/widgets/contact_avatar.dart';
 import 'package:zerotrust_messages/widgets/linked_text.dart';
@@ -80,7 +83,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
 
   /// The picture attached to the message being written.
   PickedPicture? _picture;
+
+  /// A picked video may be getting smaller right now.
+  bool _shrinking = false;
   bool _picking = false;
+
+  /// A voice message is recording (sent as a picture message when done).
+  bool _recording = false;
 
   /// The SIM picked for this conversation, on a phone with more than one
   /// ([Sim.id]). Null until the user picks: the conversation's own SIM
@@ -160,6 +169,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     // A picture attached but never sent isn't kept.
     final PickedPicture? left = _picture;
     if (left != null) _platform.discardPicture(left).ignore();
+    if (_recording) _platform.voiceCancel().ignore();
     _lifecycle.dispose();
     _scroll.dispose();
     _text.dispose();
@@ -295,8 +305,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ..showSnackBar(SnackBar(content: Text(words)));
   }
 
-  /// Lets the user pick a picture to send with the next message. It takes
-  /// the place of one picked before.
+  /// Lets the user pick a picture, a video or another file to send with
+  /// the next message. It takes the place of one picked before.
   Future<void> _attach() async {
     if (_picking || _sending) return;
     // Only the default Messages app can save a picture message.
@@ -305,12 +315,56 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       return;
     }
     if (!mounted) return;
+    final _AttachKind? kind = await showModalBottomSheet<_AttachKind>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              key: const ValueKey<String>('attach-kind-picture'),
+              leading: const Icon(Icons.image_outlined),
+              title: Text(context.l10n.picture),
+              onTap: () => Navigator.pop(context, _AttachKind.picture),
+            ),
+            ListTile(
+              key: const ValueKey<String>('attach-kind-video'),
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(context.l10n.attachVideo),
+              subtitle: Text(context.l10n.attachVideoHint),
+              onTap: () => Navigator.pop(context, _AttachKind.video),
+            ),
+            ListTile(
+              key: const ValueKey<String>('attach-kind-file'),
+              leading: const Icon(Icons.attach_file),
+              title: Text(context.l10n.attachFile),
+              subtitle: Text(context.l10n.attachFileHint),
+              onTap: () => Navigator.pop(context, _AttachKind.file),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted || _picking || _sending) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
-    setState(() => _picking = true);
+    setState(() {
+      _picking = true;
+      // Making a video smaller takes a while: say so.
+      _shrinking = kind == _AttachKind.video;
+    });
     PickedPicture? picked;
     bool unreadable = false;
+    FileTooBig? tooBig;
     try {
-      picked = await _platform.pickPicture(sim: sim?.id);
+      picked = kind == _AttachKind.picture
+          ? await _platform.pickPicture(sim: sim?.id)
+          : await _platform.pickFile(
+              sim: sim?.id,
+              video: kind == _AttachKind.video,
+            );
+    } on FileTooBig catch (e) {
+      tooBig = e;
     } on UnreadablePicture {
       unreadable = true;
     } on Object {
@@ -323,12 +377,29 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final PickedPicture? before = _picture;
     setState(() {
       _picking = false;
+      _shrinking = false;
       if (picked != null) _picture = picked;
     });
     if (picked != null && before != null) {
       _platform.discardPicture(before).ignore();
     }
-    if (unreadable) _say(context.l10n.pictureUnreadable);
+    if (tooBig != null) {
+      final String most = fileSize(tooBig.limit);
+      final int? seconds = tooBig.seconds;
+      _say(
+        seconds != null
+            ? context.l10n.videoTooLong(seconds)
+            : kind == _AttachKind.video
+            ? context.l10n.videoTooBig(most)
+            : context.l10n.fileTooBig(most),
+      );
+    } else if (unreadable) {
+      _say(
+        kind == _AttachKind.picture
+            ? context.l10n.pictureUnreadable
+            : context.l10n.fileUnreadable,
+      );
+    }
   }
 
   void _removePicture() {
@@ -338,9 +409,71 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     _platform.discardPicture(picture).ignore();
   }
 
-  Future<void> _send() async {
-    final String body = _text.text.trim();
-    final PickedPicture? picture = _picture;
+  /// Starts recording a voice message. It goes out as a picture message
+  /// (MMS), which only the default Messages app can send.
+  Future<void> _record() async {
+    if (_recording || _sending || _picking || !_canSend) return;
+    final AppL10n l = context.l10n;
+    if (!await _platform.isDefaultSmsApp()) {
+      if (mounted) _say(l.voiceNeedsDefault);
+      return;
+    }
+    if (!await _platform.askMic() || !mounted) {
+      if (mounted) _say(l.chatMicNeeded);
+      return;
+    }
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    if (!await _platform.voiceStartMms(sim: sim?.id)) {
+      if (mounted) _say(l.chatMicNeeded);
+      return;
+    }
+    if (!mounted) {
+      _platform.voiceCancel().ignore();
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _recording = true);
+  }
+
+  /// Ends the recording: throws it away, or sends it at once.
+  Future<void> _stopRecording({required bool send}) async {
+    if (!_recording) return;
+    setState(() => _recording = false);
+    if (!send) {
+      await _platform.voiceCancel();
+      return;
+    }
+    final PickedVoice? voice = await _platform.voiceStopMms();
+    if (voice == null || !mounted) return;
+    final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
+    setState(() {
+      _sending = true;
+      _before = null;
+    });
+    _tellVisible();
+    final bool ok = await _platform.sendToGroup(
+      widget.addresses,
+      '',
+      voice: voice,
+      sim: sim?.id,
+    );
+    if (!ok) _platform.discardVoice(voice).ignore();
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!ok) _say(context.l10n.couldntSendVoice);
+    if (_threadId == null) {
+      _threadId = await _platform.threadIdFor(widget.addresses);
+      if (!mounted) return;
+      _tellVisible();
+    }
+    await _load();
+  }
+
+  /// Sends what is in the box (with the picked picture), or else
+  /// [words] alone, leaving the box as it is.
+  Future<void> _send({String? words}) async {
+    final String body = words ?? _text.text.trim();
+    final PickedPicture? picture = words == null ? _picture : null;
     if ((body.isEmpty && picture == null) || _sending || !_canSend) return;
     // A message to a group is a picture message even without a picture,
     // and only the default Messages app can save one.
@@ -356,7 +489,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       _before = null;
     });
     _tellVisible();
-    _text.clear();
+    if (words == null) _text.clear();
     final bool ok = _isGroup
         ? await _platform.sendToGroup(
             widget.addresses,
@@ -385,7 +518,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     if (!ok) {
       // Not handed to the phone at all: the words go back in the box, and
       // the picture stays attached.
-      if (_text.text.isEmpty) _text.text = body;
+      if (words == null && _text.text.isEmpty) _text.text = body;
       _say(
         picture == null
             ? context.l10n.couldntSend
@@ -532,7 +665,26 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     await _load();
   }
 
+  Future<void> _quickReply() async {
+    final String? reply = await pickQuickReply(context, ref);
+    if (reply != null && mounted) insertQuickReply(_text, reply);
+  }
+
+  /// Sends [emoji] about [m] as a text, in the words iPhones show as a
+  /// reaction ("Liked “…”").
+  Future<void> _react(SmsMessage m, String emoji) async {
+    final bool picture =
+        m.body.trim().isEmpty &&
+        m.attachments.any((MmsAttachment a) => a.isPicture);
+    if (m.body.trim().isEmpty && !picture) return;
+    await _send(words: SmsReaction.compose(emoji, picture ? '' : m.body));
+  }
+
   Future<void> _messageActions(SmsMessage m) async {
+    final bool canReact =
+        _canSend &&
+        (m.body.trim().isNotEmpty ||
+            m.attachments.any((MmsAttachment a) => a.isPicture));
     final String? picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -540,6 +692,33 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (canReact)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: <Widget>[
+                    for (final String emoji in smsQuickReactions)
+                      IconButton(
+                        key: ValueKey<String>('sms-react-$emoji'),
+                        tooltip: sheet.l10n.smsReactHint,
+                        onPressed: () =>
+                            Navigator.of(sheet).pop('react:$emoji'),
+                        icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      ),
+                  ],
+                ),
+              ),
+            if (canReact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  sheet.l10n.smsReactHint,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(sheet).textTheme.bodySmall,
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.copy_outlined),
               title: Text(sheet.l10n.copy),
@@ -560,6 +739,10 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ),
     );
     if (picked == null || !mounted) return;
+    if (picked.startsWith('react:')) {
+      await _react(m, picked.substring(6));
+      return;
+    }
     if (picked == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body));
       if (!mounted) return;
@@ -927,15 +1110,39 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                 ),
               ),
             ),
-          if (_canSend)
+          if (_shrinking)
+            Padding(
+              key: const ValueKey<String>('making-video-smaller'),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+              child: Row(
+                children: <Widget>[
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(context.l10n.makingVideoSmaller)),
+                ],
+              ),
+            ),
+          if (_canSend && _recording)
+            ChatVoiceRecorder(
+              onCancel: () => _stopRecording(send: false),
+              onSend: () => _stopRecording(send: true),
+            )
+          else if (_canSend)
             MessageComposer(
               controller: _text,
               sending: _sending || _picking,
               onSend: _send,
+              onQuickReply: _quickReply,
               onSchedule: _schedule,
               picture: _picture,
               onAttach: _attach,
               onRemovePicture: _removePicture,
+              onRecord: _picture == null ? _record : null,
+              recordTooltip: context.l10n.recordVoiceMessage,
               sims: sims,
               sim: _simToUse(sims),
               onPickSim: (Sim s) => setState(() => _pickedSim = s.id),
@@ -955,6 +1162,14 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
   ) {
     final bool group = _isGroup;
     final DateTime now = DateTime.now();
+    // Reactions that came as texts ("Liked …") show on what they name.
+    final SmsReactions reactions = SmsReactions.of(messages);
+    if (reactions.hidden.isNotEmpty) {
+      messages = <SmsMessage>[
+        for (final SmsMessage m in messages)
+          if (!reactions.hidden.contains(m.id)) m,
+      ];
+    }
     // Someone the user wrote to here is someone they know.
     final bool answered = messages.any((SmsMessage m) => m.mine);
     // With one SIM, saying which SIM a text used tells nothing.
@@ -1022,13 +1237,18 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onShowLinks: () => setState(() => _linksShown.add(m.id)),
               onCopyCode: (String code) => copyCode(context, ref, code),
               onLongPress: () => _messageActions(m),
+              reactions: reactions.on[m.id] ?? const <String, String>{},
+              reactorName: (String address) =>
+                  names.nameOf(address) ?? ltr(address),
               onDownload: m.notDownloaded && !m.downloading
                   ? () => _download(m)
                   : null,
-              // A picture message can't be sent again from here yet.
-              onRetry: m.box == SmsBox.failed && !m.mms
+              onRetry: m.box == SmsBox.failed
                   ? () async {
-                      await _platform.resend(m.id);
+                      final String couldnt = context.l10n.couldntSendPicture;
+                      final bool again = await _platform.resend(m.id);
+                      if (!mounted) return;
+                      if (!again && m.mms) _say(couldnt);
                       await _load();
                     }
                   : null,
@@ -1077,9 +1297,18 @@ class MessageBubble extends StatelessWidget {
     this.onLongPress,
     this.onRetry,
     this.onDownload,
+    this.reactions = const <String, String>{},
+    this.reactorName,
   });
 
   final SmsMessage message;
+
+  /// Reactions that came as texts ("Liked …"): who (empty for this
+  /// phone) with what.
+  final Map<String, String> reactions;
+
+  /// What someone who reacted is called.
+  final String Function(String address)? reactorName;
 
   /// Set where a one-time code can be copied: a received text with one
   /// ("Your code is 482913") gets a button under it that hands the code
@@ -1195,6 +1424,41 @@ class MessageBubble extends StatelessWidget {
                   child: _content(context, foreground),
                 ),
               ),
+              if (reactions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Wrap(
+                    spacing: 4,
+                    children: <Widget>[
+                      for (final MapEntry<String, List<String>> r
+                          in _byEmoji().entries)
+                        Tooltip(
+                          message: r.value
+                              .map(
+                                (String who) => who.isEmpty
+                                    ? l.chatYouName
+                                    : reactorName?.call(who) ?? who,
+                              )
+                              .join(', '),
+                          child: Chip(
+                            key: ValueKey<String>(
+                              'sms-reaction-${message.id}-${r.key}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            backgroundColor: r.value.contains('')
+                                ? scheme.primaryContainer
+                                : null,
+                            label: Text(
+                              r.value.length > 1
+                                  ? '${r.key} ${r.value.length}'
+                                  : r.key,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               if (code != null)
                 TextButton.icon(
                   key: ValueKey<String>('copy-code-${message.id}'),
@@ -1243,6 +1507,15 @@ class MessageBubble extends StatelessWidget {
 }
 
 extension on MessageBubble {
+  /// Each reaction, and who gave it.
+  Map<String, List<String>> _byEmoji() {
+    final Map<String, List<String>> out = <String, List<String>>{};
+    for (final MapEntry<String, String> e in reactions.entries) {
+      (out[e.value] ??= <String>[]).add(e.key);
+    }
+    return out;
+  }
+
   /// What the bubble holds: for a text, its words. For a picture message,
   /// its pictures and other files first, then its subject and words.
   Widget _content(BuildContext context, Color foreground) {
@@ -1398,6 +1671,9 @@ class MessageComposer extends StatelessWidget {
     this.picture,
     this.onAttach,
     this.onRemovePicture,
+    this.onRecord,
+    this.recordTooltip,
+    this.onQuickReply,
     this.hint,
   });
 
@@ -1415,6 +1691,13 @@ class MessageComposer extends StatelessWidget {
   final PickedPicture? picture;
   final VoidCallback? onAttach;
   final VoidCallback? onRemovePicture;
+
+  /// Starts a voice note.
+  final VoidCallback? onRecord;
+  final String? recordTooltip;
+
+  /// Offers the user's quick replies.
+  final VoidCallback? onQuickReply;
 
   /// The phone's SIMs, and the one the next text goes out from. The
   /// picker shows only when there is more than one.
@@ -1442,27 +1725,30 @@ class MessageComposer extends StatelessWidget {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: <Widget>[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.memory(
-                            attached.preview,
-                            key: const ValueKey<String>('attached-picture'),
-                            width: 96,
-                            height: 96,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            semanticLabel: context.l10n.picture,
-                            errorBuilder: (_, _, _) => Container(
+                        if (attached.showsAsPicture)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(
+                              attached.preview,
+                              key: const ValueKey<String>('attached-picture'),
                               width: 96,
                               height: 96,
-                              color: scheme.surfaceContainerHigh,
-                              child: Icon(
-                                Icons.image_outlined,
-                                color: scheme.onSurfaceVariant,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              semanticLabel: context.l10n.picture,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 96,
+                                height: 96,
+                                color: scheme.surfaceContainerHigh,
+                                child: Icon(
+                                  Icons.image_outlined,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          )
+                        else
+                          _AttachedFile(file: attached),
                         PositionedDirectional(
                           top: -8,
                           end: -8,
@@ -1494,10 +1780,17 @@ class MessageComposer extends StatelessWidget {
             key: const ValueKey<String>('attach-picture'),
             tooltip: context.l10n.attachPicture,
             onPressed: sending ? null : onAttach,
-            icon: const Icon(Icons.image_outlined),
+            icon: const Icon(Icons.add_circle_outline),
           )
         else
           const SizedBox(width: 8),
+        if (onRecord != null)
+          IconButton(
+            key: const ValueKey<String>('chat-record-voice'),
+            tooltip: recordTooltip ?? context.l10n.chatRecordVoice,
+            onPressed: sending ? null : onRecord,
+            icon: const Icon(Icons.mic_none),
+          ),
         if (sims.length > 1 && sim != null) ...<Widget>[
           _SimPicker(sims: sims, sim: sim!, onPick: onPickSim),
           const SizedBox(width: 4),
@@ -1520,6 +1813,14 @@ class MessageComposer extends StatelessWidget {
                 horizontal: 16,
                 vertical: 12,
               ),
+              prefixIcon: onQuickReply == null
+                  ? null
+                  : IconButton(
+                      key: const ValueKey<String>('quick-reply'),
+                      tooltip: context.l10n.quickReplyPick,
+                      onPressed: sending ? null : onQuickReply,
+                      icon: const Icon(Icons.quickreply_outlined),
+                    ),
               suffixIcon: onSchedule == null
                   ? null
                   : IconButton(
@@ -1655,6 +1956,93 @@ class _Note extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the attach button offers.
+enum _AttachKind { picture, video, file }
+
+/// A size for people: "240 KB", "1.2 MB".
+String fileSize(int bytes) {
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} KB';
+  final double mb = bytes / (1024 * 1024);
+  return '${mb.toStringAsFixed(mb >= 10 ? 0 : 1)} MB';
+}
+
+/// A video or another file that goes out with the next message, shown
+/// above the box: its first picture when it is a video, its name and how
+/// much it weighs.
+class _AttachedFile extends StatelessWidget {
+  const _AttachedFile({required this.file});
+
+  final PickedPicture file;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('attached-file'),
+      constraints: const BoxConstraints(maxWidth: 260),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (file.preview.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                file.preview,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.videocam_outlined),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                file.isVideo
+                    ? Icons.videocam_outlined
+                    : Icons.insert_drive_file_outlined,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                ),
+                Text(
+                  fileSize(file.bytes),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

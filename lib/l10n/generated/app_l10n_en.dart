@@ -236,6 +236,27 @@ class AppL10nEn extends AppL10n {
       'Asks the network to confirm that each text you send reached the other phone. Works while ZT Messages is the default app. Some carriers don\'t support it.';
 
   @override
+  String get bubbles => 'Bubbles';
+
+  @override
+  String get bubblesBody =>
+      'Shows a new text as a floating bubble you can open over other apps, and answer there. Android also lists the people you text among ZT Messages\' shortcuts.';
+
+  @override
+  String get bubblesBlocked =>
+      'Android doesn\'t let ZT Messages show bubbles yet.';
+
+  @override
+  String get bubblesSelected =>
+      'Android shows bubbles only for the conversations you pick.';
+
+  @override
+  String get bubblesAllow => 'Allow';
+
+  @override
+  String get bubbleOpen => 'Open';
+
+  @override
   String get more => 'More';
 
   @override
@@ -322,7 +343,7 @@ class AppL10nEn extends AppL10n {
   String get notDownloaded => 'A picture message is waiting to be downloaded.';
 
   @override
-  String get attachPicture => 'Attach a picture';
+  String get attachPicture => 'Attach a picture, video or file';
 
   @override
   String get removePicture => 'Remove the picture';
@@ -331,12 +352,63 @@ class AppL10nEn extends AppL10n {
   String get pictureUnreadable => 'This file can\'t be read as a picture.';
 
   @override
+  String get attachVideo => 'Video';
+
+  @override
+  String get attachVideoHint =>
+      'Made smaller on your phone so it fits a picture message. Only short clips fit.';
+
+  @override
+  String get attachFile => 'File';
+
+  @override
+  String get attachFileHint => 'Only small files fit a picture message.';
+
+  @override
+  String get fileUnreadable => 'This file can\'t be read.';
+
+  @override
+  String fileTooBig(String size) {
+    return 'This file is too big for a picture message. At most $size fits.';
+  }
+
+  @override
+  String videoTooBig(String size) {
+    return 'This video couldn\'t be made small enough. At most $size fits.';
+  }
+
+  @override
+  String videoTooLong(int seconds) {
+    return 'This video is too long for a picture message. About $seconds seconds fit.';
+  }
+
+  @override
+  String get makingVideoSmaller => 'Making the video smaller…';
+
+  @override
   String get pictureNeedsDefault =>
       'To send a picture, make ZT Messages your default Messages app.';
 
   @override
   String get couldntSendPicture =>
       'Couldn\'t send the picture. Check that mobile data is on, then try again.';
+
+  @override
+  String get voiceNeedsDefault =>
+      'To send a voice message, make ZT Messages your default Messages app.';
+
+  @override
+  String get couldntSendVoice =>
+      'Couldn\'t send the voice message. Check that mobile data is on, then try again.';
+
+  @override
+  String get recordVoiceMessage => 'Record a voice message';
+
+  @override
+  String get playSound => 'Play';
+
+  @override
+  String get stopSound => 'Stop';
 
   @override
   String get download => 'Download';
@@ -1260,7 +1332,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get chatFindNumberIntro =>
-      'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day.';
+      'Type their number. You find them only if they turned on \"Let people find me by my number\"; if not, send them your invite instead. Up to 200 lookups a day, together with Find my ZT Contacts.';
 
   @override
   String get chatFindNumberGo => 'Find';
@@ -1289,4 +1361,359 @@ class AppL10nEn extends AppL10n {
   @override
   String get chatFindFailed =>
       'Couldn\'t reach the server. Check the connection and try again.';
+
+  @override
+  String get chatReply => 'Reply';
+
+  @override
+  String get chatEdit => 'Edit';
+
+  @override
+  String get chatEditing => 'Editing message';
+
+  @override
+  String get chatEdited => 'edited';
+
+  @override
+  String get chatDeleteForEveryone => 'Delete for everyone';
+
+  @override
+  String get chatDeleteForMe => 'Delete for me';
+
+  @override
+  String get chatDeleteEveryoneTitle => 'Delete for everyone?';
+
+  @override
+  String get chatDeleteEveryoneBody =>
+      'It goes from their phones too. They\'ll see that a message was deleted.';
+
+  @override
+  String get chatDeleteMeTitle => 'Delete for you?';
+
+  @override
+  String get chatDeleteMeBody =>
+      'It goes from your phones only. They keep their copy.';
+
+  @override
+  String get chatDeleted => 'This message was deleted';
+
+  @override
+  String get chatTyping => 'typing…';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get chatYouName => 'You';
+
+  @override
+  String get chatChangeFailed =>
+      'Couldn\'t send that. Check the connection and try again.';
+
+  @override
+  String get chatTickSent => 'Sent';
+
+  @override
+  String get chatTickDelivered => 'Delivered';
+
+  @override
+  String get chatTickRead => 'Read';
+
+  @override
+  String get chatReadReceipts => 'Read receipts';
+
+  @override
+  String get chatReadReceiptsBody =>
+      'Let people see when you read their messages. When it\'s off, you don\'t see when they read yours either.';
+
+  @override
+  String get chatTypingSetting => 'Typing indicator';
+
+  @override
+  String get chatTypingSettingBody =>
+      'Let people see when you\'re writing to them. When it\'s off, you don\'t see when they write either.';
+
+  @override
+  String get chatCompareKeys => 'Compare keys';
+
+  @override
+  String chatCompareIntro(String name) {
+    return 'Compare these numbers with $name, in person or on a call you trust, or scan the code on their phone. If they match, your messages go only to them.';
+  }
+
+  @override
+  String get chatCompareScan => 'Scan their code';
+
+  @override
+  String get chatCompareMatch =>
+      'The keys match. This chat is marked as checked.';
+
+  @override
+  String get chatCompareNoMatch =>
+      'These keys don\'t match. Don\'t trust this chat until you\'ve talked to them.';
+
+  @override
+  String get chatCompareMarkChecked => 'They match: mark as checked';
+
+  @override
+  String get chatCompareChecked => 'You checked this key.';
+
+  @override
+  String get chatCompareNoKey =>
+      'There\'s no key to compare yet. Try again when you\'re online.';
+
+  @override
+  String get chatMarkCheckedTitle => 'Mark as checked?';
+
+  @override
+  String get chatMarkCheckedBody =>
+      'Only do this if all 60 digits are the same on both phones.';
+
+  @override
+  String chatNoteBroken(String name) {
+    return 'A message from $name couldn\'t be opened on this phone. Their phone was asked to start over: ask them to send it again.';
+  }
+
+  @override
+  String chatNoteReset(String name) {
+    return '$name\'s phone couldn\'t open a message from you. It works again now: send again anything that didn\'t arrive.';
+  }
+
+  @override
+  String get chatWake => 'Check for messages while closed';
+
+  @override
+  String get chatWakeBody =>
+      'About every 15 minutes, this phone asks the server whether a private message waits for it, with a secret that can\'t read anything. The notification names nobody.';
+
+  @override
+  String get chatPush => 'Instant, with UnifiedPush';
+
+  @override
+  String get chatPushNone =>
+      'Install a UnifiedPush app, such as ntfy, to get private messages at once. Google\'s push service is never used.';
+
+  @override
+  String chatPushUsing(String name) {
+    return 'Using $name. The server sends it an empty push when a message waits.';
+  }
+
+  @override
+  String get chatPushPick => 'Tap to choose your UnifiedPush app.';
+
+  @override
+  String get chatPushOff => 'Don\'t use one';
+
+  @override
+  String get chatFindContacts => 'Find my ZT Contacts';
+
+  @override
+  String get chatFindContactsBody =>
+      'Check which numbers in ZT Contacts belong to people on private chat who let others find them by number. Numbers go to the server hashed. It keeps no list of them, but it could work a number out from its hash. Up to 150 numbers a day.';
+
+  @override
+  String get chatContactsTitle => 'Your contacts on private chat';
+
+  @override
+  String get chatContactsHint => 'People in ZT Contacts you can write to here';
+
+  @override
+  String get chatContactsOff =>
+      'Find my ZT Contacts is off. Turn it on to see which of your contacts you can write to in private chat.';
+
+  @override
+  String get chatContactsTurnOn => 'Turn on';
+
+  @override
+  String get chatContactsNone =>
+      'None of your contacts can be found yet. Their numbers are checked again after a week.';
+
+  @override
+  String chatContactsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more numbers will be checked in the next days.',
+      one: '1 more number will be checked in the next days.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatProblemMediaNotSetUp =>
+      'Pictures and voice notes aren\'t set up on the server yet.';
+
+  @override
+  String get chatProblemMediaFull =>
+      'Your sent pictures and voice notes are full (300 MB). They go after 30 days.';
+
+  @override
+  String get chatPicture => 'Picture';
+
+  @override
+  String get chatVoiceNote => 'Voice note';
+
+  @override
+  String get chatSendPicture => 'Send a picture';
+
+  @override
+  String get chatRecordVoice => 'Record a voice note';
+
+  @override
+  String get chatRecording => 'Recording';
+
+  @override
+  String get chatSendVoice => 'Send voice note';
+
+  @override
+  String get chatCancelVoice => 'Throw away';
+
+  @override
+  String get chatMicNeeded => 'Allow the microphone to record voice notes.';
+
+  @override
+  String get chatMediaGone =>
+      'This file is no longer on the server (files stay 30 days).';
+
+  @override
+  String get chatMediaFailed => 'Couldn\'t open this file. Tap to try again.';
+
+  @override
+  String get chatPlay => 'Play';
+
+  @override
+  String get chatStop => 'Stop';
+
+  @override
+  String get chatPictureUnreadable => 'That file can\'t be read as a picture.';
+
+  @override
+  String get chatNewGroup => 'New group';
+
+  @override
+  String get chatNewGroupHint => 'Several people from your private chats';
+
+  @override
+  String get chatGroupName => 'Group name';
+
+  @override
+  String get chatGroupPick => 'Who is in it';
+
+  @override
+  String get chatGroupNoPeople =>
+      'Start a private chat with someone first: a group is made from people you already chat with.';
+
+  @override
+  String get chatGroupCreate => 'Make group';
+
+  @override
+  String get chatGroupCreateFailed =>
+      'The group couldn\'t be made. Check the connection and try again.';
+
+  @override
+  String get chatGroupInfo => 'Group';
+
+  @override
+  String get chatGroupPeople => 'People';
+
+  @override
+  String get chatGroupAdd => 'Add people';
+
+  @override
+  String get chatGroupRemove => 'Take out of the group';
+
+  @override
+  String get chatGroupLeave => 'Leave group';
+
+  @override
+  String get chatGroupLeaveTitle => 'Leave this group?';
+
+  @override
+  String get chatGroupLeaveBody =>
+      'You won\'t get its messages any more. What was said stays on your phones.';
+
+  @override
+  String get chatGroupRenameTitle => 'Group name';
+
+  @override
+  String get chatGroupMaker => 'Made the group';
+
+  @override
+  String get chatGroupYouLeft => 'You\'re no longer in this group.';
+
+  @override
+  String get chatGroupHowItWorks =>
+      'Each message is encrypted separately for each person in the group. The server doesn\'t know the group exists.';
+
+  @override
+  String chatGroupMade(String who, String name) {
+    return '$who made the group \"$name\"';
+  }
+
+  @override
+  String chatGroupAdded(String who, String people) {
+    return '$who added $people';
+  }
+
+  @override
+  String chatGroupRemoved(String who, String people) {
+    return '$who took out $people';
+  }
+
+  @override
+  String chatGroupLeft(String who) {
+    return '$who left';
+  }
+
+  @override
+  String chatGroupRenamed(String who, String name) {
+    return '$who named the group \"$name\"';
+  }
+
+  @override
+  String get chatGroupChanged => 'The group changed';
+
+  @override
+  String chatFrom(String name, String text) {
+    return '$name: $text';
+  }
+
+  @override
+  String get smsReactHint =>
+      'Sent as a text, which iPhones and most phones show as a reaction.';
+
+  @override
+  String get quickReplies => 'Quick replies';
+
+  @override
+  String get quickRepliesBody =>
+      'Short answers offered under a text\'s notification and next to the box to write.';
+
+  @override
+  String get quickRepliesDefault =>
+      'On my way\nCan\'t talk now, I\'ll call you later\nThanks!\nOK, sounds good\nRunning late, sorry';
+
+  @override
+  String get quickReplyAdd => 'Add';
+
+  @override
+  String get quickReplyNew => 'New quick reply';
+
+  @override
+  String get quickRepliesReset => 'Back to the usual ones';
+
+  @override
+  String get quickRepliesFull =>
+      'There can be 10 quick replies. Remove one to add another.';
+
+  @override
+  String get quickRepliesNone => 'No quick replies.';
+
+  @override
+  String get quickReplyPick => 'Quick reply';
+
+  @override
+  String get quickRepliesEdit => 'Change quick replies';
 }

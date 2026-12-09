@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
+import 'chat_content.dart';
+import 'chat_group.dart';
+import 'chat_media.dart';
 import 'chat_messenger.dart';
 
 /// Where a private message stands.
@@ -16,6 +19,23 @@ enum ChatStatus {
 
   /// It came from the other person.
   received,
+
+  /// It reached one of the other person's phones.
+  delivered,
+
+  /// The other person read it (only when both share read receipts).
+  read;
+
+  /// How far a message of this account's got: a receipt only moves it on.
+  int get reach => switch (this) {
+    ChatStatus.sent => 1,
+    ChatStatus.delivered => 2,
+    ChatStatus.read => 3,
+    _ => 0,
+  };
+
+  /// The other side took it (sent, delivered or read).
+  bool get went => reach > 0;
 }
 
 /// One private message, as the account's items keep it.
@@ -34,10 +54,18 @@ class ChatMessage {
     this.fromDevice,
     this.problem,
     this.keyChanged = false,
+    this.reactions = const <String, String>{},
+    this.edited,
+    this.gone = false,
+    this.from,
   });
 
-  /// The other person's account.
+  /// The other person's account, or the group's conversation key
+  /// (ChatGroup.peerOf).
   final String peer;
+
+  /// In a group, who wrote it (null when this account did).
+  final String? from;
 
   /// The message's own id (`ChatContent.id`).
   final String id;
@@ -67,9 +95,38 @@ class ChatMessage {
   /// It came from an account key other than the one seen first.
   final bool keyChanged;
 
-  bool get known => kind == 'text';
+  /// Who reacted (their account) with what.
+  final Map<String, String> reactions;
 
-  String get itemId => ChatHistory.messageId(peer, id, mine: mine);
+  /// When its writer last changed it, by the writer's clock.
+  final DateTime? edited;
+
+  /// Its writer deleted it for everyone: only a note that it was there.
+  final bool gone;
+
+  bool get known => ChatContent.kinds.contains(kind);
+
+  /// A picture or a voice note: [body] is where its file is, and its key.
+  bool get isMedia =>
+      kind == ChatContent.pictureKind || kind == ChatContent.voiceKind;
+
+  /// The picture or voice note, when this is one.
+  ChatMedia? get media => isMedia ? ChatMedia.decode(body) : null;
+
+  /// Not a message but a line the app wrote into the conversation.
+  bool get isNote =>
+      kind == brokenNote || kind == resetNote || kind == groupNote;
+
+  /// Someone changed the group (body: a ChatGroupNote).
+  static const String groupNote = 'note-group';
+
+  /// A message from them couldn't be opened here.
+  static const String brokenNote = 'note-broken';
+
+  /// Their phone couldn't open a message from this account.
+  static const String resetNote = 'note-reset';
+
+  String get itemId => ChatHistory.messageId(peer, id, mine: mine, from: from);
 
   ChatMessage withStatus(ChatStatus status, {String? problem}) => ChatMessage(
     peer: peer,
@@ -84,6 +141,61 @@ class ChatMessage {
     fromDevice: fromDevice,
     problem: status == ChatStatus.failed ? problem : null,
     keyChanged: keyChanged,
+    reactions: reactions,
+    edited: edited,
+    gone: gone,
+    from: from,
+  );
+
+  /// With [user]'s reaction set to [emoji] (empty takes it away).
+  ChatMessage withReaction(String user, String emoji) => _with(
+    reactions: <String, String>{
+      for (final MapEntry<String, String> e in reactions.entries)
+        if (e.key != user) e.key: e.value,
+      if (emoji.isNotEmpty) user: emoji,
+    },
+  );
+
+  /// Changed by its writer to say [text].
+  ChatMessage withEdit(String text, DateTime when) =>
+      _with(body: text, edited: when);
+
+  /// Deleted for everyone by its writer.
+  ChatMessage withGone() => ChatMessage(
+    peer: peer,
+    id: id,
+    mine: mine,
+    at: at,
+    order: order,
+    status: status,
+    kind: kind,
+    fromDevice: fromDevice,
+    keyChanged: keyChanged,
+    gone: true,
+    from: from,
+  );
+
+  ChatMessage _with({
+    String? body,
+    DateTime? edited,
+    Map<String, String>? reactions,
+  }) => ChatMessage(
+    peer: peer,
+    id: id,
+    mine: mine,
+    at: at,
+    order: order,
+    status: status,
+    kind: kind,
+    body: body ?? this.body,
+    replyTo: replyTo,
+    fromDevice: fromDevice,
+    problem: problem,
+    keyChanged: keyChanged,
+    reactions: reactions ?? this.reactions,
+    edited: edited ?? this.edited,
+    gone: gone,
+    from: from,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -100,6 +212,10 @@ class ChatMessage {
     'device': ?fromDevice,
     'problem': ?problem,
     if (keyChanged) 'keyChanged': true,
+    if (reactions.isNotEmpty) 'reactions': reactions,
+    if (edited != null) 'edited': edited!.millisecondsSinceEpoch,
+    if (gone) 'gone': true,
+    'from': ?from,
   };
 
   static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(
@@ -122,6 +238,9 @@ class ChatMessage {
     final Object? reply = json['reply'];
     final Object? device = json['device'];
     final Object? problem = json['problem'];
+    final Object? reactions = json['reactions'];
+    final Object? edited = json['edited'];
+    final Object? from = json['from'];
     return ChatMessage(
       peer: peer,
       id: id,
@@ -135,6 +254,112 @@ class ChatMessage {
       fromDevice: device is num ? device.toInt() : null,
       problem: problem is String ? problem : null,
       keyChanged: json['keyChanged'] == true,
+      reactions: <String, String>{
+        if (reactions is Map)
+          for (final MapEntry<Object?, Object?> e in reactions.entries)
+            if (e.key is String && e.value is String)
+              e.key! as String: e.value! as String,
+      },
+      edited: edited is num ? _time(edited) : null,
+      gone: json['gone'] == true,
+      from: from is String && !mine ? from : null,
+    );
+  }
+}
+
+/// How private chat behaves for the account (on all its phones).
+@immutable
+class ChatSettings {
+  const ChatSettings({
+    this.readReceipts = true,
+    this.typing = true,
+    this.findContacts = false,
+  });
+
+  /// Tell people when their messages were read, and see when they read
+  /// one's own (only when both have it on).
+  final bool readReceipts;
+
+  /// Show people when one is writing, and see when they are.
+  final bool typing;
+
+  /// Look the numbers in ZT Contacts up (hashed) among people who let
+  /// others find them. Off unless turned on.
+  final bool findContacts;
+
+  ChatSettings copyWith({
+    bool? readReceipts,
+    bool? typing,
+    bool? findContacts,
+  }) => ChatSettings(
+    readReceipts: readReceipts ?? this.readReceipts,
+    typing: typing ?? this.typing,
+    findContacts: findContacts ?? this.findContacts,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.settingsKind,
+    'readReceipts': readReceipts,
+    'typing': typing,
+    if (findContacts) 'findContacts': true,
+  };
+
+  static ChatSettings fromJson(Map<String, Object?>? json) => ChatSettings(
+    readReceipts: json?['readReceipts'] != false,
+    typing: json?['typing'] != false,
+    findContacts: json?['findContacts'] == true,
+  );
+}
+
+/// Which ZT Contacts numbers were looked up, when, and who they found:
+/// one item for the account, so its phones share the day's lookups.
+@immutable
+class ChatContactMatches {
+  const ChatContactMatches({
+    this.found = const <String, String>{},
+    this.checked = const <String, int>{},
+    this.day = '',
+    this.used = 0,
+  });
+
+  /// Number (E.164) to the account it found.
+  final Map<String, String> found;
+
+  /// Number to when it was last looked up (ms since 1970).
+  final Map<String, int> checked;
+
+  /// The day [used] counts for (yyyy-mm-dd, UTC).
+  final String day;
+  final int used;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': ChatHistory.matchesKind,
+    'found': found,
+    'checked': checked,
+    'day': day,
+    'used': used,
+  };
+
+  static ChatContactMatches fromJson(Map<String, Object?>? json) {
+    final Object? found = json?['found'];
+    final Object? checked = json?['checked'];
+    final Object? day = json?['day'];
+    final Object? used = json?['used'];
+    return ChatContactMatches(
+      found: <String, String>{
+        if (found is Map)
+          for (final MapEntry<Object?, Object?> e in found.entries)
+            if (e.key is String && e.value is String)
+              e.key! as String: e.value! as String,
+      },
+      checked: <String, int>{
+        if (checked is Map)
+          for (final MapEntry<Object?, Object?> e in checked.entries)
+            if (e.key is String && e.value is num)
+              e.key! as String: (e.value! as num).toInt(),
+      },
+      day: day is String ? day : '',
+      used: used is num ? used.toInt() : 0,
     );
   }
 }
@@ -222,10 +447,18 @@ class ChatConversation {
     required this.newest,
     required this.unread,
     this.name,
+    this.group,
+    this.names = const <String, String>{},
   });
 
   final String peer;
   final String? name;
+
+  /// The group, when it is one.
+  final ChatGroup? group;
+
+  /// In a group: what its people are called here.
+  final Map<String, String> names;
   final ChatMessage newest;
 
   /// Messages from them after the last one read.
@@ -252,9 +485,23 @@ class ChatHistory {
 
   static const String messageKind = 'chat-message';
   static const String peerKind = 'chat-peer';
+  static const String settingsKind = 'chat-settings';
+  static const String settingsId = 'chat-settings';
+  static const String uploadsKind = 'chat-media-uploads';
+  static const String uploadsId = 'chat-media-uploads';
+  static const String matchesKind = 'chat-contact-matches';
+  static const String matchesId = 'chat-contact-matches';
 
-  static String messageId(String peer, String id, {required bool mine}) =>
-      'chat-m-$peer-${mine ? 'o' : 'i'}-$id';
+  /// In a group, a message from someone else is named by its writer too,
+  /// so nobody can write over another's.
+  static String messageId(
+    String peer,
+    String id, {
+    required bool mine,
+    String? from,
+  }) => mine || from == null
+      ? 'chat-m-$peer-${mine ? 'o' : 'i'}-$id'
+      : 'chat-m-$peer-i-$from-$id';
 
   static String peerId(String peer) => 'chat-p-$peer';
 
@@ -264,19 +511,57 @@ class ChatHistory {
     return item.json;
   }
 
+  /// Any item of private chat by its id, null when it isn't there.
+  Future<Map<String, Object?>?> item(String itemId) => _json(itemId);
+
   /// Keeps [message] unless it is there already. False when it was.
+  /// A message deleted here ("Delete for me") stays deleted: one the relay
+  /// brings again doesn't come back.
   Future<bool> add(ChatMessage message) async {
-    if (await _json(message.itemId) != null) return false;
+    if (await store.get(message.itemId) != null) return false;
     await engine.save(message.itemId, message.toJson());
     return true;
   }
 
-  Future<ChatMessage?> message(String peer, String id, {required bool mine}) =>
-      _json(messageId(peer, id, mine: mine)).then(ChatMessage.fromJson);
+  Future<ChatMessage?> message(
+    String peer,
+    String id, {
+    required bool mine,
+    String? from,
+  }) => _json(
+    messageId(peer, id, mine: mine, from: from),
+  ).then(ChatMessage.fromJson);
+
+  Future<ChatGroup?> group(String id) =>
+      _json(ChatGroup.itemId(id)).then(ChatGroup.fromJson);
+
+  Future<void> saveGroup(ChatGroup group) =>
+      engine.save(ChatGroup.itemId(group.id), group.toJson());
 
   /// Writes [message] over what is there.
   Future<void> put(ChatMessage message) =>
       engine.save(message.itemId, message.toJson());
+
+  /// Takes [message] away on this account's phones only.
+  Future<void> remove(ChatMessage message) => engine.delete(message.itemId);
+
+  Future<ChatSettings> settings() async =>
+      ChatSettings.fromJson(await _json(settingsId));
+
+  Future<void> saveSettings(ChatSettings settings) =>
+      engine.save(settingsId, settings.toJson());
+
+  Future<ChatMediaUploads> uploads() async =>
+      ChatMediaUploads.fromJson(await _json(uploadsId));
+
+  Future<void> saveUploads(ChatMediaUploads uploads) =>
+      engine.save(uploadsId, uploads.toJson(uploadsKind));
+
+  Future<ChatContactMatches> matches() async =>
+      ChatContactMatches.fromJson(await _json(matchesId));
+
+  Future<void> saveMatches(ChatContactMatches matches) =>
+      engine.save(matchesId, matches.toJson());
 
   Future<List<ChatMessage>> _all() async => <ChatMessage>[
     for (final LocalItem item in await store.all())
@@ -313,15 +598,23 @@ class ChatHistory {
       e.value.sort(_byOrder);
       final ChatPeer? p = await peer(e.key);
       final DateTime? read = p?.read;
+      final String? groupId = ChatGroup.idOf(e.key);
+      final ChatGroup? group = groupId == null
+          ? null
+          : await this.group(groupId);
       out.add(
         ChatConversation(
           peer: e.key,
-          name: p?.name,
+          name: group == null ? p?.name : group.name,
+          group: group,
+          names: group == null ? const <String, String>{} : await names(group),
           newest: e.value.last,
           unread: e.value
               .where(
                 (ChatMessage m) =>
-                    !m.mine && (read == null || m.order.isAfter(read)),
+                    !m.mine &&
+                    !m.isNote &&
+                    (read == null || m.order.isAfter(read)),
               )
               .length,
         ),
@@ -330,6 +623,17 @@ class ChatHistory {
     return out..sort(
       (ChatConversation a, ChatConversation b) => _byOrder(b.newest, a.newest),
     );
+  }
+
+  /// What [group]'s people are called here: the name this account gave
+  /// them, or else the one the group passed on.
+  Future<Map<String, String>> names(ChatGroup group) async {
+    final Map<String, String> out = <String, String>{...group.names};
+    for (final String user in group.members) {
+      final String? name = (await peer(user))?.name;
+      if (name != null && name.isNotEmpty) out[user] = name;
+    }
+    return out;
   }
 
   Future<ChatPeer?> peer(String userId) =>
