@@ -670,7 +670,7 @@ abstract class AppL10n {
   /// No description provided for @attachPicture.
   ///
   /// In en, this message translates to:
-  /// **'Attach a picture'**
+  /// **'Attach a picture, video or file'**
   String get attachPicture;
 
   /// No description provided for @removePicture.
@@ -684,6 +684,60 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'This file can\'t be read as a picture.'**
   String get pictureUnreadable;
+
+  /// No description provided for @attachVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get attachVideo;
+
+  /// No description provided for @attachVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Made smaller on your phone so it fits a picture message. Only short clips fit.'**
+  String get attachVideoHint;
+
+  /// No description provided for @attachFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get attachFile;
+
+  /// No description provided for @attachFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only small files fit a picture message.'**
+  String get attachFileHint;
+
+  /// No description provided for @fileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be read.'**
+  String get fileUnreadable;
+
+  /// No description provided for @fileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big for a picture message. At most {size} fits.'**
+  String fileTooBig(String size);
+
+  /// No description provided for @videoTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This video couldn\'t be made small enough. At most {size} fits.'**
+  String videoTooBig(String size);
+
+  /// No description provided for @videoTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is too long for a picture message. About {seconds} seconds fit.'**
+  String videoTooLong(int seconds);
+
+  /// No description provided for @makingVideoSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the video smaller…'**
+  String get makingVideoSmaller;
 
   /// No description provided for @pictureNeedsDefault.
   ///

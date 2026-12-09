@@ -152,7 +152,7 @@ void main() {
       preview: onePixelPng,
       bytes: 120000,
     );
-    await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('attached-picture')),

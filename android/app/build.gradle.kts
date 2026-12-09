@@ -88,6 +88,7 @@ flutter {
 // change without notice, so the version is exact, and a newer one is taken
 // on purpose: the tests in src/test run the chat keys through it.
 val libsignalVersion = "0.108.7"
+val media3Version = "1.8.0"
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
@@ -96,6 +97,11 @@ dependencies {
     implementation("org.unifiedpush.android:connector:2.5.0")
     implementation("org.signal:libsignal-android:$libsignalVersion")
     implementation("org.signal:libsignal-client:$libsignalVersion")
+    // Makes a video small enough to send (VideoShrink), with the phone's
+    // own encoder.
+    implementation("androidx.media3:media3-transformer:$media3Version")
+    implementation("androidx.media3:media3-effect:$media3Version")
+    implementation("androidx.media3:media3-common:$media3Version")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
 }

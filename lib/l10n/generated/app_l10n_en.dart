@@ -343,13 +343,47 @@ class AppL10nEn extends AppL10n {
   String get notDownloaded => 'A picture message is waiting to be downloaded.';
 
   @override
-  String get attachPicture => 'Attach a picture';
+  String get attachPicture => 'Attach a picture, video or file';
 
   @override
   String get removePicture => 'Remove the picture';
 
   @override
   String get pictureUnreadable => 'This file can\'t be read as a picture.';
+
+  @override
+  String get attachVideo => 'Video';
+
+  @override
+  String get attachVideoHint =>
+      'Made smaller on your phone so it fits a picture message. Only short clips fit.';
+
+  @override
+  String get attachFile => 'File';
+
+  @override
+  String get attachFileHint => 'Only small files fit a picture message.';
+
+  @override
+  String get fileUnreadable => 'This file can\'t be read.';
+
+  @override
+  String fileTooBig(String size) {
+    return 'This file is too big for a picture message. At most $size fits.';
+  }
+
+  @override
+  String videoTooBig(String size) {
+    return 'This video couldn\'t be made small enough. At most $size fits.';
+  }
+
+  @override
+  String videoTooLong(int seconds) {
+    return 'This video is too long for a picture message. About $seconds seconds fit.';
+  }
+
+  @override
+  String get makingVideoSmaller => 'Making the video smaller…';
 
   @override
   String get pictureNeedsDefault =>

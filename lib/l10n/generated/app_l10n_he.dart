@@ -337,13 +337,47 @@ class AppL10nHe extends AppL10n {
   String get notDownloaded => 'הודעת תמונה ממתינה להורדה.';
 
   @override
-  String get attachPicture => 'צירוף תמונה';
+  String get attachPicture => 'צירוף תמונה, סרטון או קובץ';
 
   @override
   String get removePicture => 'הסרת התמונה';
 
   @override
   String get pictureUnreadable => 'אי אפשר לקרוא את הקובץ הזה כתמונה.';
+
+  @override
+  String get attachVideo => 'סרטון';
+
+  @override
+  String get attachVideoHint =>
+      'מוקטן בטלפון כדי שייכנס להודעת תמונה. רק קטעים קצרים נכנסים.';
+
+  @override
+  String get attachFile => 'קובץ';
+
+  @override
+  String get attachFileHint => 'רק קבצים קטנים נכנסים להודעת תמונה.';
+
+  @override
+  String get fileUnreadable => 'אי אפשר לקרוא את הקובץ הזה.';
+
+  @override
+  String fileTooBig(String size) {
+    return 'הקובץ גדול מדי להודעת תמונה. נכנס לכל היותר $size.';
+  }
+
+  @override
+  String videoTooBig(String size) {
+    return 'לא ניתן היה להקטין את הסרטון מספיק. נכנס לכל היותר $size.';
+  }
+
+  @override
+  String videoTooLong(int seconds) {
+    return 'הסרטון ארוך מדי להודעת תמונה. נכנסות בערך $seconds שניות.';
+  }
+
+  @override
+  String get makingVideoSmaller => 'מקטין את הסרטון…';
 
   @override
   String get pictureNeedsDefault =>

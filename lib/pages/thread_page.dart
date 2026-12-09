@@ -83,6 +83,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
 
   /// The picture attached to the message being written.
   PickedPicture? _picture;
+
+  /// A picked video may be getting smaller right now.
+  bool _shrinking = false;
   bool _picking = false;
 
   /// A voice message is recording (sent as a picture message when done).
@@ -302,8 +305,8 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       ..showSnackBar(SnackBar(content: Text(words)));
   }
 
-  /// Lets the user pick a picture to send with the next message. It takes
-  /// the place of one picked before.
+  /// Lets the user pick a picture, a video or another file to send with
+  /// the next message. It takes the place of one picked before.
   Future<void> _attach() async {
     if (_picking || _sending) return;
     // Only the default Messages app can save a picture message.
@@ -312,12 +315,56 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       return;
     }
     if (!mounted) return;
+    final _AttachKind? kind = await showModalBottomSheet<_AttachKind>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              key: const ValueKey<String>('attach-kind-picture'),
+              leading: const Icon(Icons.image_outlined),
+              title: Text(context.l10n.picture),
+              onTap: () => Navigator.pop(context, _AttachKind.picture),
+            ),
+            ListTile(
+              key: const ValueKey<String>('attach-kind-video'),
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(context.l10n.attachVideo),
+              subtitle: Text(context.l10n.attachVideoHint),
+              onTap: () => Navigator.pop(context, _AttachKind.video),
+            ),
+            ListTile(
+              key: const ValueKey<String>('attach-kind-file'),
+              leading: const Icon(Icons.attach_file),
+              title: Text(context.l10n.attachFile),
+              subtitle: Text(context.l10n.attachFileHint),
+              onTap: () => Navigator.pop(context, _AttachKind.file),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted || _picking || _sending) return;
     final Sim? sim = _simToUse(ref.read(simsProvider).value ?? const <Sim>[]);
-    setState(() => _picking = true);
+    setState(() {
+      _picking = true;
+      // Making a video smaller takes a while: say so.
+      _shrinking = kind == _AttachKind.video;
+    });
     PickedPicture? picked;
     bool unreadable = false;
+    FileTooBig? tooBig;
     try {
-      picked = await _platform.pickPicture(sim: sim?.id);
+      picked = kind == _AttachKind.picture
+          ? await _platform.pickPicture(sim: sim?.id)
+          : await _platform.pickFile(
+              sim: sim?.id,
+              video: kind == _AttachKind.video,
+            );
+    } on FileTooBig catch (e) {
+      tooBig = e;
     } on UnreadablePicture {
       unreadable = true;
     } on Object {
@@ -330,12 +377,29 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final PickedPicture? before = _picture;
     setState(() {
       _picking = false;
+      _shrinking = false;
       if (picked != null) _picture = picked;
     });
     if (picked != null && before != null) {
       _platform.discardPicture(before).ignore();
     }
-    if (unreadable) _say(context.l10n.pictureUnreadable);
+    if (tooBig != null) {
+      final String most = fileSize(tooBig.limit);
+      final int? seconds = tooBig.seconds;
+      _say(
+        seconds != null
+            ? context.l10n.videoTooLong(seconds)
+            : kind == _AttachKind.video
+            ? context.l10n.videoTooBig(most)
+            : context.l10n.fileTooBig(most),
+      );
+    } else if (unreadable) {
+      _say(
+        kind == _AttachKind.picture
+            ? context.l10n.pictureUnreadable
+            : context.l10n.fileUnreadable,
+      );
+    }
   }
 
   void _removePicture() {
@@ -1046,6 +1110,22 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
                 ),
               ),
             ),
+          if (_shrinking)
+            Padding(
+              key: const ValueKey<String>('making-video-smaller'),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+              child: Row(
+                children: <Widget>[
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(context.l10n.makingVideoSmaller)),
+                ],
+              ),
+            ),
           if (_canSend && _recording)
             ChatVoiceRecorder(
               onCancel: () => _stopRecording(send: false),
@@ -1163,10 +1243,12 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
               onDownload: m.notDownloaded && !m.downloading
                   ? () => _download(m)
                   : null,
-              // A picture message can't be sent again from here yet.
-              onRetry: m.box == SmsBox.failed && !m.mms
+              onRetry: m.box == SmsBox.failed
                   ? () async {
-                      await _platform.resend(m.id);
+                      final String couldnt = context.l10n.couldntSendPicture;
+                      final bool again = await _platform.resend(m.id);
+                      if (!mounted) return;
+                      if (!again && m.mms) _say(couldnt);
                       await _load();
                     }
                   : null,
@@ -1643,27 +1725,30 @@ class MessageComposer extends StatelessWidget {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: <Widget>[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.memory(
-                            attached.preview,
-                            key: const ValueKey<String>('attached-picture'),
-                            width: 96,
-                            height: 96,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            semanticLabel: context.l10n.picture,
-                            errorBuilder: (_, _, _) => Container(
+                        if (attached.showsAsPicture)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(
+                              attached.preview,
+                              key: const ValueKey<String>('attached-picture'),
                               width: 96,
                               height: 96,
-                              color: scheme.surfaceContainerHigh,
-                              child: Icon(
-                                Icons.image_outlined,
-                                color: scheme.onSurfaceVariant,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              semanticLabel: context.l10n.picture,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 96,
+                                height: 96,
+                                color: scheme.surfaceContainerHigh,
+                                child: Icon(
+                                  Icons.image_outlined,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          )
+                        else
+                          _AttachedFile(file: attached),
                         PositionedDirectional(
                           top: -8,
                           end: -8,
@@ -1695,7 +1780,7 @@ class MessageComposer extends StatelessWidget {
             key: const ValueKey<String>('attach-picture'),
             tooltip: context.l10n.attachPicture,
             onPressed: sending ? null : onAttach,
-            icon: const Icon(Icons.image_outlined),
+            icon: const Icon(Icons.add_circle_outline),
           )
         else
           const SizedBox(width: 8),
@@ -1871,6 +1956,93 @@ class _Note extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the attach button offers.
+enum _AttachKind { picture, video, file }
+
+/// A size for people: "240 KB", "1.2 MB".
+String fileSize(int bytes) {
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} KB';
+  final double mb = bytes / (1024 * 1024);
+  return '${mb.toStringAsFixed(mb >= 10 ? 0 : 1)} MB';
+}
+
+/// A video or another file that goes out with the next message, shown
+/// above the box: its first picture when it is a video, its name and how
+/// much it weighs.
+class _AttachedFile extends StatelessWidget {
+  const _AttachedFile({required this.file});
+
+  final PickedPicture file;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('attached-file'),
+      constraints: const BoxConstraints(maxWidth: 260),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 16, 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (file.preview.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                file.preview,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.videocam_outlined),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                file.isVideo
+                    ? Icons.videocam_outlined
+                    : Icons.insert_drive_file_outlined,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                ),
+                Text(
+                  fileSize(file.bytes),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

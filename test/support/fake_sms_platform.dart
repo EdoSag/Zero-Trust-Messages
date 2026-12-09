@@ -1,3 +1,4 @@
+import 'package:flutter_test/flutter_test.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -58,6 +59,7 @@ class FakeSmsPlatform extends SmsPlatform {
 
   final List<(String, String)> sent = <(String, String)>[];
   final List<int> resent = <int>[];
+  bool resendWorks = true;
 
   /// Every read of a conversation's texts: (offset, limit).
   final List<(int, int)> reads = <(int, int)>[];
@@ -456,6 +458,18 @@ class FakeSmsPlatform extends SmsPlatform {
     pickedFor.add(sim);
     if (pictureUnreadable) throw const UnreadablePicture();
     return nextPicture;
+  }
+
+  /// What [pickFile] gives back, or throws when it is an exception.
+  Object? nextFile;
+  final List<bool> fileRequests = <bool>[];
+
+  @override
+  Future<PickedPicture?> pickFile({int? sim, bool video = false}) async {
+    fileRequests.add(video);
+    final Object? next = nextFile;
+    if (next is Exception) throw next;
+    return next as PickedPicture?;
   }
 
   @override
@@ -1057,7 +1071,7 @@ class FakeSmsPlatform extends SmsPlatform {
   @override
   Future<bool> resend(int messageId) async {
     resent.add(messageId);
-    return true;
+    return resendWorks;
   }
 
   @override
@@ -1222,3 +1236,15 @@ Widget inApp(
     home: child,
   ),
 );
+
+/// Presses the attach button and picks "Picture" on the sheet it opens.
+Future<void> pickPictureKind(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('attach-picture')));
+  await tester.pumpAndSettle();
+  final Finder kind = find.byKey(
+    const ValueKey<String>('attach-kind-picture'),
+  );
+  if (kind.evaluate().isEmpty) return;
+  await tester.tap(kind);
+  await tester.pump();
+}

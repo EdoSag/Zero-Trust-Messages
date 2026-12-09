@@ -264,7 +264,7 @@ void main() {
       preview: onePixelPng,
       bytes: 1200,
     );
-    await tester.tap(_key('attach-picture'));
+    await pickPictureKind(tester);
     await tester.pumpAndSettle();
     await tester.enterText(_key('message-box'), 'Look');
     await tester.tap(_key('schedule-send'));
