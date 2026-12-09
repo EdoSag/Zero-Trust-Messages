@@ -28,7 +28,9 @@ import java.nio.charset.CodingErrorAction
  * same id, and [isMms] tells the two apart again.
  */
 object MmsStore {
-    private val PARTS: Uri = Uri.parse("content://mms/part")
+    // Made on first use, so the parts of this file that need no Android
+    // (isWords) run in plain JVM tests.
+    private val PARTS: Uri by lazy { Uri.parse("content://mms/part") }
 
     // What kind of message a row is (the `m_type` column).
     private const val TYPE_SENT_BY_ME = 128
