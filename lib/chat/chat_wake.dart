@@ -96,6 +96,9 @@ class ChatWake {
 
   final Ref ref;
 
+  /// The server was given this phone's row since the app started.
+  bool _confirmed = false;
+
   SmsPlatform get _phone => ref.read(smsPlatformProvider);
   ChatWakeServer get _server => ref.read(chatWakeServerProvider);
 
@@ -136,10 +139,13 @@ class ChatWake {
       await _server.set(device, hashOf(fresh), push);
       await _phone.wakeStart(url: config.url, key: config.key, secret: fresh);
       await _phone.wakeUploaded(push);
-    } else if (s['uploaded'] != push) {
+    } else if (s['uploaded'] != push || !_confirmed) {
+      // Also once each time the app starts: the server drops the row
+      // with a phone it hadn't seen for long, and the phone can't tell.
       await _server.set(device, hashOf(secret), push);
       await _phone.wakeUploaded(push);
     }
+    _confirmed = true;
     await _phone.wakeSeen();
   }
 

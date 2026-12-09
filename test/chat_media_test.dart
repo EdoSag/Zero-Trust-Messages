@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -252,6 +253,54 @@ void main() {
         await alice.service.edit(m, 'words'),
         ChatChangeOutcome.notAllowed,
       );
+    });
+
+    test('a picture taken back is gone for both, and its file leaves the '
+        'server', () async {
+      final (FakeChatServer server, ChatPhone alice, ChatPhone bob) =
+          await _two();
+      await alice.service.sendMedia(
+        _bob,
+        _picture,
+        kind: ChatContent.pictureKind,
+        mime: 'image/jpeg',
+      );
+      await bob.fetch();
+      expect(server.media, hasLength(1));
+      final ChatMessage m = await _only(alice, _bob);
+      expect(alice.service.canChange(m), isTrue);
+      expect(
+        await alice.service.deleteForEveryone(m),
+        ChatChangeOutcome.done,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(server.media, isEmpty);
+      expect((await _only(alice, _bob)).gone, isTrue);
+      await bob.fetch();
+      expect((await _only(bob, _alice)).gone, isTrue);
+    });
+
+    test('a picture deleted while it goes up stays deleted when the upload '
+        'fails', () async {
+      final (FakeChatServer server, ChatPhone alice, _) = await _two();
+      server.mediaHold = Completer<void>();
+      final Future<ChatSendOutcome> sending = alice.service.sendMedia(
+        _bob,
+        _picture,
+        kind: ChatContent.pictureKind,
+        mime: 'image/jpeg',
+      );
+      List<ChatMessage> kept = <ChatMessage>[];
+      for (int i = 0; i < 200 && kept.isEmpty; i++) {
+        await Future<void>.delayed(Duration.zero);
+        kept = await alice.history.messages(_bob);
+      }
+      expect(kept.single.status, ChatStatus.sending);
+      await alice.service.deleteForMe(kept.single);
+      server.mediaFailing = ChatMediaProblem.failed;
+      server.mediaHold!.complete();
+      expect(await sending, ChatSendOutcome.failed);
+      expect(await alice.history.messages(_bob), isEmpty);
     });
   });
 

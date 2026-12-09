@@ -120,6 +120,32 @@ void main() {
     expect(phone.seen, 2);
   });
 
+  test('after the app starts again, the server gets the row once more (it '
+      'may have dropped it with a phone unseen for long)', () async {
+    await wake().sync(5);
+    final String secret = phone.secret!;
+    server.rows.clear();
+
+    final ProviderContainer again = ProviderContainer(
+      overrides: <Override>[
+        smsPlatformProvider.overrideWithValue(phone),
+        chatWakeServerProvider.overrideWithValue(server),
+        chatWakeConfigProvider.overrideWithValue((
+          url: 'https://db.example',
+          key: 'public-key',
+        )),
+      ],
+    );
+    addTearDown(again.dispose);
+    await again.read(chatWakeProvider).sync(5);
+    expect(server.rows[5], (ChatWake.hashOf(secret), null));
+    expect(phone.secret, secret);
+
+    server.rows.clear();
+    await again.read(chatWakeProvider).sync(5);
+    expect(server.rows, isEmpty);
+  });
+
   test('a UnifiedPush address goes to the server, and away again', () async {
     phone.distributors = <String>['io.heckel.ntfy'];
     await wake().sync(5);
