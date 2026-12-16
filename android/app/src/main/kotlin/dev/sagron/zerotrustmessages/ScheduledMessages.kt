@@ -7,8 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -22,7 +20,12 @@ import java.util.UUID
  * ([LocalSealer]). It never leaves the phone before its time.
  *
  * An alarm sends it, in Android code, so it goes out while ZT Messages
- * is locked or closed, and alarms are set again after a restart.
+ * is locked or closed. The alarm is the core's (`ZtAlarms`, set from
+ * Dart with the message's id): it comes to [ScheduledSendReceiver] with
+ * [ACTION_DUE], and the core sets it again after a restart, an update or
+ * "Alarms & reminders" being allowed, and when the app opens. Versions
+ * before it set their own alarm here; one of those still works the same
+ * way until the app moves it to the core ([dropOldAlarm]).
  */
 object ScheduledMessages {
     private const val FILE = "zt_messages_scheduled"
@@ -31,6 +34,9 @@ object ScheduledMessages {
     const val ACTION_ANSWER = "dev.sagron.zerotrustmessages.SCHEDULED_ANSWER"
     const val EXTRA_ID = "id"
     const val EXTRA_PARTS = "parts"
+
+    /** The message's id on the core's alarm (`ZtAlarms.EXTRA_PAYLOAD`). */
+    const val EXTRA_ALARM_PAYLOAD = "bz.zerotrust.extra.ALARM_PAYLOAD"
 
     /** Waiting for its time. */
     const val WAITING = "waiting"
@@ -125,7 +131,6 @@ object ScheduledMessages {
         if (to.isEmpty() || body.isBlank()) return null
         val entry = Entry(UUID.randomUUID().toString(), to, body, at, sim, WAITING)
         synchronized(lock) { write(context, entry) }
-        setAlarm(context, entry.id, at)
         onChange?.invoke()
         return entry.id
     }
@@ -136,7 +141,8 @@ object ScheduledMessages {
             val entry = read(context, id) ?: return false
             write(context, entry.with(at = at, state = WAITING))
         }
-        setAlarm(context, id, at)
+        // Its alarm is set again from Dart, on the core.
+        dropOldAlarm(context, id)
         onChange?.invoke()
         return true
     }
@@ -207,7 +213,7 @@ object ScheduledMessages {
     private fun take(context: Context, id: String): Entry? {
         val entry = read(context, id)
         prefs(context).edit().remove(id).commit()
-        alarms(context).cancel(alarmIntent(context, id))
+        dropOldAlarm(context, id)
         return entry
     }
 
@@ -311,66 +317,20 @@ object ScheduledMessages {
     }
 
     /**
-     * After a restart Android has forgotten every alarm; after "Alarms &
-     * reminders" is allowed, the waiting ones can be made exact. When
-     * that access is taken away, Android stops the app and drops its
-     * exact alarms without a word, so the alarms are also set again each
-     * time the app opens. A message whose time passed meanwhile is looked
-     * at right away.
+     * Cancels the alarm an older version of the app set for [id] itself,
+     * once the core has one for it. Nothing happens when there is none.
      */
-    fun rearmAll(context: Context) {
-        val waiting = synchronized(lock) {
-            prefs(context).all.mapNotNull { (id, value) -> parse(id, value) }
-                .filter { it.state == WAITING }
-        }
-        for (entry in waiting) setAlarm(context, entry.id, entry.at)
-    }
-
-    /**
-     * Whether messages can go out on the minute. Android 12 and later
-     * need the "Alarms & reminders" special access for that, off by
-     * default on Android 14 and later; without it a message can be a few
-     * minutes late.
-     */
-    fun canBeExact(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms(context).canScheduleExactAlarms()
-
-    /** Android's "Alarms & reminders" page for ZT Messages. False if there is none. */
-    fun openExactSettings(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        return try {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    Uri.parse("package:${context.packageName}")
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun setAlarm(context: Context, id: String, at: Long) {
-        val whenMs = maxOf(at, System.currentTimeMillis() + 1000)
+    fun dropOldAlarm(context: Context, id: String) {
+        if (id.isEmpty()) return
         val intent = alarmIntent(context, id)
-        if (canBeExact(context)) {
-            try {
-                alarms(context).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenMs, intent)
-                return
-            } catch (_: SecurityException) {
-                // The access was taken away just now: the alarm below.
-            }
-        }
-        // Not exact, but allowed while the phone sleeps: on time to a few
-        // minutes, without the special access.
-        alarms(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, whenMs, intent)
+        alarms(context).cancel(intent)
+        intent.cancel()
     }
 
     /**
-     * Each message's alarm is its own: the request code is a short hash
-     * that two ids can share, so the id is in the intent's data as well,
-     * which Android compares.
+     * The alarm older versions set for a message, to cancel it: the same
+     * request code (a short hash that two ids can share) and the id in the
+     * intent's data, which Android compares.
      */
     private fun alarmIntent(context: Context, id: String): PendingIntent = PendingIntent.getBroadcast(
         context, id.hashCode() and 0xffff,
@@ -386,14 +346,19 @@ object ScheduledMessages {
 
 /**
  * A scheduled message is due, Android says what became of one, or the
- * phone restarted. Not exported: the alarm and the answer come from ZT
- * Messages' own intents only, the rest from Android itself.
+ * phone restarted. Not exported: the alarm (the core's, or one an older
+ * version set) and the answer come from ZT Messages' own intents only,
+ * the restart from Android itself.
  */
 class ScheduledSendReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         val action = intent.action
-        val id = intent.getStringExtra(ScheduledMessages.EXTRA_ID)
+        // The core's alarm carries the id as its payload; an alarm set by
+        // an older version, as its own extra.
+        val id = intent.getStringExtra(ScheduledMessages.EXTRA_ALARM_PAYLOAD)
+            ?.takeIf { it.isNotEmpty() }
+            ?: intent.getStringExtra(ScheduledMessages.EXTRA_ID)
         val sent = resultCode == Activity.RESULT_OK
         val parts = intent.getIntExtra(ScheduledMessages.EXTRA_PARTS, 1)
         val pending = goAsync()
@@ -403,13 +368,9 @@ class ScheduledSendReceiver : BroadcastReceiver() {
                     ScheduledMessages.ACTION_DUE -> if (id != null) ScheduledMessages.due(app, id)
                     ScheduledMessages.ACTION_ANSWER ->
                         if (id != null) ScheduledMessages.answered(app, id, sent, parts)
-                    // After a restart, an update, or "Alarms & reminders"
-                    // being allowed (waiting messages become exact).
-                    Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
-                        if (action == Intent.ACTION_BOOT_COMPLETED) ScheduledMessages.forgetSending(app)
-                        ScheduledMessages.rearmAll(app)
-                    }
+                    // After a restart no answer comes for texts handed
+                    // over before it. (The core sets the alarms again.)
+                    Intent.ACTION_BOOT_COMPLETED -> ScheduledMessages.forgetSending(app)
                 }
             } finally {
                 pending.finish()

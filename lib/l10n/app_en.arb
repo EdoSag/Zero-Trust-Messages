@@ -797,5 +797,10 @@
   "quickRepliesFull": "There can be 10 quick replies. Remove one to add another.",
   "quickRepliesNone": "No quick replies.",
   "quickReplyPick": "Quick reply",
-  "quickRepliesEdit": "Change quick replies"
+  "quickRepliesEdit": "Change quick replies",
+  "settingsTexts": "Texts",
+  "settingsSpam": "Spam and sorting",
+  "settingsChat": "Private chat and the web",
+  "summaryDefaultApp": "Default app for texts",
+  "summaryNotDefaultApp": "Not the default app for texts"
 }

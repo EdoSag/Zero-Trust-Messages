@@ -1913,4 +1913,19 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get quickRepliesEdit => 'Change quick replies';
+
+  @override
+  String get settingsTexts => 'Texts';
+
+  @override
+  String get settingsSpam => 'Spam and sorting';
+
+  @override
+  String get settingsChat => 'Private chat and the web';
+
+  @override
+  String get summaryDefaultApp => 'Default app for texts';
+
+  @override
+  String get summaryNotDefaultApp => 'Not the default app for texts';
 }

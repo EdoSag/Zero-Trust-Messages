@@ -74,16 +74,9 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         take(intent)
-        // Android drops the alarms of scheduled messages without a word
-        // when "Alarms & reminders" is taken away from the app.
-        val app = applicationContext
-        Thread {
-            try {
-                ScheduledMessages.rearmAll(app)
-            } catch (_: Exception) {
-                // Tried again the next time the app opens.
-            }
-        }.start()
+        // The alarms of scheduled messages are the core's (ZtAlarms): it
+        // sets them again when the app opens, as Android drops them without
+        // a word when "Alarms & reminders" is taken away from the app.
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -516,6 +509,14 @@ class MainActivity : FlutterFragmentActivity() {
                         val id = call.argument<String>("id") ?: ""
                         offMain(result) { ScheduledMessages.sendNow(applicationContext, id) }
                     }
+                    // The core has the message's alarm now (see ScheduledMessages).
+                    "dropOldAlarm" -> {
+                        val id = call.argument<String>("id") ?: ""
+                        offMain(result) {
+                            ScheduledMessages.dropOldAlarm(applicationContext, id)
+                            true
+                        }
+                    }
                     "backupThreads" -> offMain(result) { TextBackup.threads(applicationContext) }
                     "backupIds" -> {
                         val threadId = (call.argument<Number>("threadId") ?: -1).toLong()
@@ -634,9 +635,6 @@ class MainActivity : FlutterFragmentActivity() {
                         if (on) MessageNotifications.cancelPrivate(this)
                         result.success(null)
                     }
-                    "canScheduleExactly" -> result.success(ScheduledMessages.canBeExact(this))
-                    "openExactAlarmSettings" ->
-                        result.success(ScheduledMessages.openExactSettings(this))
                     "openAttachment" -> {
                         val part = (call.argument<Number>("part") ?: 0).toLong()
                         val name = call.argument<String>("name") ?: ""

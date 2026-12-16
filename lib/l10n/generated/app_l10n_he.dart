@@ -1887,4 +1887,19 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get quickRepliesEdit => 'עריכת התשובות המהירות';
+
+  @override
+  String get settingsTexts => 'הודעות';
+
+  @override
+  String get settingsSpam => 'ספאם ומיון';
+
+  @override
+  String get settingsChat => 'צ\'אט פרטי וגרסת הדפדפן';
+
+  @override
+  String get summaryDefaultApp => 'אפליקציית ברירת המחדל להודעות';
+
+  @override
+  String get summaryNotDefaultApp => 'לא אפליקציית ברירת המחדל להודעות';
 }

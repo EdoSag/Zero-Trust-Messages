@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/web_link/web_link_host.dart';
-import 'package:zerotrust_messages/app/email_links.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_find_pages.dart';
@@ -45,6 +44,9 @@ class _AppGateState extends ConsumerState<AppGate> {
   void initState() {
     super.initState();
     _platform.listen();
+    // Scheduled messages go out on the core's alarms (ZtAlarms): this sets
+    // every waiting one, including those an older version set itself.
+    _platform.armScheduled().ignore();
     // Already unlocked when this screen starts (it is told about every
     // later unlock in build): the backup catches up now.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -73,10 +75,10 @@ class _AppGateState extends ConsumerState<AppGate> {
   /// account key. Without an account there is none to read.
   Future<void> _beforeOpen(UnlockResult result) async {
     if (result.local) {
-      ref.read(contactsKeyProvider.notifier).clear();
+      ref.read(siblingKeysProvider.notifier).clear();
       return;
     }
-    await ref.read(contactsKeyProvider.notifier).deriveFrom(result.dek);
+    await ref.read(siblingKeysProvider.notifier).deriveFrom(result.dek);
   }
 
   @override
@@ -104,12 +106,12 @@ class _AppGateState extends ConsumerState<AppGate> {
     // The web companion, when it is on, listens while unlocked.
     ref.listen(webLinkHostProvider, (_, _) {});
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('messages'),
       beforeOpen: _beforeOpen,
       // The names kept for locked notifications go with the account.
       onSignedOut: () => _platform.clearNames().ignore(),
-      // Touches count as activity for auto-lock: see ZeroTrustMessagesApp.
+      // Touches count as activity for auto-lock: see ZtAppFrame.
       home: (_) => const _MessagesHome(),
     );
   }

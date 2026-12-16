@@ -5,12 +5,15 @@ import 'chat_invite.dart';
 /// Private-chat invites that reach the app as links
 /// (https://zerotrust.bz/join/messages#zc1…): Android opens them here
 /// (App Links: the intent filter in AndroidManifest.xml and the website's
-/// /.well-known/assetlinks.json). The link waits in [pending] until the
-/// conversation list is on screen (after unlocking), which opens it.
+/// /.well-known/assetlinks.json), and the core's link listener
+/// (`ZtEmailLinks`, started by `ztRunApp`) hands them to [take]. The link
+/// waits in [pending] until the conversation list is on screen (after
+/// unlocking), which opens it.
 abstract final class ChatInviteLinks {
   static final ValueNotifier<String?> pending = ValueNotifier<String?>(null);
 
-  /// Takes [uri] when it is a chat invite. False for anything else.
+  /// Takes [uri] when it is a chat invite (a link handler for
+  /// `ZtEmailLinks`). False for anything else.
   static bool take(Uri uri) {
     if (uri.host != 'zerotrust.bz' || !uri.path.startsWith('/join/messages')) {
       return false;
