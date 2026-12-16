@@ -1,7 +1,7 @@
 name: zerotrust_messages
 description: "Zero-Trust Messages: private texting for Android, with names from your encrypted ZT Contacts."
 publish_to: none
-version: 0.29.0+37
+version: 0.29.1+38
 
 environment:
   sdk: ^3.9.0
@@ -24,12 +24,17 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
+      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+  # Reading ZT Contacts' address book: the Contacts key, the read-only
+  # sync and the app's own encrypted copy. Same commit as zero_trust_core.
+  zt_suite_items:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_suite_items
+      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
   intl: any
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
-  # Reset links from account emails (EmailLinks).
-  app_links: ">=6.4.0 <8.0.0"
   flutter_dotenv: ^6.0.1
   url_launcher: ^6.3.1
   # Private-chat invites: the QR code, scanning one, and sending the link
@@ -48,7 +53,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
+      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

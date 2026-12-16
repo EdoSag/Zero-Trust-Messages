@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_suite_items/zt_suite_items.dart';
 import 'package:zerotrust_messages/app/locked_names.dart';
 import 'package:zerotrust_messages/backup/backup_controller.dart';
 import 'package:zerotrust_messages/chat/chat_settings_page.dart';
@@ -206,52 +206,63 @@ class BackupTile extends ConsumerWidget {
 
 /// Two choices about what the list holds: tabs by kind, and deleting
 /// one-time codes a day after they arrive. Both are off by default.
-class KindAndCodeTiles extends ConsumerWidget {
+class KindAndCodeTiles extends StatelessWidget {
   const KindAndCodeTiles({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
+  Widget build(BuildContext context) => const Column(
     mainAxisSize: MainAxisSize.min,
-    children: <Widget>[
-      SwitchListTile(
-        key: const ValueKey<String>('sort-by-kind'),
-        secondary: const Icon(Icons.label_outline),
-        title: Text(context.l10n.sortByKind),
-        subtitle: Text(context.l10n.sortByKindBody),
-        isThreeLine: true,
-        value: ref.watch(
-          spamSettingsProvider.select((SpamSettings s) => s.categories),
-        ),
-        onChanged: (bool on) => ref
-            .read(spamSettingsProvider.notifier)
-            .set(ref.read(spamSettingsProvider).copyWith(categories: on)),
-      ),
-      SwitchListTile(
-        key: const ValueKey<String>('delete-codes'),
-        secondary: const Icon(Icons.auto_delete_outlined),
-        title: Text(context.l10n.deleteCodes),
-        subtitle: Text(context.l10n.deleteCodesBody),
-        isThreeLine: true,
-        value: ref.watch(
-          spamSettingsProvider.select((SpamSettings s) => s.deleteCodes),
-        ),
-        onChanged: (bool on) => ref
-            .read(spamSettingsProvider.notifier)
-            .set(ref.read(spamSettingsProvider).copyWith(deleteCodes: on)),
-      ),
-    ],
+    children: <Widget>[SortByKindTile(), DeleteCodesTile()],
   );
 }
 
-/// The shared Zero-Trust settings screen, with Messages' own rows.
+/// Tabs by kind in the conversation list. Off by default.
+class SortByKindTile extends ConsumerWidget {
+  const SortByKindTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
+    key: const ValueKey<String>('sort-by-kind'),
+    secondary: const Icon(Icons.label_outline),
+    title: Text(context.l10n.sortByKind),
+    subtitle: Text(context.l10n.sortByKindBody),
+    isThreeLine: true,
+    value: ref.watch(
+      spamSettingsProvider.select((SpamSettings s) => s.categories),
+    ),
+    onChanged: (bool on) => ref
+        .read(spamSettingsProvider.notifier)
+        .set(ref.read(spamSettingsProvider).copyWith(categories: on)),
+  );
+}
+
+/// Deleting one-time codes a day after they arrive. Off by default.
+class DeleteCodesTile extends ConsumerWidget {
+  const DeleteCodesTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
+    key: const ValueKey<String>('delete-codes'),
+    secondary: const Icon(Icons.auto_delete_outlined),
+    title: Text(context.l10n.deleteCodes),
+    subtitle: Text(context.l10n.deleteCodesBody),
+    isThreeLine: true,
+    value: ref.watch(
+      spamSettingsProvider.select((SpamSettings s) => s.deleteCodes),
+    ),
+    onChanged: (bool on) => ref
+        .read(spamSettingsProvider.notifier)
+        .set(ref.read(spamSettingsProvider).copyWith(deleteCodes: on)),
+  );
+}
+
+/// The shared Zero-Trust settings screen, with Messages' own settings in
+/// groups of their own, and the text backup on its Backup page.
 class MessagesSettingsPage extends ConsumerWidget {
   const MessagesSettingsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isDefault = ref.watch(defaultSmsAppProvider).value ?? false;
-    final int contactCount = ref.watch(contactsProvider).value?.length ?? 0;
-
     return ZtSettingsPage(
       showSyncStatus: false,
       onSignedOut: () =>
@@ -259,83 +270,155 @@ class MessagesSettingsPage extends ConsumerWidget {
       privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
       termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
       supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (Uri url) =>
-          launchUrl(url, mode: LaunchMode.externalApplication),
-      appSection: <Widget>[
-        ListTile(
-          key: const ValueKey<String>('default-app-row'),
-          leading: const Icon(Icons.chat_bubble_outline),
-          title: Text(context.l10n.defaultMessagesApp),
-          subtitle: Text(
-            isDefault
-                ? context.l10n.defaultMessagesAppOn
-                : context.l10n.defaultMessagesAppOff,
-          ),
-          onTap: isDefault ? null : () => becomeDefault(ref),
-        ),
-        ListTile(
-          leading: const Icon(Icons.notifications_outlined),
-          title: Text(context.l10n.notifications),
-          subtitle: Text(context.l10n.notificationsBody),
-          onTap: () => ref.read(smsPlatformProvider).openNotificationSettings(),
-        ),
-        ListTile(
-          leading: const Icon(Icons.contacts_outlined),
-          title: Text(context.l10n.namesFromContacts),
-          subtitle: Text(context.l10n.namesFromContactsBody(contactCount)),
-          onTap: () async {
-            final ContactsMirror? mirror = ref
-                .read(contactsMirrorProvider)
-                .value;
-            await mirror?.refresh();
-          },
-        ),
-        SwitchListTile(
-          key: const ValueKey<String>('delivery-reports'),
-          secondary: const Icon(Icons.done_all),
-          title: Text(context.l10n.deliveryReports),
-          subtitle: Text(context.l10n.deliveryReportsBody),
-          isThreeLine: true,
-          value: ref.watch(deliveryReportsProvider),
-          onChanged: (bool on) =>
-              ref.read(deliveryReportsProvider.notifier).set(on),
-        ),
-        ListTile(
-          key: const ValueKey<String>('quick-replies-row'),
-          leading: const Icon(Icons.quickreply_outlined),
-          title: Text(context.l10n.quickReplies),
-          subtitle: Text(context.l10n.quickRepliesBody),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const QuickRepliesPage()),
-          ),
-        ),
-        const BubblesTile(),
-        const OwnNumberTiles(),
-        const ExactSchedulingTile(),
-        const BackupTile(),
-        ListTile(
-          key: const ValueKey<String>('spam-row'),
-          leading: const Icon(Icons.shield_outlined),
-          title: Text(context.l10n.spamProtection),
-          subtitle: Text(context.l10n.spamProtectionBody),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SpamSettingsPage()),
-          ),
-        ),
-        const KindAndCodeTiles(),
-        const ChatTile(),
-        const WebLinkTile(),
-        SwitchListTile(
-          key: const ValueKey<String>('names-while-locked'),
-          secondary: const Icon(Icons.badge_outlined),
-          title: Text(context.l10n.namesWhileLocked),
-          subtitle: Text(context.l10n.namesWhileLockedBody),
-          isThreeLine: true,
-          value: ref.watch(lockedNamesProvider),
-          onChanged: (bool on) =>
-              ref.read(lockedNamesProvider.notifier).set(on),
+      groups: groups(context, ref),
+      backupRows: <ZtSettingsRow>[
+        ZtSettingsRow(
+          title: context.l10n.backup,
+          subtitle: ref.watch(backupProvider.select((BackupState s) => s.on))
+              ? context.l10n.backupRowOn
+              : context.l10n.backupRowOff,
+          child: const BackupTile(),
         ),
       ],
     );
+  }
+
+  /// Messages' own settings, sorted into the groups the settings home
+  /// lists.
+  List<ZtSettingsGroup> groups(BuildContext context, WidgetRef ref) {
+    final AppL10n l = context.l10n;
+    final bool isDefault = ref.watch(defaultSmsAppProvider).value ?? false;
+    final int contactCount = ref.watch(contactsProvider).value?.length ?? 0;
+
+    void push(Widget page) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+
+    return <ZtSettingsGroup>[
+      ZtSettingsGroup(
+        id: 'texts',
+        icon: Icons.chat_bubble_outline,
+        title: l.settingsTexts,
+        summary: isDefault ? l.summaryDefaultApp : l.summaryNotDefaultApp,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              key: const ValueKey<String>('default-app-row'),
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: Text(l.defaultMessagesApp),
+              subtitle: Text(
+                isDefault ? l.defaultMessagesAppOn : l.defaultMessagesAppOff,
+              ),
+              onTap: isDefault ? null : () => becomeDefault(ref),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              key: const ValueKey<String>('delivery-reports'),
+              secondary: const Icon(Icons.done_all),
+              title: Text(l.deliveryReports),
+              subtitle: Text(l.deliveryReportsBody),
+              isThreeLine: true,
+              value: ref.watch(deliveryReportsProvider),
+              onChanged: (bool on) =>
+                  ref.read(deliveryReportsProvider.notifier).set(on),
+            ),
+          ),
+          ZtSettingsRow.tile(
+            ListTile(
+              key: const ValueKey<String>('quick-replies-row'),
+              leading: const Icon(Icons.quickreply_outlined),
+              title: Text(l.quickReplies),
+              subtitle: Text(l.quickRepliesBody),
+              onTap: () => push(const QuickRepliesPage()),
+            ),
+          ),
+          ZtSettingsRow(title: l.yourNumber, child: const OwnNumberTiles()),
+          // Shows itself only while scheduled messages may be late.
+          const ZtSettingsRow.plain(ExactSchedulingTile()),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.contacts_outlined),
+              title: Text(l.namesFromContacts),
+              subtitle: Text(l.namesFromContactsBody(contactCount)),
+              onTap: () async {
+                final ZtSiblingMirror? mirror = ref
+                    .read(contactsMirrorProvider)
+                    .value;
+                await mirror?.refresh();
+              },
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'notifications',
+        icon: Icons.notifications_outlined,
+        title: l.notifications,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.notifications_outlined),
+              title: Text(l.notifications),
+              subtitle: Text(l.notificationsBody),
+              onTap: () =>
+                  ref.read(smsPlatformProvider).openNotificationSettings(),
+            ),
+          ),
+          ZtSettingsRow(
+            title: l.bubbles,
+            subtitle: l.bubblesBody,
+            child: const BubblesTile(),
+          ),
+          ZtSettingsRow.tile(
+            SwitchListTile(
+              key: const ValueKey<String>('names-while-locked'),
+              secondary: const Icon(Icons.badge_outlined),
+              title: Text(l.namesWhileLocked),
+              subtitle: Text(l.namesWhileLockedBody),
+              isThreeLine: true,
+              value: ref.watch(lockedNamesProvider),
+              onChanged: (bool on) =>
+                  ref.read(lockedNamesProvider.notifier).set(on),
+            ),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'spam',
+        icon: Icons.shield_outlined,
+        title: l.settingsSpam,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow.tile(
+            ListTile(
+              key: const ValueKey<String>('spam-row'),
+              leading: const Icon(Icons.shield_outlined),
+              title: Text(l.spamProtection),
+              subtitle: Text(l.spamProtectionBody),
+              onTap: () => push(const SpamSettingsPage()),
+            ),
+          ),
+          ZtSettingsRow(
+            title: l.sortByKind,
+            subtitle: l.sortByKindBody,
+            child: const SortByKindTile(),
+          ),
+          ZtSettingsRow(
+            title: l.deleteCodes,
+            subtitle: l.deleteCodesBody,
+            child: const DeleteCodesTile(),
+          ),
+        ],
+      ),
+      ZtSettingsGroup(
+        id: 'chat',
+        icon: Icons.lock_outline,
+        title: l.settingsChat,
+        rows: <ZtSettingsRow>[
+          ZtSettingsRow(title: l.privateChat, child: const ChatTile()),
+          ZtSettingsRow(title: l.webLink, child: const WebLinkTile()),
+        ],
+      ),
+    ];
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_core/zero_trust_core.dart'
+    show ZtAlarm, ZtAlarmAction, ZtAlarms, ZtExactAlarmState;
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 
 /// One conversation in Android's message store.
@@ -1137,46 +1139,134 @@ class SmsPlatform {
 
   /// Keeps [body] on the phone to send to [addresses] (one person, or a
   /// group) at [at], from [sim]. Its id, or null when it couldn't be kept.
+  ///
+  /// The message waits in Android's side of the app; the core's alarm
+  /// ([ZtAlarms]) wakes that side at its time to send it, also while the
+  /// app is locked or closed.
   Future<String?> schedule(
     List<String> addresses,
     String body,
     DateTime at, {
     int? sim,
-  }) => _call<String>('schedule', <String, Object?>{
-    'addresses': addresses,
-    'body': body,
-    'at': at.millisecondsSinceEpoch,
-    'sim': sim ?? -1,
-  });
+  }) async {
+    final String? id = await _call<String>('schedule', <String, Object?>{
+      'addresses': addresses,
+      'body': body,
+      'at': at.millisecondsSinceEpoch,
+      'sim': sim ?? -1,
+    });
+    if (id == null) return null;
+    if (!await _arm(id, at)) {
+      // Without its alarm it would never go out: not kept.
+      await _call<bool>('removeScheduled', <String, Object?>{'id': id});
+      return null;
+    }
+    return id;
+  }
 
   /// Another time for a scheduled message. It waits again, also after it
   /// wasn't sent at its first time.
-  Future<bool> setScheduledTime(String id, DateTime at) async =>
-      await _call<bool>('setScheduledTime', <String, Object?>{
-        'id': id,
-        'at': at.millisecondsSinceEpoch,
-      }) ??
-      false;
+  Future<bool> setScheduledTime(String id, DateTime at) async {
+    final bool changed =
+        await _call<bool>('setScheduledTime', <String, Object?>{
+          'id': id,
+          'at': at.millisecondsSinceEpoch,
+        }) ??
+        false;
+    return changed && await _arm(id, at);
+  }
 
   /// The scheduled message won't be sent.
-  Future<bool> removeScheduled(String id) async =>
-      await _call<bool>('removeScheduled', <String, Object?>{'id': id}) ??
-      false;
+  Future<bool> removeScheduled(String id) async {
+    final bool had =
+        await _call<bool>('removeScheduled', <String, Object?>{'id': id}) ??
+        false;
+    await _disarm(id);
+    return had;
+  }
 
   /// Sends a scheduled message now. False when it couldn't be handed to
   /// the phone.
-  Future<bool> sendScheduledNow(String id) async =>
-      await _call<bool>('sendScheduledNow', <String, Object?>{'id': id}) ??
-      false;
+  Future<bool> sendScheduledNow(String id) async {
+    final bool sent =
+        await _call<bool>('sendScheduledNow', <String, Object?>{'id': id}) ??
+        false;
+    // Taken out of the list either way (a text that couldn't go out comes
+    // back as not sent, with no time to wait for).
+    await _disarm(id);
+    return sent;
+  }
+
+  /// Sets the alarm of every message still waiting for its time, once each
+  /// time the app starts. The alarms of messages kept by an older version
+  /// of the app, which set its own, move to the core's then.
+  Future<void> armScheduled() async {
+    if (!isSupported) return;
+    List<ScheduledMessage> all = const <ScheduledMessage>[];
+    try {
+      all = await scheduled();
+    } on Object {
+      // Not readable now: set again the next time the app starts.
+    }
+    for (final ScheduledMessage m in all) {
+      if (m.state != ScheduledState.waiting || m.id.isEmpty) continue;
+      if (await _arm(m.id, m.at)) {
+        await _call<bool>('dropOldAlarm', <String, Object?>{'id': m.id});
+      }
+    }
+  }
+
+  /// The receiver on Android's side that sends a scheduled message when
+  /// its alarm goes off, and the action it is sent with. Neither may
+  /// change: an alarm set before an update names them.
+  static const String scheduledReceiver =
+      'dev.sagron.zerotrustmessages.ScheduledSendReceiver';
+  static const String scheduledDueAction =
+      'dev.sagron.zerotrustmessages.SCHEDULED_DUE';
+
+  /// Sets (or moves) the alarm of the scheduled message [id] to [at]. Its
+  /// id is the message's own, and so is the payload Android's side reads.
+  Future<bool> _arm(String id, DateTime at) async {
+    if (!isSupported) return false;
+    try {
+      return await ZtAlarms.instance.schedule(
+        ZtAlarm(
+          id: id,
+          at: at,
+          payload: id,
+          action: const ZtAlarmAction.broadcast(
+            receiver: scheduledReceiver,
+            action: scheduledDueAction,
+          ),
+        ),
+      );
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _disarm(String id) async {
+    if (!isSupported || id.isEmpty) return;
+    try {
+      await ZtAlarms.instance.cancel(id);
+    } on Object {
+      // Nothing set: a message whose alarm is gone is never sent by it.
+    }
+  }
 
   /// Whether Android lets scheduled messages go out on the minute. Without
   /// its "Alarms & reminders" access they can be a few minutes late.
-  Future<bool> canScheduleExactly() async =>
-      await _call<bool>('canScheduleExactly') ?? true;
+  Future<bool> canScheduleExactly() async {
+    if (!isSupported) return true;
+    final ZtExactAlarmState? state = await ZtAlarms.instance.exactState();
+    return state?.canBeExact ?? true;
+  }
 
   /// Opens Android's "Alarms & reminders" page for ZT Messages.
-  Future<void> openExactAlarmSettings() =>
-      _call<bool>('openExactAlarmSettings');
+  Future<void> openExactAlarmSettings() async {
+    if (!isSupported) return;
+    await ZtAlarms.instance.openExactSettings();
+  }
 
   /// The SIMs in the phone, first slot first. Empty when the phone
   /// permission is missing.

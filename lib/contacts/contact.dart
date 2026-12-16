@@ -1,3 +1,4 @@
+import 'package:zt_suite_items/zt_suite_items.dart';
 import 'package:zerotrust_messages/util/phone_numbers.dart';
 
 /// What Messages needs of a ZT Contacts contact. Read from the encrypted
@@ -20,29 +21,37 @@ class Contact {
   final bool isBlocked;
 
   /// A contact item's JSON (Contacts `VaultContact.toJson`), or null when it
-  /// isn't a live contact. Tolerant of fields newer Contacts versions add.
+  /// isn't a live contact. Read with the suite's contact reader
+  /// ([SuiteContact]), which tolerates fields newer Contacts versions add.
+  ///
+  /// One rule stays Messages' own: a contact with no name or company is
+  /// named by its first phone number, never by an email address, and one
+  /// with neither name nor number isn't listed.
   static Contact? fromItem(String id, Map<String, Object?>? json) {
-    if (json == null || json['kind'] != 'contact') return null;
-    String str(Object? v) => v is String ? v.trim() : '';
-    final List<String> phones = <String>[
-      for (final Object? p in (json['phones'] as List<Object?>?) ?? <Object?>[])
-        if (p is String && p.trim().isNotEmpty) p.trim(),
-    ];
-    String name = str(json['displayName']);
-    if (name.isEmpty) {
-      name = '${str(json['firstName'])} ${str(json['lastName'])}'.trim();
+    final SuiteContact? c = SuiteContact.fromItem(id, json);
+    if (c == null || json == null) return null;
+    String name = c.name;
+    if (!_named(json)) {
+      if (c.phones.isEmpty) return null;
+      name = c.phones.first;
     }
-    if (name.isEmpty) name = str(json['company']);
-    if (name.isEmpty && phones.isNotEmpty) name = phones.first;
-    if (name.isEmpty) return null;
     return Contact(
-      id: id,
+      id: c.id,
       name: name,
-      phones: phones,
-      company: str(json['company']),
-      isFavorite: json['isFavorite'] == true,
-      isBlocked: json['isBlocked'] == true,
+      phones: c.phones,
+      company: c.company,
+      isFavorite: c.isFavorite,
+      isBlocked: c.isBlocked,
     );
+  }
+
+  /// Whether the contact has a name or a company to show.
+  static bool _named(Map<String, Object?> json) {
+    String str(Object? v) => v is String ? v.trim() : '';
+    return str(json['displayName']).isNotEmpty ||
+        str(json['firstName']).isNotEmpty ||
+        str(json['lastName']).isNotEmpty ||
+        str(json['company']).isNotEmpty;
   }
 
   bool matches(String query) {

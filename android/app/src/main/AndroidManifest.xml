@@ -201,9 +201,10 @@
         <receiver
             android:name=".PrivateSentReceiver"
             android:exported="false"/>
-        <!-- Scheduled messages: the alarm that sends one at its time, and
-             setting the alarms again after a restart or an app update.
-             They go out while ZT Messages is locked or closed. -->
+        <!-- Scheduled messages: the core's alarm (ZtAlarms) sends one at
+             its time through ScheduledSendReceiver, below; the core sets
+             the alarms again after a restart or an app update. They go
+             out while ZT Messages is locked or closed. -->
         <!-- Private chat: the check every 15 minutes, set again after a
              restart or an update. -->
         <receiver
@@ -229,10 +230,10 @@
         <receiver
             android:name=".ScheduledSendReceiver"
             android:exported="false">
+            <!-- After a restart: texts handed over before it get no answer.
+                 The core's own receivers set the alarms again (ZtAlarms). -->
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
         <!-- Reply and Mark as read on a message notification. They work

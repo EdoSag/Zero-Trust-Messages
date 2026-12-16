@@ -118,7 +118,8 @@ Texting (SMS), nothing else yet.
   encrypted with a key that never leaves Android's Keystore, and is not
   uploaded or synced. An alarm sends it from Android code
   (`ScheduledMessages.kt`), so it goes out while ZT Messages is locked or
-  closed, and alarms are set again after a restart. Going out on the
+  closed. The alarm is the core's (`ZtAlarms`, which carries only the
+  message's id), and the core sets it again after a restart. Going out on the
   minute needs Android's "Alarms & reminders" access
   (`SCHEDULE_EXACT_ALARM`), which the time sheet and Settings offer;
   without it a message can be a few minutes late. A message whose time
@@ -616,7 +617,8 @@ with the same key, and Android only installs an update signed with it.
   the MMS notice and the "reply to a call with a text" service),
   `MmsStore`, `MmsIncoming` and `MmsOutgoing` (showing, receiving and
   sending picture messages),
-  `ScheduledMessages` (messages kept to go out later, and their alarms),
+  `ScheduledMessages` (messages kept to go out later, sent when their
+  alarm goes off),
   `MessageNotifications`, `Names` and `LocalSealer`. `Marks` keeps
   pins, archive, mute and stars in the app's own storage on the phone:
   only the ids Android gave the conversations and texts, no names, no

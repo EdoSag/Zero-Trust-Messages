@@ -3270,6 +3270,36 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Change quick replies'**
   String get quickRepliesEdit;
+
+  /// No description provided for @settingsTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'Texts'**
+  String get settingsTexts;
+
+  /// No description provided for @settingsSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam and sorting'**
+  String get settingsSpam;
+
+  /// No description provided for @settingsChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat and the web'**
+  String get settingsChat;
+
+  /// No description provided for @summaryDefaultApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Default app for texts'**
+  String get summaryDefaultApp;
+
+  /// No description provided for @summaryNotDefaultApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the default app for texts'**
+  String get summaryNotDefaultApp;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
