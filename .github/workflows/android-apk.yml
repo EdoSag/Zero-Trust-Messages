@@ -6,8 +6,9 @@
 # The steps live in Zero-Trust-Core (.github/workflows/android-apk.yml),
 # shared by every app; see its header for what each run does.
 #
-# Its own steps: the chat database check and chat key tests (after-tests),
-# the check of Signal's library in the APK (after-apk) and the tracker check.
+# Its own steps: the chat database check (after-tests), the chat key tests
+# and the check of Signal's library in the APK (after-apk, once the first
+# build has made Gradle's wrapper) and the tracker check.
 #
 # One-time setup (Settings > Secrets and variables > Actions > New secret):
 #   ANDROID_KEYSTORE_BASE64   the release keystore, base64 encoded
@@ -49,10 +50,9 @@ jobs:
       after-tests: |
         # The chat tables and functions on the throwaway database.
         dart run tool/chat_database_check.dart
-        # The chat key tests run on Java 21.
-        cd android
-        JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon :app:testReleaseUnitTest
       after-apk: |
+        # The chat key tests run on Java 21.
+        (cd android && JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon :app:testReleaseUnitTest)
         # Only the phone build of Signal's library belongs in the APK.
         if unzip -l "$APK" | grep -E '\.dylib|\.dll|libsignal_jni_(amd64|aarch64|testing)'; then
           echo "::error::A computer or testing build of Signal's library is inside the APK."
