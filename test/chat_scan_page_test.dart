@@ -70,6 +70,7 @@ void main() {
         popped,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('scan'));
     await tester.pumpAndSettle();
     expect(find.text('Scan QR code'), findsOneWidget);
@@ -111,6 +112,7 @@ void main() {
         popped,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('scan'));
     await tester.pumpAndSettle();
     expect(find.text('Scan their code'), findsOneWidget);
@@ -139,6 +141,7 @@ void main() {
         popped,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('scan'));
     await tester.pumpAndSettle();
     await tester.pageBack();
