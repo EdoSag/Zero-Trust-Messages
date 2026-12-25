@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_code_scanner_plus/qr_code_scanner_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_messages/l10n/l10n.dart';
+import 'package:zt_qr_scan/zt_qr_scan.dart';
 
 import 'chat_contacts_page.dart';
 import 'chat_find_pages.dart';
@@ -385,43 +385,29 @@ class _ChatUseInvitePageState extends ConsumerState<ChatUseInvitePage> {
 }
 
 /// The camera, until it sees a code [accept] takes: that code comes back.
-class ChatScanPage extends StatefulWidget {
-  const ChatScanPage({super.key, required this.accept, this.title});
+/// The suite's scan page ([ZtQrScanPage], QR codes only): another code
+/// keeps the camera going and says so, and a refused camera shows a
+/// message with Try again.
+class ChatScanPage extends StatelessWidget {
+  const ChatScanPage({
+    super.key,
+    required this.accept,
+    this.title,
+    this.scanView,
+  });
 
   final bool Function(String code) accept;
 
   /// What the page says at the top; "Scan QR code" when not given.
   final String? title;
 
-  @override
-  State<ChatScanPage> createState() => _ChatScanPageState();
-}
-
-class _ChatScanPageState extends State<ChatScanPage> {
-  final GlobalKey _key = GlobalKey(debugLabel: 'chat-qr');
-  bool _done = false;
+  /// The camera view; the phone's camera when not given. For tests.
+  final ZtScanViewBuilder? scanView;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title ?? context.l10n.chatScanQr)),
-    body: QRView(
-      key: _key,
-      overlay: QrScannerOverlayShape(
-        borderColor: Theme.of(context).colorScheme.primary,
-        borderRadius: 12,
-        borderLength: 32,
-        borderWidth: 8,
-        cutOutSize: 260,
-      ),
-      onQRViewCreated: (QRViewController controller) {
-        controller.scannedDataStream.listen((Barcode b) {
-          final String? code = b.code;
-          if (_done || code == null || !widget.accept(code)) return;
-          _done = true;
-          controller.pauseCamera();
-          if (context.mounted) Navigator.of(context).pop(code);
-        });
-      },
-    ),
+  Widget build(BuildContext context) => ZtQrScanPage<String>(
+    accept: (ZtScannedCode code) => accept(code.text) ? code.text : null,
+    title: title ?? context.l10n.chatScanQr,
+    scanView: scanView,
   );
 }
