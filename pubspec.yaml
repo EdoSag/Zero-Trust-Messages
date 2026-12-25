@@ -24,24 +24,30 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev for release D, not a release
   # Reading ZT Contacts' address book: the Contacts key, the read-only
   # sync and the app's own encrypted copy. Same commit as zero_trust_core.
   zt_suite_items:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_suite_items
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev for release D, not a release
   intl: any
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
   flutter_dotenv: ^6.0.1
   url_launcher: ^6.3.1
-  # Private-chat invites: the QR code, scanning one, and sending the link
-  # (the same versions as zt_sharing_ui in Zero-Trust-Core).
+  # Private-chat invites: the QR code and sending the link (the same
+  # versions as zt_sharing_ui in Zero-Trust-Core).
   qr_flutter: ^4.1.0
-  qr_code_scanner_plus: ">=2.1.2 <2.2.0"
   share_plus: ^13.3.1
+  # The suite's QR scan page, for scanning a chat invite or a safety code.
+  # Same commit as zero_trust_core.
+  zt_qr_scan:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_qr_scan
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev for release D, not a release
   # SHA-256 of a phone number, to look people up by number.
   crypto: ^3.0.6
 
@@ -53,7 +59,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev for release D, not a release
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
